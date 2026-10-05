@@ -26,9 +26,10 @@ android {
     signingConfigs {
         create("release") {
             providers.environmentVariable("PADLA_KEYSTORE").orNull?.let { storeFile = file(it) }
-            storePassword = providers.environmentVariable("PADLA_KEYSTORE_PASSWORD").orNull
-            keyAlias = providers.environmentVariable("PADLA_KEY_ALIAS").orNull
-            keyPassword = providers.environmentVariable("PADLA_KEY_PASSWORD").orNull
+            // The keystore file is the secret; the signing tooling requires a password, so it is public.
+            storePassword = "android"
+            keyAlias = "padla"
+            keyPassword = "android"
         }
     }
 

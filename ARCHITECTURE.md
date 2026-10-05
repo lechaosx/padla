@@ -18,6 +18,10 @@ to find implementation and verification details.
 - **[Explicit]** A Nix flake provides the development shell.
 - **[Explicit]** GitHub Actions checks every push and pull request. A `v*` tag
   builds a signed APK and attaches it to a GitHub release.
+- **[Explicit]** The release keystore file is the only signing secret, stored as
+  a GitHub repository secret. Its password and key alias are public and fixed in
+  the build: the signing tooling requires a password, and the secret store
+  protects the keystore.
 - **[Implicit]** The release `versionName` is the tag without its `v`, and
   `versionCode` is `major × 1 000 000 + minor × 1 000 + patch`. The build
   rejects any other version format and a minor or patch of 1000 or more.

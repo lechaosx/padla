@@ -28,20 +28,16 @@ next refresh is due.
 Push a `v<semver>` tag, such as `v1.2.0` or `v1.3.0-rc.1`. A suffix after `-`
 makes a GitHub pre-release.
 
-The release workflow signs the APK with these repository secrets:
+The release workflow signs the APK with the keystore in the repository secret
+`PADLA_KEYSTORE_BASE64` (`base64 -w0 padla.jks`). The keystore file is the only
+secret: its password and key alias are fixed in
+[app/build.gradle.kts](app/build.gradle.kts).
 
-| Secret | Value |
-| --- | --- |
-| `PADLA_KEYSTORE_BASE64` | `base64 -w0 padla.jks` |
-| `PADLA_KEYSTORE_PASSWORD` | Keystore password |
-| `PADLA_KEY_ALIAS` | Key alias |
-| `PADLA_KEY_PASSWORD` | Key password |
-
-Create the keystore once and keep a backup. Android installs an update only if
-it is signed with the same key:
+Keep a private backup of the keystore. Android installs an update only if it is
+signed with the same key. To create a keystore:
 
 ```sh
-keytool -genkeypair -keystore padla.jks -alias padla -keyalg RSA -keysize 4096 -validity 36500
+keytool -genkeypair -keystore padla.jks -storetype PKCS12 -alias padla -keyalg RSA -keysize 4096 -validity 36500 -storepass android -keypass android -dname CN=Padla
 ```
 
 ## Source navigation
