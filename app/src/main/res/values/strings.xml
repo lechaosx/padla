@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Padla.</string>
+
+    <string name="setup_title">Finish setup</string>
+    <string name="setup_screening">Let Padla screen your calls</string>
+    <string name="setup_permissions">Allow access to contacts, phone, and call history</string>
+    <string name="setup_allow">Allow</string>
+
+    <string name="work_sim_title">Work SIM</string>
+    <string name="work_sim_none">No SIM cards available</string>
+    <string name="sim_label">SIM %1$d · %2$s</string>
+
+    <string name="reject_title">Reject work calls</string>
+    <string name="reject_summary">Calls to the work SIM are rejected and removed from the call history.</string>
+
+    <string name="journal_title">Screened calls</string>
+    <string name="journal_empty">No calls screened yet.</string>
+    <string name="number_withheld">Withheld number</string>
+    <string name="call_rejected">Rejected</string>
+    <string name="call_allowed">Allowed</string>
+    <string name="sim_unknown">Unknown SIM</string>
+    <string name="detection_account_handle">from call details</string>
+    <string name="detection_call_state">from ringing state</string>
+    <string name="detection_unknown">not identified</string>
+    <string name="state_idle">idle</string>
+    <string name="state_ringing">ringing</string>
+    <string name="state_offhook">in call</string>
+</resources>
