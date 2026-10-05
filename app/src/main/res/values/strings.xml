@@ -1,24 +1,82 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Padla.</string>
+    <string name="app_name" translatable="false">Padla.</string>
+
+    <!-- The duty names are the product's vocabulary and stay Czech in every locale. -->
+    <string name="duty_work" translatable="false">Práce</string>
+    <string name="duty_break" translatable="false">Pauzička</string>
+    <string name="duty_off" translatable="false">Padla</string>
+    <string name="duty_overtime" translatable="false">Přesčas</string>
+
+    <string name="status_inactive">Inactive</string>
+    <string name="status_inactive_summary">Work calls are not rejected.</string>
+    <string name="duty_work_summary">Working hours. Work calls ring.</string>
+    <string name="duty_break_summary">Working hours, but work calls are rejected.</string>
+    <string name="duty_off_summary">Outside working hours. Work calls are rejected.</string>
+    <string name="duty_overtime_summary">Outside working hours, but work calls ring.</string>
+    <string name="status_until">Until %1$s</string>
+    <string name="moment">%1$s %2$s</string>
+    <string name="override_break">Stop work calls now</string>
+    <string name="override_overtime">Allow work calls now</string>
+    <string name="override_cancel">Back to schedule</string>
+    <string name="master_summary">Outside working hours, calls to the work SIM are rejected and removed from the call history.</string>
 
     <string name="setup_title">Finish setup</string>
     <string name="setup_screening">Let Padla screen your calls</string>
-    <string name="setup_permissions">Allow access to contacts, phone, and call history</string>
+    <string name="setup_permissions">Allow access to contacts and phone</string>
+    <string name="setup_call_log">Allow access to call history</string>
+    <string name="setup_call_log_denied">If no dialog appears, allow call history on Padla\'s page in Settings. If it can\'t be enabled there, reinstall Padla with adb install.</string>
+    <string name="setup_app_settings">Open settings</string>
+    <string name="setup_background">Let Padla run in the background</string>
+    <string name="setup_notifications">Allow notifications</string>
+    <string name="setup_notifications_denied">If no dialog appears, allow notifications in Settings.</string>
     <string name="setup_allow">Allow</string>
 
     <string name="work_sim_title">Work SIM</string>
     <string name="work_sim_none">No SIM cards available</string>
     <string name="sim_label">SIM %1$d · %2$s</string>
 
-    <string name="reject_title">Reject work calls</string>
-    <string name="reject_summary">Calls to the work SIM are rejected and removed from the call history.</string>
+    <string name="hours_title">Working hours</string>
+    <string name="day_off">Not working</string>
+    <string name="day_working">Working</string>
+    <string name="shift_range">%1$s – %2$s</string>
+    <string name="shift_overnight">%1$s – %2$s (next day)</string>
+    <string name="shift_start">Start</string>
+    <string name="shift_end">End</string>
+
+    <string name="exceptions_title">Exceptions</string>
+    <string name="group_contacts">Contacts</string>
+    <string name="group_unknown">Unknown and withheld numbers</string>
+    <string name="mode_working_hours">Follow working hours</string>
+    <string name="mode_always_allowed">Always allowed</string>
+    <string name="mode_own_hours">Own hours</string>
+    <string name="own_hours_summary">Own hours · %1$s</string>
+    <string name="own_hours_never">Own hours · never</string>
+    <string name="add_from_contacts">From contacts</string>
+    <string name="add_number">Enter number</string>
+    <string name="number_title">Number</string>
+    <string name="number_label">Phone number</string>
+    <string name="delete">Delete</string>
 
     <string name="journal_title">Screened calls</string>
     <string name="journal_empty">No calls screened yet.</string>
     <string name="number_withheld">Withheld number</string>
-    <string name="call_rejected">Rejected</string>
-    <string name="call_allowed">Allowed</string>
+    <string name="decision_padla_off">Allowed · Padla. inactive</string>
+    <string name="decision_sim_unknown">Allowed · SIM not identified</string>
+    <string name="decision_not_work_sim">Allowed · not the work SIM</string>
+    <string name="decision_work">Allowed · Práce</string>
+    <string name="decision_break">Rejected · Pauzička</string>
+    <string name="decision_off_duty">Rejected · Padla</string>
+    <string name="decision_overtime">Allowed · Přesčas</string>
+    <string name="decision_number_always_allowed">Allowed · always-allowed number</string>
+    <string name="decision_number_own_hours">Allowed · number\'s own hours</string>
+    <string name="decision_number_outside_own_hours">Rejected · outside the number\'s own hours</string>
+    <string name="decision_contact_always_allowed">Allowed · contact</string>
+    <string name="decision_contact_own_hours">Allowed · contacts\' own hours</string>
+    <string name="decision_contact_outside_own_hours">Rejected · outside contacts\' own hours</string>
+    <string name="decision_unknown_always_allowed">Allowed · unknown number</string>
+    <string name="decision_unknown_own_hours">Allowed · unknown numbers\' own hours</string>
+    <string name="decision_unknown_outside_own_hours">Rejected · outside unknown numbers\' own hours</string>
     <string name="sim_unknown">Unknown SIM</string>
     <string name="detection_account_handle">from call details</string>
     <string name="detection_call_state">from ringing state</string>
@@ -26,4 +84,15 @@
     <string name="state_idle">idle</string>
     <string name="state_ringing">ringing</string>
     <string name="state_offhook">in call</string>
+
+    <string name="channel_status">Current state</string>
+    <string name="channel_summary">Rejected calls</string>
+    <string name="notification_ringing">Work calls ring</string>
+    <string name="notification_ringing_until">Work calls ring until %1$s</string>
+    <string name="notification_rejected">Work calls are rejected</string>
+    <string name="notification_rejected_until">Work calls are rejected until %1$s</string>
+    <plurals name="summary_title">
+        <item quantity="one">%d work call was rejected</item>
+        <item quantity="other">%d work calls were rejected</item>
+    </plurals>
 </resources>

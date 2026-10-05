@@ -22,7 +22,7 @@ jobs:
       - run: echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/padla.jks"
         env:
           KEYSTORE_BASE64: ${{ secrets.PADLA_KEYSTORE_BASE64 }}
-      - run: ./gradlew assembleRelease -Ppadla.version="${GITHUB_REF_NAME#v}"
+      - run: ./gradlew lint testDebugUnitTest assembleRelease -Ppadla.version="${GITHUB_REF_NAME#v}"
         env:
           PADLA_KEYSTORE: ${{ runner.temp }}/padla.jks
           PADLA_KEYSTORE_PASSWORD: ${{ secrets.PADLA_KEYSTORE_PASSWORD }}

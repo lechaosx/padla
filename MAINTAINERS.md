@@ -10,9 +10,18 @@ Use the [root setup](README.md#start-here) before running checks.
 | Unit tests | `./gradlew testDebugUnitTest` |
 | Debug APK | `./gradlew assembleDebug` |
 
+Each CI run uploads a `padla-debug` APK signed with a fresh debug key. It cannot
+update an installed Padla, so use it only for quick checks.
+
 Screening and call-log behavior need a real phone with the call-screening role
 and a second phone to place calls from. The journal on Padla's main screen
-records each screened call and how its SIM was identified.
+records each screened call, the reason for its outcome, and how its SIM was
+identified.
+
+The notifications, the tile, and the refresh alarm also need a real phone. On
+HyperOS, check that Autostart is allowed for Padla in its app settings.
+`adb shell dumpsys alarm | grep -A3 io.github.lechaosx.padla` shows when the
+next refresh is due.
 
 ## Releases
 
@@ -39,9 +48,17 @@ keytool -genkeypair -keystore padla.jks -alias padla -keyalg RSA -keysize 4096 -
 
 | Find | Start at |
 | --- | --- |
-| Screening decision | [ScreeningService](app/src/main/kotlin/io/github/lechaosx/padla/ScreeningService.kt) |
+| Screening a call | [ScreeningService](app/src/main/kotlin/io/github/lechaosx/padla/ScreeningService.kt) |
+| Screening decision, global state, and overrides | [Policy](app/src/main/kotlin/io/github/lechaosx/padla/Policy.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/PolicyTest.kt) |
+| Working hours | [Schedule](app/src/main/kotlin/io/github/lechaosx/padla/Schedule.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ScheduleTest.kt) |
 | Identifying the SIM | [RingingSim](app/src/main/kotlin/io/github/lechaosx/padla/RingingSim.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/RingingSimTest.kt) |
 | Call-history cleanup | [CallLogCleanupJob](app/src/main/kotlin/io/github/lechaosx/padla/CallLogCleanupJob.kt) |
+| Refreshing the state surfaces and its triggers | [Refresh](app/src/main/kotlin/io/github/lechaosx/padla/Refresh.kt) |
+| When a summary is due and what it lists | [Summary](app/src/main/kotlin/io/github/lechaosx/padla/Summary.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SummaryTest.kt) |
+| Status and summary notifications | [Notifications](app/src/main/kotlin/io/github/lechaosx/padla/Notifications.kt) |
+| Quick Settings tile | [StateTile](app/src/main/kotlin/io/github/lechaosx/padla/StateTile.kt) |
+| Setup steps | [Setup](app/src/main/kotlin/io/github/lechaosx/padla/Setup.kt) |
 | Configuration and journal | [Storage](app/src/main/kotlin/io/github/lechaosx/padla/Storage.kt) |
-| UI | [HomeScreen](app/src/main/kotlin/io/github/lechaosx/padla/ui/HomeScreen.kt) |
+| UI | [HomeScreen](app/src/main/kotlin/io/github/lechaosx/padla/ui/HomeScreen.kt), [ScheduleEditor](app/src/main/kotlin/io/github/lechaosx/padla/ui/ScheduleEditor.kt), [Exceptions](app/src/main/kotlin/io/github/lechaosx/padla/ui/Exceptions.kt) |
+| Strings and translations | [English](app/src/main/res/values/strings.xml), [Czech](app/src/main/res/values-cs/strings.xml) |
 | Build, signing, and versioning | [app/build.gradle.kts](app/build.gradle.kts), [release workflow](.github/workflows/release.yml) |

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.Serializer
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStore
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -13,16 +14,25 @@ import java.io.InputStream
 import java.io.OutputStream
 
 @Serializable
-data class Config(val workSubId: Int? = null, val rejecting: Boolean = false)
+data class Config(
+    val workSubId: Int? = null,
+    val enabled: Boolean = false,
+    val hours: Schedule = Schedule.DEFAULT,
+    val override: Override? = null,
+    val contacts: Availability = Availability(),
+    val unknownNumbers: Availability = Availability(),
+    val numbers: List<NumberRule> = emptyList(),
+)
 
 @Serializable
 data class ScreenedCall(
     val at: Long,
     val number: String,
+    val name: String?,
     val subId: Int?,
     val detection: Detection,
     val callStates: Map<Int, Int>,
-    val rejected: Boolean,
+    val decision: Decision,
 )
 
 @Serializable
@@ -51,5 +61,19 @@ private class JsonSerializer<T>(
         output.write(json.encodeToString(serializer, t).encodeToByteArray())
 }
 
-val Context.config: DataStore<Config> by dataStore("config.json", JsonSerializer(Config.serializer(), Config()))
-val Context.journal: DataStore<Journal> by dataStore("journal.json", JsonSerializer(Journal.serializer(), Journal()))
+// An unreadable file starts over rather than failing every reader; a fresh Config has Padla off.
+val Context.config: DataStore<Config> by dataStore(
+    "config.json",
+    JsonSerializer(Config.serializer(), Config()),
+    ReplaceFileCorruptionHandler { Config() },
+)
+val Context.journal: DataStore<Journal> by dataStore(
+    "journal.json",
+    JsonSerializer(Journal.serializer(), Journal()),
+    ReplaceFileCorruptionHandler { Journal() },
+)
+val Context.observed: DataStore<Observed> by dataStore(
+    "observed.json",
+    JsonSerializer(Observed.serializer(), Observed()),
+    ReplaceFileCorruptionHandler { Observed() },
+)

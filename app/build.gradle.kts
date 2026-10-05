@@ -6,7 +6,10 @@ plugins {
 
 // Release builds pass the tag's semver as -Ppadla.version=1.2.3.
 val appVersion = providers.gradleProperty("padla.version").getOrElse("0.0.0")
-val (major, minor, patch) = appVersion.substringBefore('-').split('.').map(String::toInt)
+// Three digits each for minor and patch keep versionCode increasing with the version.
+val (major, minor, patch) = Regex("""(\d+)\.(\d{1,3})\.(\d{1,3})(-[0-9A-Za-z.-]+)?""").matchEntire(appVersion)
+    ?.groupValues?.subList(1, 4)?.map(String::toInt)
+    ?: throw GradleException("padla.version must be MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-prerelease with MINOR and PATCH below 1000, got '$appVersion'")
 
 android {
     namespace = "io.github.lechaosx.padla"
@@ -44,6 +47,8 @@ android {
 
     lint {
         warningsAsErrors = true
+        // These fire whenever a newer version is published, so they would fail unchanged commits.
+        disable += setOf("GradleDependency", "AndroidGradlePluginVersion")
     }
 }
 

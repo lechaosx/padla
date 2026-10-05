@@ -21,13 +21,13 @@ import android.provider.CallLog
 class CallLogCleanupJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         if (checkSelfPermission(WRITE_CALL_LOG) != PERMISSION_GRANTED) return false
-        val deleted = contentResolver.delete(
+        contentResolver.delete(
             CallLog.Calls.CONTENT_URI,
-            "${CallLog.Calls.CALL_SCREENING_COMPONENT_NAME} = ?",
-            arrayOf(ComponentName(this, ScreeningService::class.java).flattenToString()),
+            "${CallLog.Calls.CALL_SCREENING_COMPONENT_NAME} = ? AND ${CallLog.Calls.TYPE} = ?",
+            arrayOf(ComponentName(this, ScreeningService::class.java).flattenToString(), CallLog.Calls.BLOCKED_TYPE.toString()),
         )
         val attempt = params.extras.getInt(ATTEMPT)
-        if (deleted == 0 && attempt < MAX_ATTEMPTS) schedule(this, attempt + 1)
+        if (attempt < MAX_ATTEMPTS) schedule(this, attempt + 1)
         return false
     }
 
@@ -37,7 +37,8 @@ class CallLogCleanupJob : JobService() {
         private const val JOB_ID = 1
         private const val ATTEMPT = "attempt"
 
-        // Other call-log changes can trigger the job before Telecom writes the rejected call.
+        // Other call-log changes can trigger the job before Telecom writes the rejected call, and the
+        // entry of a rejected call that overlapped another can arrive after the job ran.
         private const val MAX_ATTEMPTS = 5
 
         fun schedule(context: Context, attempt: Int = 0) {

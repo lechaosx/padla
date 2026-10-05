@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="status_inactive">Neaktivní</string>
+    <string name="status_inactive_summary">Pracovní hovory se neodmítají.</string>
+    <string name="duty_work_summary">Pracovní doba. Pracovní hovory zvoní.</string>
+    <string name="duty_break_summary">Pracovní doba, ale pracovní hovory se odmítají.</string>
+    <string name="duty_off_summary">Mimo pracovní dobu. Pracovní hovory se odmítají.</string>
+    <string name="duty_overtime_summary">Mimo pracovní dobu, ale pracovní hovory zvoní.</string>
+    <string name="status_until">Do %1$s</string>
+    <string name="moment">%1$s %2$s</string>
+    <string name="override_break">Zastavit pracovní hovory</string>
+    <string name="override_overtime">Povolit pracovní hovory</string>
+    <string name="override_cancel">Vrátit se k rozvrhu</string>
+    <string name="master_summary">Mimo pracovní dobu se hovory na pracovní SIM odmítají a mažou z historie hovorů.</string>
+
+    <string name="setup_title">Dokončete nastavení</string>
+    <string name="setup_screening">Povolte aplikaci Padla prověřovat hovory</string>
+    <string name="setup_permissions">Povolte přístup ke kontaktům a telefonu</string>
+    <string name="setup_call_log">Povolte přístup k historii hovorů</string>
+    <string name="setup_call_log_denied">Pokud se nezobrazí žádný dialog, povolte historii hovorů na stránce aplikace Padla v Nastavení. Pokud to tam zapnout nejde, přeinstalujte Padla příkazem adb install.</string>
+    <string name="setup_app_settings">Otevřít nastavení</string>
+    <string name="setup_background">Povolte aplikaci Padla běžet na pozadí</string>
+    <string name="setup_notifications">Povolte oznámení</string>
+    <string name="setup_notifications_denied">Pokud se nezobrazí žádný dialog, povolte oznámení v Nastavení.</string>
+    <string name="setup_allow">Povolit</string>
+
+    <string name="work_sim_title">Pracovní SIM</string>
+    <string name="work_sim_none">Nejsou k dispozici žádné SIM karty</string>
+    <string name="sim_label">SIM %1$d · %2$s</string>
+
+    <string name="hours_title">Pracovní doba</string>
+    <string name="day_off">Volno</string>
+    <string name="day_working">Pracovní den</string>
+    <string name="shift_range">%1$s – %2$s</string>
+    <string name="shift_overnight">%1$s – %2$s (další den)</string>
+    <string name="shift_start">Začátek</string>
+    <string name="shift_end">Konec</string>
+
+    <string name="exceptions_title">Výjimky</string>
+    <string name="group_contacts">Kontakty</string>
+    <string name="group_unknown">Neznámá a skrytá čísla</string>
+    <string name="mode_working_hours">Podle pracovní doby</string>
+    <string name="mode_always_allowed">Vždy povoleno</string>
+    <string name="mode_own_hours">Vlastní doba</string>
+    <string name="own_hours_summary">Vlastní doba · %1$s</string>
+    <string name="own_hours_never">Vlastní doba · nikdy</string>
+    <string name="add_from_contacts">Z kontaktů</string>
+    <string name="add_number">Zadat číslo</string>
+    <string name="number_title">Číslo</string>
+    <string name="number_label">Telefonní číslo</string>
+    <string name="delete">Smazat</string>
+
+    <string name="journal_title">Prověřené hovory</string>
+    <string name="journal_empty">Zatím žádné prověřené hovory.</string>
+    <string name="number_withheld">Skryté číslo</string>
+    <string name="decision_padla_off">Povoleno · Padla. neaktivní</string>
+    <string name="decision_sim_unknown">Povoleno · SIM nerozpoznána</string>
+    <string name="decision_not_work_sim">Povoleno · jiná než pracovní SIM</string>
+    <string name="decision_work">Povoleno · Práce</string>
+    <string name="decision_break">Odmítnuto · Pauzička</string>
+    <string name="decision_off_duty">Odmítnuto · Padla</string>
+    <string name="decision_overtime">Povoleno · Přesčas</string>
+    <string name="decision_number_always_allowed">Povoleno · vždy povolené číslo</string>
+    <string name="decision_number_own_hours">Povoleno · vlastní doba čísla</string>
+    <string name="decision_number_outside_own_hours">Odmítnuto · mimo vlastní dobu čísla</string>
+    <string name="decision_contact_always_allowed">Povoleno · kontakt</string>
+    <string name="decision_contact_own_hours">Povoleno · vlastní doba kontaktů</string>
+    <string name="decision_contact_outside_own_hours">Odmítnuto · mimo vlastní dobu kontaktů</string>
+    <string name="decision_unknown_always_allowed">Povoleno · neznámé číslo</string>
+    <string name="decision_unknown_own_hours">Povoleno · vlastní doba neznámých čísel</string>
+    <string name="decision_unknown_outside_own_hours">Odmítnuto · mimo vlastní dobu neznámých čísel</string>
+    <string name="sim_unknown">Neznámá SIM</string>
+    <string name="detection_account_handle">z údajů o hovoru</string>
+    <string name="detection_call_state">ze stavu vyzvánění</string>
+    <string name="detection_unknown">nerozpoznáno</string>
+    <string name="state_idle">nečinná</string>
+    <string name="state_ringing">vyzvání</string>
+    <string name="state_offhook">v hovoru</string>
+
+    <string name="channel_status">Aktuální stav</string>
+    <string name="channel_summary">Odmítnuté hovory</string>
+    <string name="notification_ringing">Pracovní hovory zvoní</string>
+    <string name="notification_ringing_until">Pracovní hovory zvoní do %1$s</string>
+    <string name="notification_rejected">Pracovní hovory se odmítají</string>
+    <string name="notification_rejected_until">Pracovní hovory se odmítají do %1$s</string>
+    <plurals name="summary_title">
+        <item quantity="one">%d odmítnutý pracovní hovor</item>
+        <item quantity="few">%d odmítnuté pracovní hovory</item>
+        <item quantity="many">%d odmítnutého pracovního hovoru</item>
+        <item quantity="other">%d odmítnutých pracovních hovorů</item>
+    </plurals>
+</resources>

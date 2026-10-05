@@ -1,0 +1,100 @@
+package io.github.lechaosx.padla
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.graphics.drawable.Icon
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+private const val STATUS_CHANNEL = "status"
+private const val SUMMARY_CHANNEL = "summary"
+private const val STATUS_ID = 1
+private const val SUMMARY_ID = 2
+
+fun dutyName(duty: Duty) = when (duty) {
+    Duty.INACTIVE -> R.string.status_inactive
+    Duty.WORK -> R.string.duty_work
+    Duty.BREAK -> R.string.duty_break
+    Duty.OFF -> R.string.duty_off
+    Duty.OVERTIME -> R.string.duty_overtime
+}
+
+fun dutyIcon(duty: Duty) = if (duty.ringing) R.drawable.ic_ringing else R.drawable.ic_rejecting
+
+fun Context.openPadla(): PendingIntent =
+    PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
+
+/** Shows the global state as an ongoing notification while Padla is active, or that setup is incomplete. */
+fun Context.showStatus(state: GlobalState, setupComplete: Boolean) {
+    val notifications = getSystemService(NotificationManager::class.java)
+    if (state.duty == Duty.INACTIVE) {
+        notifications.cancel(STATUS_ID)
+        return
+    }
+    notifications.createNotificationChannel(
+        NotificationChannel(STATUS_CHANNEL, getString(R.string.channel_status), NotificationManager.IMPORTANCE_LOW),
+    )
+    val notification = Notification.Builder(this, STATUS_CHANNEL)
+        .setContentIntent(openPadla())
+        .setOngoing(true)
+        .setShowWhen(false)
+        .setCategory(Notification.CATEGORY_STATUS)
+    if (!setupComplete) {
+        notification
+            .setSmallIcon(dutyIcon(Duty.INACTIVE))
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(getString(R.string.setup_title))
+    } else {
+        val ringing = state.duty.ringing
+        notification
+            .setSmallIcon(dutyIcon(state.duty))
+            .setContentTitle(getString(dutyName(state.duty)))
+            .setContentText(
+                if (state.until == null) {
+                    getString(if (ringing) R.string.notification_ringing else R.string.notification_rejected)
+                } else {
+                    getString(if (ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(state.until))
+                },
+            )
+    }
+    if (setupComplete && state.until != null) {
+        val action = when (state.duty) {
+            Duty.WORK -> R.string.override_break
+            Duty.OFF -> R.string.override_overtime
+            else -> R.string.override_cancel
+        }
+        notification.addAction(
+            Notification.Action.Builder(Icon.createWithResource(this, dutyIcon(state.duty)), getString(action), RefreshReceiver.toggle(this, state.duty))
+                .setAuthenticationRequired(true)
+                .build(),
+        )
+    }
+    notifications.notify(STATUS_ID, notification.build())
+}
+
+/** Lists rejected [calls], newest first. */
+fun Context.showSummary(calls: List<ScreenedCall>) {
+    val notifications = getSystemService(NotificationManager::class.java)
+    notifications.createNotificationChannel(
+        NotificationChannel(SUMMARY_CHANNEL, getString(R.string.channel_summary), NotificationManager.IMPORTANCE_DEFAULT),
+    )
+    val lines = calls.map {
+        val caller = it.name ?: it.number.ifEmpty { getString(R.string.number_withheld) }
+        "$caller · ${moment(LocalDateTime.ofInstant(Instant.ofEpochMilli(it.at), ZoneId.systemDefault()))}"
+    }
+    val notification = Notification.Builder(this, SUMMARY_CHANNEL)
+        .setSmallIcon(R.drawable.ic_ringing)
+        .setContentTitle(resources.getQuantityString(R.plurals.summary_title, calls.size, calls.size))
+        .setContentText(lines.joinToString())
+        .setStyle(Notification.InboxStyle().also { style -> lines.forEach(style::addLine) })
+        .setContentIntent(openPadla())
+        .setAutoCancel(true)
+        .build()
+    // Each summary lists other calls, so a new one must not replace one still unread.
+    notifications.notify(calls.first().at.toString(), SUMMARY_ID, notification)
+}

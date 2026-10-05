@@ -19,7 +19,8 @@ to find implementation and verification details.
 - **[Explicit]** GitHub Actions checks every push and pull request. A `v*` tag
   builds a signed APK and attaches it to a GitHub release.
 - **[Implicit]** The release `versionName` is the tag without its `v`, and
-  `versionCode` is `major × 1 000 000 + minor × 1 000 + patch`.
+  `versionCode` is `major × 1 000 000 + minor × 1 000 + patch`. The build
+  rejects any other version format and a minor or patch of 1000 or more.
 
 ## Call screening
 
@@ -32,8 +33,55 @@ to find implementation and verification details.
   ringing, because AOSP withholds the account from screening apps. A call whose
   SIM cannot be identified is allowed.
 - **[Implicit]** Telecom still writes call-history entries for calls that a
-  screening app rejects. A job triggered by the next change to the call log
-  deletes every entry that records Padla's screening service as the blocker.
+  screening app rejects. A job triggered by the next changes to the call log
+  deletes every blocked-call entry that records Padla's screening service. The
+  call type matters because Telecom also records Padla on calls it allowed.
+- **[Implicit]** Deleting the entries needs only `WRITE_CALL_LOG`. It is
+  hard-restricted, so Android grants it only if the installer exempts it.
+  `adb install` exempts hard-restricted permissions and AOSP's package installer
+  does not, so Padla is first installed with `adb`.
+- **[Implicit]** Setup asks for Padla to be exempt from battery optimisation.
+  Doze otherwise holds back the cleanup job while the phone is idle, leaving
+  rejected calls in the call history.
+
+## Availability policy
+
+- **[Implicit]** The schedule, the global state, and the screening decision are
+  pure Kotlin without Android types, so JVM unit tests cover them. Callers pass
+  in the current time, whether the caller is a contact, and the number matcher.
+- **[Implicit]** The global state and when it next changes are one computation
+  from the configuration and the current time. Every surface that shows the
+  state reads it and re-reads it at that change.
+- **[Implicit]** Times are local wall-clock values, including an override's end,
+  so the schedule follows the phone's time zone and daylight saving time.
+- **[Implicit]** Numbers match with `PhoneNumberUtils.areSamePhoneNumber`, using
+  the work SIM's country and falling back to the network's country.
+- **[Implicit]** During screening, a contacts lookup of the caller's number
+  decides whether the caller is a contact and supplies the name for the journal.
+
+## State surfaces
+
+- **[Implicit]** One refresh updates the status notification and the Quick
+  Settings tile, posts a due summary, and schedules the next refresh for when
+  the global state changes. It runs after every configuration write and every
+  screened call, when the app returns to the foreground, and after boot, an app
+  update, and changes of time, time zone, or locale. A screened call thus
+  re-arms an alarm that was lost.
+- **[Implicit]** The next refresh is an exact alarm allowed while idle, so the
+  surfaces change on time in Doze. Padla holds `USE_EXACT_ALARM`, which Android
+  grants without asking.
+- **[Implicit]** The status notification is an ordinary ongoing notification at
+  low importance, which keeps its status-bar icon. Nothing runs between
+  refreshes, so Padla needs no foreground service.
+- **[Implicit]** The tile is an active tile: it updates when a refresh requests
+  it, so it is current before the shade opens.
+- **[Implicit]** The tile shows the state the last refresh stored, and a tap
+  toggles that state. A tap on a stale tile then changes nothing, and its
+  refresh corrects the tile.
+- **[Implicit]** A summary is due when the refresh sees work calls ring after
+  it last saw them rejected, ignoring the time Padla was off. Padla stores that
+  last duty and the time up to which rejected calls of the journal are already
+  summarized.
 
 ## Open questions
 
@@ -41,3 +89,15 @@ to find implementation and verification details.
   ringing?
 - After Padla deletes a rejected call's history entry, does HyperOS still show
   any trace of the call, such as its own blocked-call notice?
+- Until the first unlock after a reboot, Telecom cannot bind the screening
+  service: it is not direct-boot aware and the configuration lives in
+  credential-protected storage. Work calls ring until the phone is unlocked.
+  Should Padla screen calls before the first unlock?
+- Does HyperOS Autostart, which is off by default for sideloaded apps, keep
+  `BOOT_COMPLETED` or the refresh alarm from reaching Padla?
+- Does HyperOS show a status-bar icon for Padla's low-importance status
+  notification, or does its own status-bar icon setting hide it?
+- Does the HyperOS package installer exempt `WRITE_CALL_LOG`, and does an update
+  through it keep the exemption from `adb install`? `adb shell dumpsys package
+  io.github.lechaosx.padla` shows `RESTRICTION_INSTALLER_EXEMPT` on the
+  permission when it is exempt.
