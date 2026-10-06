@@ -7,7 +7,13 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.DraggableAnchors
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,9 +21,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,7 +38,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -43,14 +49,14 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxDefaults
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -83,7 +90,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -97,6 +107,8 @@ import io.github.lechaosx.padla.insertionIndex
 import io.github.lechaosx.padla.moved
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /** A contact as the phone has it now, by the lookup [key] of a rule for it. */
 class RuleContact(val key: String, val name: String, val numbers: List<ContactNumber>)
@@ -149,6 +161,14 @@ private fun missing(callers: Callers, contactLabels: List<String>?, check: Rules
     callers.key !in check.contacts -> stringResource(R.string.contact_missing)
     check.contacts.getValue(callers.key).numbers.isEmpty() -> stringResource(R.string.contact_no_numbers)
     else -> null
+}
+
+private fun sourceGlyph(callers: Callers) = when (callers) {
+    is Callers.Contact -> R.drawable.ic_person
+    is Callers.Number -> R.drawable.ic_number
+    is Callers.Label -> R.drawable.ic_label
+    Callers.Contacts -> R.drawable.ic_contacts
+    Callers.Unknown -> R.drawable.ic_unknown
 }
 
 fun kindName(kind: CallerKind) = when (kind) {
@@ -326,7 +346,8 @@ fun RulesScreen(
         itemsIndexed(shown, key = { index, _ -> ruleKey(shown, index) }) { index, rule ->
             val key = ruleKey(shown, index)
             val lifted = dragged == key
-            val swipe = rememberSwipeToDismissBoxState()
+            // Remembered, not saved: the list restores saved item state by key, so an undone rule would come back swiped away and delete itself again.
+            val swipe = remember { AnchoredDraggableState(SwipeToDismissBoxValue.Settled) }
             // Rules for the same callers take their keys by order, so the next one would inherit a deleted one's swipe.
             LaunchedEffect(shown.size) {
                 if (swipe.currentValue != SwipeToDismissBoxValue.Settled) swipe.snapTo(SwipeToDismissBoxValue.Settled)
@@ -336,51 +357,38 @@ fun RulesScreen(
             val name = owner?.name ?: ruleName(rule.callers, check)
             val detail = ruleNumber?.let { number -> owner?.let { numberWithType(number, it, sameNumber) } }
             val delete = stringResource(R.string.delete_rule, index + 1, listOfNotNull(name, detail).joinToString(", "))
-            SwipeToDismissBox(
-                swipe,
-                backgroundContent = { DeleteBehind(swipe.dismissDirection) { swipe.requireOffset() } },
-                gesturesEnabled = !lifted,
-                onDismiss = { onDelete(index) },
+            RuleRow(
+                number = index + 1,
+                rule = rule,
+                name = name,
+                detail = detail,
+                lifted = lifted,
+                missing = missing(rule.callers, contactLabels, check),
+                shadow = check?.let { shadowText(it.shadows[index], shown, it) },
+                swipe = swipe,
+                onSwiped = { onDelete(index) },
+                onClick = { onRule(index) },
+                onMove = if (shown.size > 1) {
+                    { to -> update { it.copy(rules = it.rules.moved(index, to)) } }
+                } else {
+                    null
+                },
+                count = shown.size,
+                onDragStart = {
+                    dragged = key
+                    draggedFrom = shown.indices.first { ruleKey(shown, it) == key }
+                    offset = 0f
+                },
+                onDrag = ::drag,
+                onDragEnd = ::drop,
                 // A swiped-away rule is already out of sight, so it leaves without fading.
-                modifier = if (lifted) {
+                modifier = (if (lifted) {
                     Modifier.zIndex(1f).graphicsLayer { translationY = offset }
                 } else {
                     Modifier.animateItem(fadeOutSpec = null).rail(MaterialTheme.colorScheme.outlineVariant, first = index == 0)
-                },
-            ) {
-                RuleRow(
-                    number = index + 1,
-                    rule = rule,
-                    name = name,
-                    detail = detail,
-                    lifted = lifted,
-                    missing = missing(rule.callers, contactLabels, check),
-                    shadow = check?.let { shadowText(it.shadows[index], shown, it) },
-                    onClick = { onRule(index) },
-                    onMove = if (shown.size > 1) {
-                        { to -> update { it.copy(rules = it.rules.moved(index, to)) } }
-                    } else {
-                        null
-                    },
-                    count = shown.size,
-                    onDragStart = {
-                        dragged = key
-                        draggedFrom = shown.indices.first { ruleKey(shown, it) == key }
-                        offset = 0f
-                    },
-                    onDrag = ::drag,
-                    onDragEnd = ::drop,
-                    modifier = Modifier
-                        .then(
-                            if (swipe.dismissDirection == SwipeToDismissBoxValue.Settled) {
-                                Modifier
-                            } else {
-                                Modifier.background(MaterialTheme.colorScheme.background).rail(MaterialTheme.colorScheme.outlineVariant, first = index == 0)
-                            },
-                        )
-                        .semantics { customActions = listOf(CustomAccessibilityAction(delete) { onDelete(index); true }) },
-                )
-            }
+                })
+                    .semantics { customActions = listOf(CustomAccessibilityAction(delete) { onDelete(index); true }) },
+            )
         }
         item(key = "everyone") {
             EveryoneElse(
@@ -393,20 +401,20 @@ fun RulesScreen(
                 Text(stringResource(R.string.add_rule), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                     AddButton(R.drawable.ic_person, stringResource(R.string.add_contact), onPickContact)
-                    AddButton(R.drawable.ic_keyboard, stringResource(R.string.add_number)) { adding = true }
+                    AddButton(R.drawable.ic_number, stringResource(R.string.add_number)) { adding = true }
                     if (contactLabels != null) AddButton(R.drawable.ic_label, stringResource(R.string.add_label)) { choosingLabel = true }
                     if (shown.none { it.callers == Callers.Contacts }) {
-                        AddButton(R.drawable.ic_add, stringResource(R.string.group_contacts)) { onAdd(CallerRule(Callers.Contacts, CallerKind.WORK)) }
+                        AddButton(R.drawable.ic_contacts, stringResource(R.string.group_contacts)) { onAdd(CallerRule(Callers.Contacts, CallerKind.WORK)) }
                     }
                     if (shown.none { it.callers == Callers.Unknown }) {
-                        AddButton(R.drawable.ic_add, stringResource(R.string.add_unknown)) { onAdd(CallerRule(Callers.Unknown, CallerKind.WORK)) }
+                        AddButton(R.drawable.ic_unknown, stringResource(R.string.add_unknown)) { onAdd(CallerRule(Callers.Unknown, CallerKind.WORK)) }
                     }
                 }
             }
         }
     }
     if (adding) {
-        NumberDialog(stringResource(R.string.add_number), "", onDismiss = { adding = false }) {
+        NumberDialog(stringResource(R.string.add_number_title), "", onDismiss = { adding = false }) {
             onAdd(CallerRule(Callers.Number(it), CallerKind.PERSONAL))
             adding = false
         }
@@ -421,20 +429,21 @@ fun RulesScreen(
 }
 
 /**
- * What a swipe in [direction] does: deletes the rule. The slot fills what the row has uncovered by its [offset], short of
- * the row, so that its corners stay round on both sides.
+ * What a swipe does: deletes the rule. The slot sits at the row's [end] when swiped toward the start, else at its start,
+ * and fills what the row has uncovered by its [offset], short of the row, so that its corners stay round on both sides.
  */
 @Composable
-private fun DeleteBehind(direction: SwipeToDismissBoxValue, offset: () -> Float) {
-    if (direction == SwipeToDismissBoxValue.Settled) return
-    val end = direction == SwipeToDismissBoxValue.EndToStart
-    val width = with(LocalDensity.current) { (abs(offset()).toDp() - 8.dp).coerceAtLeast(0.dp) }
-    Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = if (end) Alignment.CenterEnd else Alignment.CenterStart) {
+private fun DeleteBehind(end: Boolean, offset: () -> Float, modifier: Modifier) {
+    Box(modifier.padding(horizontal = 4.dp), contentAlignment = if (end) Alignment.CenterEnd else Alignment.CenterStart) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxHeight()
-                .width(width)
+                .layout { measurable, constraints ->
+                    val width = (abs(offset()) - 8.dp.toPx()).roundToInt().coerceIn(0, constraints.maxWidth)
+                    val slot = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                    layout(width, slot.height) { slot.place(0, 0) }
+                }
                 .clip(RoundedCornerShape(20.dp))
                 .background(MaterialTheme.colorScheme.errorContainer)
                 .wrapContentWidth(if (end) Alignment.End else Alignment.Start, unbounded = true)
@@ -511,7 +520,7 @@ private fun Modifier.rail(color: Color, first: Boolean): Modifier = drawBehind {
  * A rule at its [number] in the order with the [name] of its callers and a [detail] such as which number of a contact it
  * applies to, its kind and effect, and why it may never decide:
  * its [missing] label or contact, or the [shadow] of earlier rules. The handle reorders it by dragging, or by a menu that
- * moves it within [count].
+ * moves it within [count]. A [swipe] slides it away beside its number, which stays on the rail, and calls [onSwiped].
  */
 @Composable
 private fun RuleRow(
@@ -522,6 +531,8 @@ private fun RuleRow(
     lifted: Boolean,
     missing: String?,
     shadow: String?,
+    swipe: AnchoredDraggableState<SwipeToDismissBoxValue>,
+    onSwiped: () -> Unit,
     count: Int,
     onClick: () -> Unit,
     onMove: ((Int) -> Unit)?,
@@ -531,6 +542,8 @@ private fun RuleRow(
     modifier: Modifier,
 ) {
     val dim = if (shadow != null) 0.55f else 1f
+    LaunchedEffect(swipe.settledValue) { if (swipe.settledValue != SwipeToDismissBoxValue.Settled) onSwiped() }
+    val swiped by remember(swipe) { derivedStateOf { swipe.offset.takeUnless { it.isNaN() }?.sign ?: 0f } }
     Row(
         modifier
             .fillMaxWidth()
@@ -544,13 +557,19 @@ private fun RuleRow(
                     Modifier
                 },
             )
+            .anchoredDraggable(
+                swipe,
+                Orientation.Horizontal,
+                enabled = !lifted && swipe.settledValue == SwipeToDismissBoxValue.Settled,
+                flingBehavior = AnchoredDraggableDefaults.flingBehavior(swipe, SwipeToDismissBoxDefaults.positionalThreshold),
+            )
             .clickable(onClick = onClick)
-            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 16.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .padding(top = 4.dp)
+                .padding(top = 12.dp)
                 .width(40.dp)
                 .alpha(dim)
                 .background(if (lifted) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.background),
@@ -562,79 +581,101 @@ private fun RuleRow(
                 maxLines = 1,
             )
         }
-        Box(Modifier.padding(start = 8.dp).alpha(dim)) { KindMark(rule.kind) }
-        Column(Modifier.weight(1f).padding(start = 14.dp, top = 2.dp)) {
-            Column(Modifier.alpha(dim)) {
-                val label = rule.callers as? Callers.Label
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (label != null) {
-                        Icon(painterResource(R.drawable.ic_label), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 6.dp).size(18.dp))
-                    }
-                    Text(
-                        label?.title ?: name,
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.semantics { contentDescription = name },
+        // The whole row takes the swipe, but only what follows the number slides, so the number stays on the rail.
+        Box(
+            Modifier
+                .weight(1f)
+                .clipToBounds()
+                .onSizeChanged {
+                    val width = it.width.toFloat()
+                    swipe.updateAnchors(
+                        DraggableAnchors {
+                            SwipeToDismissBoxValue.Settled at 0f
+                            SwipeToDismissBoxValue.StartToEnd at width
+                            SwipeToDismissBoxValue.EndToStart at -width
+                        },
                     )
-                }
-                if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    ruleEffect(rule),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-            if (missing != null) Warning(missing)
-            if (shadow != null) Warning(shadow)
-        }
-        if (onMove != null) {
-            var menu by remember { mutableStateOf(false) }
-            val description = stringResource(R.string.reorder, number, listOfNotNull(name, detail).joinToString(", "))
-            // The gesture outlives the item's recompositions while it moves through the list, so it calls the latest callbacks.
-            val start by rememberUpdatedState(onDragStart)
-            val move by rememberUpdatedState(onDrag)
-            val end by rememberUpdatedState(onDragEnd)
-            Box {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(48.dp)
-                        // Vertical only, so that a horizontal swipe from the handle deletes the rule like one from the rest of the row.
-                        .pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onDragStart = { start() },
-                                onVerticalDrag = { change, amount ->
-                                    change.consume()
-                                    move(amount)
-                                },
-                                onDragEnd = { end() },
-                                onDragCancel = { end() },
+                },
+        ) {
+            if (swiped != 0f) DeleteBehind(end = swiped < 0, offset = { swipe.offset }, Modifier.matchParentSize())
+            Row(Modifier.offset { IntOffset(swipe.offset.takeUnless { it.isNaN() }?.roundToInt() ?: 0, 0) }.padding(vertical = 8.dp)) {
+                Box(Modifier.padding(start = 8.dp).alpha(dim)) { KindMark(rule.kind) }
+                Column(Modifier.weight(1f).padding(start = 14.dp, top = 2.dp)) {
+                    Column(Modifier.alpha(dim)) {
+                        val label = rule.callers as? Callers.Label
+                        Row {
+                            // Centered on the first line, as a long name wraps.
+                            val line = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() }
+                            Box(Modifier.padding(end = 6.dp).height(line), contentAlignment = Alignment.Center) {
+                                Icon(painterResource(sourceGlyph(rule.callers)), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                            }
+                            Text(
+                                label?.title ?: name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { contentDescription = name },
                             )
                         }
-                        .clickable(role = Role.Button) { menu = true }
-                        .semantics { contentDescription = description },
-                ) {
-                    Icon(painterResource(R.drawable.ic_drag), null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp))
+                        if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            ruleEffect(rule),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                    if (missing != null) Warning(missing)
+                    if (shadow != null) Warning(shadow)
                 }
-                DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.move_up)) },
-                        enabled = number > 1,
-                        onClick = {
-                            menu = false
-                            onMove(number - 2)
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.move_down)) },
-                        enabled = number < count,
-                        onClick = {
-                            menu = false
-                            onMove(number)
-                        },
-                    )
+                if (onMove != null) {
+                    var menu by remember { mutableStateOf(false) }
+                    val description = stringResource(R.string.reorder, number, listOfNotNull(name, detail).joinToString(", "))
+                    // The gesture outlives the item's recompositions while it moves through the list, so it calls the latest callbacks.
+                    val start by rememberUpdatedState(onDragStart)
+                    val move by rememberUpdatedState(onDrag)
+                    val end by rememberUpdatedState(onDragEnd)
+                    Box {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(48.dp)
+                                // Vertical only, so that a horizontal swipe from the handle deletes the rule like one from the rest of the row.
+                                .pointerInput(Unit) {
+                                    detectVerticalDragGestures(
+                                        onDragStart = { start() },
+                                        onVerticalDrag = { change, amount ->
+                                            change.consume()
+                                            move(amount)
+                                        },
+                                        onDragEnd = { end() },
+                                        onDragCancel = { end() },
+                                    )
+                                }
+                                .clickable(role = Role.Button) { menu = true }
+                                .semantics { contentDescription = description },
+                        ) {
+                            Icon(painterResource(R.drawable.ic_drag), null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp))
+                        }
+                        DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.move_up)) },
+                                enabled = number > 1,
+                                onClick = {
+                                    menu = false
+                                    onMove(number - 2)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.move_down)) },
+                                enabled = number < count,
+                                onClick = {
+                                    menu = false
+                                    onMove(number)
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -764,12 +805,12 @@ fun RuleScreen(
     var discarding by rememberSaveable { mutableStateOf(false) }
     fun close() = if (draft.changed) discarding = true else onClose()
     BackHandler(draft.changed) { discarding = true }
-    val (glyph, source) = when (val callers = rule.callers) {
-        is Callers.Number -> if (contact == null) null to null else R.drawable.ic_person to stringResource(R.string.source_number)
-        is Callers.Contact -> R.drawable.ic_person to stringResource(R.string.source_contact)
-        is Callers.Label -> R.drawable.ic_label to stringResource(R.string.source_label)
-        Callers.Contacts -> null to stringResource(R.string.source_contacts)
-        Callers.Unknown -> null to stringResource(R.string.source_unknown)
+    val source = when (rule.callers) {
+        is Callers.Number -> if (contact == null) null else stringResource(R.string.source_number)
+        is Callers.Contact -> stringResource(R.string.source_contact)
+        is Callers.Label -> stringResource(R.string.source_label)
+        Callers.Contacts -> stringResource(R.string.source_contacts)
+        Callers.Unknown -> stringResource(R.string.source_unknown)
     }
     val title = (rule.callers as? Callers.Label)?.title ?: contact?.name ?: ruleName(rule.callers, check)
     ScreenScaffold(
@@ -780,11 +821,12 @@ fun RuleScreen(
             if (number != null && contact == null) {
                 IconButton({ editing = true }) { Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.edit_number)) }
             }
-            Button(
+            TextButton(
                 {
                     closing = config
                     onSave()
                 },
+                enabled = draft.index == null || draft.changed,
                 modifier = Modifier.padding(start = 4.dp, end = if (draft.index == null) 12.dp else 0.dp),
             ) {
                 Text(stringResource(if (draft.index == null) R.string.add else R.string.save))
@@ -817,9 +859,7 @@ fun RuleScreen(
                 )
                 if (source != null && (contact?.numbers?.size ?: 0) < 2) {
                     Row(Modifier.padding(top = 4.dp)) {
-                        if (glyph != null) {
-                            Icon(painterResource(glyph), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 1.dp, end = 8.dp).size(20.dp))
-                        }
+                        Icon(painterResource(sourceGlyph(rule.callers)), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 1.dp, end = 8.dp).size(20.dp))
                         Column {
                             Text(source, style = MaterialTheme.typography.bodyLarge)
                             contact?.numbers?.forEach {

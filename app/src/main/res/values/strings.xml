@@ -134,7 +134,8 @@
     <string name="group_contacts">All contacts</string>
     <string name="group_unknown">Unknown and withheld numbers</string>
     <string name="add_contact">Contact</string>
-    <string name="add_number">Enter number</string>
+    <string name="add_number">Number</string>
+    <string name="add_number_title">Add number</string>
     <string name="add_label">Contact label</string>
     <string name="choose_label">Choose a contact label</string>
     <string name="number_label">Phone number</string>

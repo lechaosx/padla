@@ -121,7 +121,8 @@
     <string name="group_contacts">Všechny kontakty</string>
     <string name="group_unknown">Neznámá a skrytá čísla</string>
     <string name="add_contact">Kontakt</string>
-    <string name="add_number">Zadat číslo</string>
+    <string name="add_number">Číslo</string>
+    <string name="add_number_title">Přidat číslo</string>
     <string name="add_label">Štítek kontaktu</string>
     <string name="choose_label">Vyberte štítek kontaktu</string>
     <string name="number_label">Telefonní číslo</string>

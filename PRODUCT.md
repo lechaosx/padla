@@ -103,7 +103,11 @@ for technical contracts.
   they are kept there.
 - **[Implicit]** The label chooser shows the first rule of each label that has
   one, and choosing such a label opens that rule.
-- **[Implicit]** A tag marks a label wherever a rule names one.
+- **[Explicit]** Each kind of callers a rule applies to has its own glyph: a
+  person for a contact, a number sign for a number, a tag for a label, an
+  address book for all contacts, and a person with a question mark for unknown
+  numbers. The glyph marks it in the actions that add a rule, in the list of
+  rules, and in a rule's dialog.
 - **[Explicit]** A contact can have a rule for each of its numbers, such as a
   personal and a work number, and this is easy to set up.
 - **[Implicit]** A rule for a contact with several numbers chooses whether it
@@ -140,12 +144,17 @@ for technical contracts.
 - **[Implicit]** A swipe either way deletes a rule, so that it suits either
   hand. The drag handle moves a rule only up and down, so a sideways swipe that
   starts on it deletes too.
+- **[Explicit]** A swiped rule slides away beside its number. The number and
+  the line through the numbers stay in place, and the Delete slot fills the
+  space the rule uncovers.
 - **[Implicit]** Undo puts a rule back before the rule that followed it, or
   else after the rule before it.
 - **[Implicit]** Only the latest deletion can be undone, and only until the
   user leaves the list of rules or changes it otherwise.
-- **[Implicit]** A rule's dialog keeps Delete in its overflow menu, apart from
+- **[Explicit]** A rule's dialog keeps Delete in its overflow menu, apart from
   Save.
+- **[Explicit]** Save is a text button, enabled only while the rule differs
+  from the stored one. Add, for a new rule, is enabled from the start.
 - **[Explicit]** A new number rule goes to the top of the list. A new rule for
   a label, all contacts, or unknown numbers goes just above the row for
   everyone else.
