@@ -36,6 +36,8 @@ data class PadlaColors(
     val inactive: StateColors,
     /** Worked time in charts; dark enough on the light background to read as a shape. */
     val worked: Color,
+    /** The mark of personal callers, in a hue no state has, so that it never reads as a state. */
+    val personalCaller: StateColors,
 ) {
     fun of(duty: Duty) = when (duty) {
         Duty.INACTIVE -> inactive
@@ -51,8 +53,24 @@ private val pause = StateColors(Color(0xFF7CC6BC), Color(0xFF072B27))
 private val off = StateColors(Color(0xFF233158), Color(0xFFF3EEDF))
 private val overtime = StateColors(Color(0xFFF07C69), Color(0xFF2E0A05))
 
-private val lightPadla = PadlaColors(work, pause, off, overtime, StateColors(Color(0xFFDDE0E6), Color(0xFF1A1D24)), Color(0xFFB37400))
-private val darkPadla = PadlaColors(work, pause, off.copy(container = Color(0xFF2A3A69)), overtime, StateColors(Color(0xFF2A2F3A), Color(0xFFE3E6EC)), Color(0xFFF2B33A))
+private val lightPadla = PadlaColors(
+    work,
+    pause,
+    off,
+    overtime,
+    StateColors(Color(0xFFDDE0E6), Color(0xFF1A1D24)),
+    Color(0xFFB37400),
+    StateColors(Color(0xFFEADCF4), Color(0xFF3B1D50)),
+)
+private val darkPadla = PadlaColors(
+    work,
+    pause,
+    off.copy(container = Color(0xFF2A3A69)),
+    overtime,
+    StateColors(Color(0xFF2A2F3A), Color(0xFFE3E6EC)),
+    Color(0xFFF2B33A),
+    StateColors(Color(0xFF4A2E5E), Color(0xFFEEDDF8)),
+)
 
 val LocalPadlaColors = staticCompositionLocalOf { lightPadla }
 

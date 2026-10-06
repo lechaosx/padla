@@ -34,8 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import io.github.lechaosx.padla.Availability
 import io.github.lechaosx.padla.Block
+import io.github.lechaosx.padla.Caller
+import io.github.lechaosx.padla.CallerKind
 import io.github.lechaosx.padla.CallerRule
 import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Config
@@ -43,7 +44,6 @@ import io.github.lechaosx.padla.Decision
 import io.github.lechaosx.padla.Detection
 import io.github.lechaosx.padla.Duty
 import io.github.lechaosx.padla.Interval
-import io.github.lechaosx.padla.Mode
 import io.github.lechaosx.padla.Override
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.Schedule
@@ -52,6 +52,7 @@ import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.Sim
 import io.github.lechaosx.padla.SimCard
 import io.github.lechaosx.padla.SimRole
+import io.github.lechaosx.padla.unreachable
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -96,7 +97,7 @@ class ScreenRenders(private val variant: String) {
     }
 
     private fun home(name: String, config: Config, now: LocalDateTime, setup: Setup = SETUP) = render("home-$name") {
-        HomeScreen(config, CALLS, setup, now, false, {}, {}, {}, {}, {}, {}, {})
+        HomeScreen(config, CALLS, setup, now, false, false, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
     @Test fun homeWork() = home("1-prace", CONFIG, TUESDAY_MORNING)
@@ -126,20 +127,33 @@ class ScreenRenders(private val variant: String) {
     @Test fun hoursFull() = render("hours-full", full = true) { HoursScreen(stringResource(R.string.hours_title), null, CONFIG.hours, {}, {}) }
 
     @Test fun homeFull() = render("home-full", full = true) {
-        HomeScreen(CONFIG, CALLS, SETUP, TUESDAY_MORNING, false, {}, {}, {}, {}, {}, {}, {})
+        HomeScreen(CONFIG, CALLS, SETUP, TUESDAY_MORNING, false, false, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
     @Test fun homeRemovedSim() = render("home-removed-sim", full = true) {
-        HomeScreen(CONFIG.copy(sims = CONFIG.sims + REMOVED), CALLS, SETUP, TUESDAY_MORNING, false, {}, {}, {}, {}, {}, {}, {})
+        HomeScreen(CONFIG.copy(sims = CONFIG.sims + REMOVED), CALLS, SETUP, TUESDAY_MORNING, false, false, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
-    @Test fun rules() = render("rules", full = true) { RulesScreen(CONFIG, listOf("Clients", "Family"), {}, {}, {}, {}, {}) }
+    @Test fun rules() = render("rules", full = true) { RulesScreen(CONFIG, LABELS, 0, SHADOWS, {}, {}, {}, {}, {}) }
 
-    @Test fun rule() = render("rule") { RuleScreen(CONFIG, 5, Callers.Unknown, {}, {}, {}) }
+    @Test fun rulesMany() = render("rules-many", full = true) {
+        val more = (1..5).map { CallerRule(Callers.Number("+420 777 000 10$it"), CallerKind.PERSONAL) }
+        RulesScreen(CONFIG.copy(rules = more + CONFIG.rules), LABELS, 0, SHADOWS, {}, {}, {}, {}, {})
+    }
 
-    @Test fun ruleNone() = render("rule-none") { RuleScreen(CONFIG, null, Callers.Contacts, {}, {}, {}) }
+    @Test fun rulesNone() = render("rules-none") { RulesScreen(CONFIG.copy(rules = emptyList()), emptyList(), 0, SHADOWS, {}, {}, {}, {}, {}) }
 
-    @Test fun ruleLabel() = render("rule-label") { RuleScreen(CONFIG, 3, Callers.Label("Clients"), {}, {}, {}) }
+    @Test fun rulePersonal() = render("rule-1-personal") { RuleScreen(CONFIG, 0, 0, SHADOWS, {}, {}, {}) }
+
+    @Test fun ruleOwnHours() = render("rule-2-own-hours") { RuleScreen(CONFIG, 1, 0, SHADOWS, {}, {}, {}) }
+
+    @Test fun ruleBlocked() = render("rule-3-blocked") { RuleScreen(CONFIG, 2, 0, SHADOWS, {}, {}, {}) }
+
+    @Test fun ruleWork() = render("rule-4-work") { RuleScreen(CONFIG, 3, 0, SHADOWS, {}, {}, {}) }
+
+    @Test fun ruleShadowed() = render("rule-6-shadowed") { RuleScreen(CONFIG, 5, 0, SHADOWS, {}, {}, {}) }
+
+    @Test fun ruleUnknown() = render("rule-7-unknown") { RuleScreen(CONFIG, 6, 0, SHADOWS, {}, {}, {}) }
 
     @Test fun sim() = render("sim") { SimScreen(CONFIG, SETUP.sims, 2, {}, {}) }
 
@@ -183,6 +197,10 @@ class ScreenRenders(private val variant: String) {
                         }
                     }
                 }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                CallerKind.entries.forEach { KindMark(it) }
+                CallerKind.entries.forEach { KindMark(it, 20.dp) }
             }
             listOf(48.dp, 24.dp, 18.dp).forEach { size ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -239,7 +257,7 @@ class ScreenRenders(private val variant: String) {
         private fun interval(start: Int, startMinute: Int, end: Int, endMinute: Int) = Interval(LocalTime.of(start, startMinute), LocalTime.of(end, endMinute))
 
         val CONFIG = Config(
-            sims = listOf(SimCard(1, SimRole.MIXED), SimCard(2, SimRole.WORK, label = "Office")),
+            sims = listOf(SimCard(1, SimRole.MIXED), SimCard(2, SimRole.WORK, label = "Office", number = "+420 605 111 222")),
             enabled = true,
             hours = Schedule(
                 listOf(
@@ -249,14 +267,19 @@ class ScreenRenders(private val variant: String) {
                 ),
             ),
             rules = listOf(
-                CallerRule(Callers.Number("+420 777 123 456", "Jana Nováková"), Availability(Mode.ALWAYS_ALLOWED)),
-                CallerRule(Callers.Number("+420 603 555 010"), Availability(Mode.OWN_HOURS, Schedule(listOf(Block(setOf(SATURDAY), listOf(interval(10, 0, 12, 0))))))),
-                CallerRule(Callers.Number("+420 800 100 200", "Telemarketing"), Availability(Mode.ALWAYS_REJECTED)),
-                CallerRule(Callers.Label("Clients"), Availability()),
-                CallerRule(Callers.Label("Former clients"), Availability(Mode.ALWAYS_REJECTED)),
-                CallerRule(Callers.Unknown, Availability(Mode.OWN_HOURS, Schedule(listOf(Block(WEEKDAYS + FRIDAY, listOf(interval(9, 0, 15, 0))))))),
+                CallerRule(Callers.Number("+420 777 123 456", "Jana Nováková"), CallerKind.PERSONAL),
+                CallerRule(Callers.Number("+420 603 555 010"), CallerKind.WORK_OWN_HOURS, Schedule(listOf(Block(setOf(SATURDAY), listOf(interval(10, 0, 12, 0)))))),
+                CallerRule(Callers.Number("+420 800 100 200", "Telemarketing"), CallerKind.BLOCKED),
+                CallerRule(Callers.Label("Clients"), CallerKind.WORK),
+                CallerRule(Callers.Contacts, CallerKind.PERSONAL),
+                CallerRule(Callers.Label("Former clients"), CallerKind.BLOCKED),
+                CallerRule(Callers.Unknown, CallerKind.WORK_OWN_HOURS, Schedule(listOf(Block(WEEKDAYS + FRIDAY, listOf(interval(9, 0, 15, 0)))))),
             ),
         )
+        val DIGITS_MATCH = { a: String, b: String -> a.filter(Char::isDigit) == b.filter(Char::isDigit) }
+        val CALLER = { number: String -> if (DIGITS_MATCH(number, "+420 777 123 456")) Caller(known = true, labels = setOf("Family")) else Caller(known = false) }
+        val SHADOWS: suspend (List<CallerRule>) -> List<List<Int>> = { unreachable(it, CALLER, DIGITS_MATCH) }
+        val LABELS = listOf("Clients", "Former clients", "Family")
         val NEW_SIM = Sim(5, slot = 1, carrier = "O2 CZ", number = null)
         val REMOVED = SimCard(3, SimRole.WORK, number = "+420 605 000 333", carrier = "O2 CZ")
         val SETUP = Setup(
@@ -269,7 +292,7 @@ class ScreenRenders(private val variant: String) {
         val TUESDAY_MORNING: LocalDateTime = LocalDateTime.of(2026, 10, 6, 10, 15)
         val TUESDAY_EVENING: LocalDateTime = LocalDateTime.of(2026, 10, 6, 19, 40)
 
-        private fun call(at: LocalDateTime, number: String, name: String?, decision: Decision, subId: Int = 2, label: String? = null) = ScreenedCall(
+        private fun call(at: LocalDateTime, number: String, name: String?, decision: Decision, subId: Int = 2, rule: Callers? = null) = ScreenedCall(
             at = at.atZone(ZoneId.of("Europe/Prague")).toInstant().toEpochMilli(),
             number = number,
             name = name,
@@ -277,17 +300,17 @@ class ScreenRenders(private val variant: String) {
             detection = Detection.CALL_STATE,
             callStates = mapOf(1 to CALL_STATE_IDLE, 2 to CALL_STATE_IDLE) + (subId to CALL_STATE_RINGING),
             decision = decision,
-            label = label,
+            rule = rule,
         )
 
         val CALLS = listOf(
-            call(TUESDAY_EVENING.minusMinutes(25), "+420 731 222 333", "Petr Dvořák", Decision.OFF_DUTY),
-            call(TUESDAY_EVENING.minusHours(1), "+420 608 444 555", "Eva Malá", Decision.LABEL_ALWAYS_REJECTED, subId = 1, label = "Former clients"),
-            call(TUESDAY_MORNING.minusMinutes(5), "+420 724 600 700", "Martin Král", Decision.NOT_WORK_CALLER, subId = 1),
-            call(TUESDAY_MORNING.minusHours(2), "", null, Decision.UNKNOWN_OUTSIDE_OWN_HOURS),
+            call(TUESDAY_EVENING.minusMinutes(25), "+420 731 222 333", "Petr Dvořák", Decision.OFF_DUTY, rule = Callers.Label("Clients")),
+            call(TUESDAY_EVENING.minusHours(1), "+420 777 123 456", "Jana Nováková", Decision.PERSONAL, subId = 1, rule = Callers.Number("+420 777 123 456", "Jana Nováková")),
+            call(TUESDAY_MORNING.minusMinutes(5), "+420 724 600 700", "Martin Král", Decision.PERSONAL, subId = 1, rule = Callers.Contacts),
+            call(TUESDAY_MORNING.minusHours(2), "", null, Decision.OUTSIDE_OWN_HOURS, rule = Callers.Unknown),
             call(TUESDAY_MORNING.minusDays(1), "+420 731 222 333", "Petr Dvořák", Decision.WORK),
-            call(TUESDAY_MORNING.minusDays(1).minusMinutes(30), "+420 777 888 999", "Klára Veselá", Decision.WORK, subId = 1, label = "Clients"),
-            call(TUESDAY_MORNING.minusDays(1).minusHours(1), "+420 800 100 200", "Telemarketing", Decision.NUMBER_ALWAYS_REJECTED),
+            call(TUESDAY_MORNING.minusDays(1).minusMinutes(30), "+420 777 888 999", "Klára Veselá", Decision.PERSONAL, subId = 1),
+            call(TUESDAY_MORNING.minusDays(1).minusHours(1), "+420 800 100 200", "Telemarketing", Decision.BLOCKED, rule = Callers.Number("+420 800 100 200", "Telemarketing")),
         )
     }
 }

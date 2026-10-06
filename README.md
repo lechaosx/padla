@@ -4,18 +4,21 @@ An Android app that keeps work calls quiet outside working hours. Work calls are
 rejected without ringing or a missed-call notification, and stay in the call
 history as blocked calls.
 
-Each SIM card is Personal, Work, or Mixed. Padla leaves a Personal SIM alone,
-treats every call on a Work SIM as a work call, and on a Mixed SIM treats only
-callers that a rule names as work callers. Padla remembers the role of each
-card, also while it is out of the phone, and asks for the role of a new card on
-the main screen and with a notification. It shows each card's number when
-Android knows it, or its slot and carrier, and the user can name a card.
+Each SIM card is Personal, Work, or Mixed. Padla leaves a Personal SIM alone
+and screens calls on Work and Mixed SIMs. Padla remembers the role of each card,
+also while it is out of the phone, and asks for the role of a new card on the
+main screen and with a notification. It shows each card's number, which the
+user can enter when Android does not know it, and the user can name a card.
 
 Padla rejects work calls outside the weekly working hours set in the app.
 Working hours are sets of days that share time intervals, so a day can have
-several intervals with pauses between them. One list of rules for numbers,
-contact labels, all contacts, and unknown numbers lets callers follow the
-working hours or their own hours, always ring, or always be rejected.
+several intervals with pauses between them. One ordered list of rules for
+numbers, contact labels, all contacts, and unknown numbers says who a caller
+is: a work caller who follows the working hours or their own hours, a personal
+caller who always rings, or a blocked work caller who is always rejected. The
+first rule that matches decides; everyone else is a work caller on a Work SIM
+and a personal caller on a Mixed SIM. The rules are reordered by dragging, and
+a rule that earlier rules keep from ever deciding is marked.
 
 The main screen, a status notification, and a Quick Settings tile show the
 current state (Work, Break, Clocked out, or Overtime; in Czech Práce, Pauzička,
@@ -25,9 +28,10 @@ shows today's working time, and the working hours and the own hours of rules are
 edited on a screen that shows the resulting week. Tapping the tile while Padla
 is off switches it on, and a long press opens the app. When work calls ring
 again, a notification lists the calls rejected since the last one. Padla lists
-each screened call with its SIM and the reason for its outcome, and tapping a
-call shows how Padla identified the SIM. The app is in English and Czech and
-follows the phone's regional preferences, such as the first day of the week.
+each screened call with its SIM, the reason for its outcome, and the rule that
+decided, and tapping a call shows how Padla identified the SIM. The app is in
+English and Czech and follows the phone's regional preferences, such as the
+first day of the week.
 
 ## Install
 

@@ -51,6 +51,8 @@ keytool -genkeypair -keystore padla.jks -storetype PKCS12 -alias padla -keyalg R
 | --- | --- |
 | Screening a call | [ScreeningService](app/src/main/kotlin/io/github/lechaosx/padla/ScreeningService.kt) |
 | Screening decision, global state, and overrides | [Policy](app/src/main/kotlin/io/github/lechaosx/padla/Policy.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/PolicyTest.kt) |
+| Caller rules, matching, their order, and rules that never decide | [CallerRules](app/src/main/kotlin/io/github/lechaosx/padla/CallerRules.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/CallerRulesTest.kt) |
+| Looking up a caller's contact and labels | [Contacts](app/src/main/kotlin/io/github/lechaosx/padla/Contacts.kt) |
 | Working hours | [Schedule](app/src/main/kotlin/io/github/lechaosx/padla/Schedule.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ScheduleTest.kt) |
 | Identifying the SIM | [RingingSim](app/src/main/kotlin/io/github/lechaosx/padla/RingingSim.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/RingingSimTest.kt) |
 | SIM roles, remembered SIM cards, and asking about new ones | [Sims](app/src/main/kotlin/io/github/lechaosx/padla/Sims.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SimsTest.kt) |
@@ -59,7 +61,7 @@ keytool -genkeypair -keystore padla.jks -storetype PKCS12 -alias padla -keyalg R
 | Status, summary, and new-SIM notifications | [Notifications](app/src/main/kotlin/io/github/lechaosx/padla/Notifications.kt) |
 | Quick Settings tile | [StateTile](app/src/main/kotlin/io/github/lechaosx/padla/StateTile.kt) |
 | Setup steps and whether Padla can screen calls | [Setup](app/src/main/kotlin/io/github/lechaosx/padla/Setup.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SetupTest.kt) |
-| Configuration, its earlier format, and journal | [Storage](app/src/main/kotlin/io/github/lechaosx/padla/Storage.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/StorageTest.kt) |
+| Configuration and journal | [Storage](app/src/main/kotlin/io/github/lechaosx/padla/Storage.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/StorageTest.kt) |
 | Screens and navigation | [App](app/src/main/kotlin/io/github/lechaosx/padla/ui/App.kt), [renders](app/src/test/kotlin/io/github/lechaosx/padla/ui/ScreenRenders.kt) |
 | UI | [HomeScreen](app/src/main/kotlin/io/github/lechaosx/padla/ui/HomeScreen.kt), [ScheduleEditor](app/src/main/kotlin/io/github/lechaosx/padla/ui/ScheduleEditor.kt), [Rules](app/src/main/kotlin/io/github/lechaosx/padla/ui/Rules.kt), [Sims](app/src/main/kotlin/io/github/lechaosx/padla/ui/Sims.kt), [Calls](app/src/main/kotlin/io/github/lechaosx/padla/ui/Calls.kt) |
 | Colors, type, and the state colors | [Theme](app/src/main/kotlin/io/github/lechaosx/padla/ui/Theme.kt) |

@@ -10,18 +10,19 @@ import kotlinx.serialization.Serializable
 /** A SIM card in the phone: its [slot] from 0, the [carrier] name Android shows for it, and its [number] if Android knows it. */
 data class Sim(val subId: Int, val slot: Int, val carrier: String, val number: String?)
 
-/** Padla leaves calls on a PERSONAL SIM alone; every caller on a WORK SIM is a work caller, on a MIXED SIM only those a rule names. */
+/** Padla leaves calls on a PERSONAL SIM alone; callers no rule matches are work callers on a WORK SIM and personal ones on a MIXED SIM. */
 @Serializable
 enum class SimRole { PERSONAL, WORK, MIXED }
 
 /**
- * The user's [role] for the SIM card with [subId] and their optional [label] for it. The [number], [carrier], and
- * [slot] last seen name the card while it is out of the phone.
+ * The user's [role] for the SIM card with [subId], null until they choose one, and their optional [label] for it. The [number] is the one Android
+ * last reported or, while Android knows none, the one the user entered. It, the [carrier], and the [slot] last seen
+ * name the card while it is out of the phone.
  */
 @Serializable
 data class SimCard(
     val subId: Int,
-    val role: SimRole,
+    val role: SimRole?,
     val label: String? = null,
     val number: String? = null,
     val carrier: String? = null,
@@ -39,12 +40,13 @@ fun Context.activeSims(numbers: Boolean = true): List<Sim> {
     }
 }
 
-/** The SIMs [present] in the phone, each with its stored card or null while it has no role, and the stored cards of absent SIMs. */
+/** The SIMs [present] in the phone, each with its stored card or null if it has none, and the stored cards of absent SIMs. */
 data class SimCards(val present: List<Pair<Sim, SimCard?>>, val absent: List<SimCard>) {
-    val new: List<Sim> get() = present.filter { it.second == null }.map { it.first }
+    /** The SIMs in the phone without a role. */
+    val new: List<Sim> get() = present.filter { it.second?.role == null }.map { it.first }
 
     /** Whether a SIM in the phone has calls that Padla screens. */
-    val screenable: Boolean get() = present.any { (_, card) -> card != null && card.role != SimRole.PERSONAL }
+    val screenable: Boolean get() = present.any { (_, card) -> card?.role.let { it != null && it != SimRole.PERSONAL } }
 }
 
 fun simCards(stored: List<SimCard>, present: List<Sim>) = SimCards(
@@ -57,6 +59,13 @@ private fun SimCard.seenAs(sim: Sim) = copy(number = sim.number ?: number, carri
 /** Notes what is seen of the [present] SIMs on their stored cards. */
 fun Config.withSeen(present: List<Sim>): Config =
     copy(sims = sims.map { card -> present.find { it.subId == card.subId }?.let(card::seenAs) ?: card })
+
+/** Sets the [number] the user entered for the SIM card with [subId], also before it has a role. */
+fun Config.withNumber(subId: Int, number: String?, present: Sim?): Config {
+    val card = (sims.find { it.subId == subId } ?: SimCard(subId, role = null)).copy(number = number)
+    val seen = present?.let { card.copy(carrier = it.carrier, slot = it.slot) } ?: card
+    return copy(sims = if (sims.any { it.subId == subId }) sims.map { if (it.subId == subId) seen else it } else sims + seen)
+}
 
 /** Sets the [role] of the SIM card with [subId], noting what is seen of it while it is [present]. */
 fun Config.withRole(subId: Int, role: SimRole, present: Sim?): Config {

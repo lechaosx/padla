@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Decision
 import io.github.lechaosx.padla.Detection
 import io.github.lechaosx.padla.R
@@ -100,9 +101,8 @@ fun CallRow(call: ScreenedCall, simName: (Int) -> String, showSim: Boolean, with
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
-            val reason = stringResource(decisionLabel(call.decision), call.label.orEmpty())
             Text(
-                if (call.label == null || call.decision in NAMING_LABEL) reason else stringResource(R.string.decision_with_label, reason, call.label),
+                reason(call),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -145,33 +145,41 @@ private fun Diagnostics(call: ScreenedCall, simName: (Int) -> String) {
     )
 }
 
-/** The decisions whose reason already names the label. */
-private val NAMING_LABEL = setOf(Decision.LABEL_ALWAYS_ALLOWED, Decision.LABEL_ALWAYS_REJECTED, Decision.LABEL_OWN_HOURS, Decision.LABEL_OUTSIDE_OWN_HOURS)
+/** The decisions of the working hours and the state, which apply to work callers. */
+private val BY_STATE = setOf(Decision.WORK, Decision.BREAK, Decision.OFF_DUTY, Decision.OVERTIME)
 
-private fun decisionLabel(decision: Decision) = when (decision) {
-    Decision.PADLA_OFF -> R.string.decision_padla_off
-    Decision.SIM_UNKNOWN -> R.string.decision_sim_unknown
-    Decision.NEW_SIM -> R.string.decision_new_sim
-    Decision.PERSONAL_SIM -> R.string.decision_personal_sim
-    Decision.NOT_WORK_CALLER -> R.string.decision_not_work_caller
-    Decision.WORK -> R.string.decision_work
-    Decision.BREAK -> R.string.decision_break
-    Decision.OFF_DUTY -> R.string.decision_off_duty
-    Decision.OVERTIME -> R.string.decision_overtime
-    Decision.NUMBER_ALWAYS_ALLOWED -> R.string.decision_number_always_allowed
-    Decision.NUMBER_ALWAYS_REJECTED -> R.string.decision_number_always_rejected
-    Decision.NUMBER_OWN_HOURS -> R.string.decision_number_own_hours
-    Decision.NUMBER_OUTSIDE_OWN_HOURS -> R.string.decision_number_outside_own_hours
-    Decision.LABEL_ALWAYS_ALLOWED -> R.string.decision_label_always_allowed
-    Decision.LABEL_ALWAYS_REJECTED -> R.string.decision_label_always_rejected
-    Decision.LABEL_OWN_HOURS -> R.string.decision_label_own_hours
-    Decision.LABEL_OUTSIDE_OWN_HOURS -> R.string.decision_label_outside_own_hours
-    Decision.CONTACT_ALWAYS_ALLOWED -> R.string.decision_contact_always_allowed
-    Decision.CONTACT_ALWAYS_REJECTED -> R.string.decision_contact_always_rejected
-    Decision.CONTACT_OWN_HOURS -> R.string.decision_contact_own_hours
-    Decision.CONTACT_OUTSIDE_OWN_HOURS -> R.string.decision_contact_outside_own_hours
-    Decision.UNKNOWN_ALWAYS_ALLOWED -> R.string.decision_unknown_always_allowed
-    Decision.UNKNOWN_ALWAYS_REJECTED -> R.string.decision_unknown_always_rejected
-    Decision.UNKNOWN_OWN_HOURS -> R.string.decision_unknown_own_hours
-    Decision.UNKNOWN_OUTSIDE_OWN_HOURS -> R.string.decision_unknown_outside_own_hours
+/** The outcome, why, and the rule that decided, or for everyone else the SIM role that did. */
+@Composable
+private fun reason(call: ScreenedCall): String {
+    val reason = stringResource(
+        when (call.decision) {
+            Decision.PADLA_OFF -> R.string.decision_padla_off
+            Decision.SIM_UNKNOWN -> R.string.decision_sim_unknown
+            Decision.NEW_SIM -> R.string.decision_new_sim
+            Decision.PERSONAL_SIM -> R.string.decision_personal_sim
+            Decision.WORK -> R.string.decision_work
+            Decision.BREAK -> R.string.decision_break
+            Decision.OFF_DUTY -> R.string.decision_off_duty
+            Decision.OVERTIME -> R.string.decision_overtime
+            Decision.OWN_HOURS -> R.string.decision_own_hours
+            Decision.OUTSIDE_OWN_HOURS -> R.string.decision_outside_own_hours
+            Decision.PERSONAL -> R.string.decision_personal
+            Decision.BLOCKED -> R.string.decision_blocked
+        },
+    )
+    val rule = when (val callers = call.rule) {
+        null -> null
+        is Callers.Number -> stringResource(R.string.by_number)
+        is Callers.Label -> stringResource(R.string.by_label, callers.title)
+        Callers.Contacts -> stringResource(R.string.by_contacts)
+        Callers.Unknown -> stringResource(R.string.by_unknown)
+    }
+    val by = when {
+        rule != null && call.decision in BY_STATE -> stringResource(R.string.by_work, rule)
+        rule != null -> rule
+        call.decision in BY_STATE -> stringResource(R.string.by_work_sim)
+        call.decision == Decision.PERSONAL -> stringResource(R.string.by_mixed_sim)
+        else -> null
+    }
+    return if (by == null) reason else stringResource(R.string.decision_by, reason, by)
 }

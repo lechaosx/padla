@@ -40,6 +40,23 @@ class SimsTest {
     }
 
     @Test
+    fun `a SIM card without a role is new and screens nothing`() {
+        val cards = simCards(listOf(SimCard(1, role = null, number = "+420 605 111 222")), listOf(work))
+
+        assertEquals(listOf(work), cards.new)
+        assertFalse(cards.screenable)
+    }
+
+    @Test
+    fun `a number can be entered before choosing a role and survives choosing one`() {
+        val entered = Config().withNumber(2, "+420 605 111 222", personal)
+
+        assertEquals(listOf(SimCard(2, role = null, number = "+420 605 111 222", carrier = "Vodafone CZ", slot = 1)), entered.sims)
+        assertEquals(SimRole.WORK to "+420 605 111 222", entered.withRole(2, SimRole.WORK, personal).sims.single().let { it.role to it.number })
+        assertEquals(null, entered.withNumber(2, null, personal).sims.single().number)
+    }
+
+    @Test
     fun `only a present work or mixed SIM is screenable`() {
         assertFalse(simCards(emptyList(), listOf(work)).screenable)
         assertFalse(simCards(listOf(personalCard), listOf(personal)).screenable)

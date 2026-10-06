@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,18 +45,24 @@ import io.github.lechaosx.padla.SimCard
 import io.github.lechaosx.padla.SimRole
 import io.github.lechaosx.padla.simName
 import io.github.lechaosx.padla.slotName
+import io.github.lechaosx.padla.withNumber
 import io.github.lechaosx.padla.withRole
 
-/** Names a SIM by its subscription ID from the SIMs in the phone and the stored cards. */
+/** Names a SIM, with its number if known, by its subscription ID from the SIMs in the phone and the stored cards. */
 @Composable
 fun simNamer(sims: List<Sim>, cards: List<SimCard>): (Int) -> String {
     val context = LocalContext.current
+    val resources = LocalResources.current
     return { subId ->
         val sim = sims.find { it.subId == subId }
         val card = cards.find { it.subId == subId }
-        if (sim == null && card == null) "#$subId" else context.simName(sim, card)
+        val name = if (sim == null && card == null) "#$subId" else context.simName(sim, card)
+        labeledNumber(sim, card)?.let { resources.getString(R.string.sim_name_number, name, it) } ?: name
     }
 }
+
+/** The SIM card's number when the user's label names the card instead. */
+private fun labeledNumber(sim: Sim?, card: SimCard?) = card?.label?.let { sim?.number ?: card.number }
 
 /** Where a SIM is, when its name doesn't already say: the slot and carrier, or that it is out of the phone. */
 @Composable
@@ -106,7 +114,7 @@ fun SimRow(sim: Sim?, card: SimCard?, onClick: () -> Unit) {
             SimMark(card?.role)
             Column(Modifier.weight(1f).padding(start = 14.dp)) {
                 Text(LocalContext.current.simName(sim, card), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                simPlace(sim, card)?.let {
+                listOfNotNull(labeledNumber(sim, card), simPlace(sim, card)).forEach {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(
@@ -126,21 +134,19 @@ fun SimRow(sim: Sim?, card: SimCard?, onClick: () -> Unit) {
     }
 }
 
-/** Chooses the role of the SIM card with [subId], names it, and forgets it while it is out of the phone. */
+/** Chooses the role of the SIM card with [subId], names it, enters its number, and forgets it while it is out of the phone. */
 @Composable
 fun SimScreen(config: Config, sims: List<Sim>, subId: Int, update: ((Config) -> Config) -> Unit, onBack: () -> Unit) {
     val sim = sims.find { it.subId == subId }
     val card = config.sims.find { it.subId == subId }
     if (sim == null && card == null) return
     var naming by remember { mutableStateOf(false) }
-    val details = listOfNotNull(card?.label?.let { sim?.number ?: card.number }, simPlace(sim, card))
+    var numbering by remember { mutableStateOf(false) }
+    val details = listOfNotNull(labeledNumber(sim, card), simPlace(sim, card))
     ScreenScaffold(
         LocalContext.current.simName(sim, card),
         onBack,
         actions = {
-            if (card != null) {
-                IconButton({ naming = true }) { Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.sim_name)) }
-            }
             if (sim == null) {
                 IconButton({
                     onBack()
@@ -157,6 +163,22 @@ fun SimScreen(config: Config, sims: List<Sim>, subId: Int, update: ((Config) -> 
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
+            }
+        }
+        item {
+            FlowRow(Modifier.padding(horizontal = 8.dp)) {
+                if (card != null) {
+                    TextButton({ naming = true }) {
+                        Icon(painterResource(R.drawable.ic_edit), null, modifier = Modifier.size(18.dp))
+                        Text(stringResource(R.string.sim_name), modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+                if (sim?.number == null) {
+                    TextButton({ numbering = true }) {
+                        Icon(painterResource(R.drawable.ic_keyboard), null, modifier = Modifier.size(18.dp))
+                        Text(stringResource(if (card?.number == null) R.string.sim_number_add else R.string.sim_number_edit), modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
             }
         }
         item {
@@ -197,6 +219,17 @@ fun SimScreen(config: Config, sims: List<Sim>, subId: Int, update: ((Config) -> 
                     }
                 }
             }
+        }
+    }
+    if (numbering) {
+        NumberDialog(
+            stringResource(if (card?.number == null) R.string.sim_number_add else R.string.sim_number_edit),
+            card?.number.orEmpty(),
+            onDismiss = { numbering = false },
+            allowEmpty = true,
+        ) { number ->
+            update { it.withNumber(subId, number.ifBlank { null }, sim) }
+            numbering = false
         }
     }
     if (card != null && naming) {

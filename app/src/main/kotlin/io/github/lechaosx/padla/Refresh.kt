@@ -43,7 +43,7 @@ suspend fun Context.refresh() = withContext(NonCancellable) {
         val newSims = simCards(current.sims, setup.sims).new
         val newIds = newSims.map { it.subId }.toSet()
         val asked = if (observing.unannounced(newIds).isNotEmpty() && showNewSims(newSims)) newIds else emptySet()
-        observed.updateData { observing.announced(asked, current.sims.map { it.subId }.toSet()).copy(state = state) }
+        observed.updateData { observing.announced(asked, current.sims.filter { it.role != null }.map { it.subId }.toSet()).copy(state = state) }
         showStatus(state, setup.readiness(current.sims))
         TileService.requestListeningState(this@refresh, ComponentName(this@refresh, StateTile::class.java))
         if (summary.isNotEmpty()) showSummary(summary)

@@ -29,13 +29,13 @@ class PolicyTest {
         enabled = true,
     )
 
-    private fun rule(callers: Callers, mode: Mode, hours: Schedule = Schedule.DEFAULT) = CallerRule(callers, Availability(mode, hours))
+    private fun rule(callers: Callers, kind: CallerKind, hours: Schedule = Schedule.DEFAULT) = CallerRule(callers, kind, hours)
 
     /** Toggles as a user who sees the current state would. */
     private fun Config.toggleAt(now: LocalDateTime) = toggle(now, seen = globalState(now).duty)
 
     private fun Config.verdictFor(number: String, now: LocalDateTime, known: Boolean = false, subId: Int? = work, labels: Set<String> = emptySet()) =
-        decide(this, subId, number, known, labels, now, digitsMatch)
+        decide(this, subId, number, Caller(known, labels), now, digitsMatch)
 
     private fun Config.decideFor(number: String, now: LocalDateTime, known: Boolean = false, subId: Int? = work, labels: Set<String> = emptySet()) =
         verdictFor(number, now, known, subId, labels).decision
@@ -52,101 +52,123 @@ class PolicyTest {
 
     @Test
     fun `calls on a personal SIM are never screened, whatever the rules`() {
-        val config = on.copy(rules = listOf(rule(Callers.Number(stranger), Mode.ALWAYS_REJECTED), rule(Callers.Unknown, Mode.ALWAYS_REJECTED)))
+        val config = on.copy(rules = listOf(rule(Callers.Number(stranger), CallerKind.BLOCKED), rule(Callers.Unknown, CallerKind.BLOCKED)))
 
-        assertEquals(Decision.PERSONAL_SIM, config.decideFor(stranger, duringWork, subId = personal))
+        assertEquals(Verdict(Decision.PERSONAL_SIM), config.verdictFor(stranger, duringWork, subId = personal))
     }
 
     @Test
     fun `calls on a SIM without a role are allowed`() {
         assertEquals(Decision.NEW_SIM, on.decideFor(stranger, weekend, subId = unseen))
+        assertEquals(Decision.NEW_SIM, on.copy(sims = on.sims + SimCard(unseen, role = null)).decideFor(stranger, weekend, subId = unseen))
     }
 
     @Test
-    fun `on a mixed SIM, callers no rule matches always ring`() {
-        assertEquals(Decision.NOT_WORK_CALLER, on.decideFor(stranger, weekend, subId = mixed))
-        assertEquals(Decision.NOT_WORK_CALLER, on.decideFor(boss, weekend, subId = mixed, known = true, labels = setOf("Family")))
+    fun `everyone else is a work caller on a work SIM`() {
+        assertEquals(Verdict(Decision.OFF_DUTY), on.verdictFor(stranger, weekend))
+        assertEquals(Verdict(Decision.WORK), on.verdictFor(boss, duringWork, known = true))
     }
 
     @Test
-    fun `on a mixed SIM, a rule makes callers work callers`() {
-        val config = on.copy(rules = listOf(rule(Callers.Label("Work"), Mode.WORKING_HOURS), rule(Callers.Unknown, Mode.WORKING_HOURS)))
+    fun `everyone else is a personal caller on a mixed SIM`() {
+        assertEquals(Verdict(Decision.PERSONAL), on.verdictFor(stranger, weekend, subId = mixed))
+        assertEquals(Verdict(Decision.PERSONAL), on.verdictFor(boss, weekend, subId = mixed, known = true, labels = setOf("Family")))
+    }
 
-        assertEquals(Decision.OFF_DUTY, config.decideFor(boss, weekend, subId = mixed, known = true, labels = setOf("Work")))
+    @Test
+    fun `the first rule that matches decides`() {
+        val config = on.copy(
+            rules = listOf(
+                rule(Callers.Number(boss), CallerKind.PERSONAL),
+                rule(Callers.Label("Clients"), CallerKind.WORK),
+                rule(Callers.Contacts, CallerKind.BLOCKED),
+                rule(Callers.Label("Family"), CallerKind.PERSONAL),
+                rule(Callers.Unknown, CallerKind.BLOCKED),
+            ),
+        )
+
+        assertEquals(Verdict(Decision.PERSONAL, Callers.Number(boss)), config.verdictFor(boss, weekend, known = true, labels = setOf("Clients")))
+        assertEquals(Verdict(Decision.OFF_DUTY, Callers.Label("Clients")), config.verdictFor("+420 111", weekend, known = true, labels = setOf("Family", "Clients")))
+        assertEquals(Verdict(Decision.BLOCKED, Callers.Contacts), config.verdictFor("+420 111", weekend, known = true, labels = setOf("Family")))
+        assertEquals(Verdict(Decision.BLOCKED, Callers.Unknown), config.verdictFor(stranger, duringWork))
+    }
+
+    @Test
+    fun `a rule lower in the list decides only for callers the rules above miss`() {
+        val config = on.copy(rules = listOf(rule(Callers.Contacts, CallerKind.WORK), rule(Callers.Number(boss), CallerKind.PERSONAL)))
+
+        assertEquals(Verdict(Decision.OFF_DUTY, Callers.Contacts), config.verdictFor(boss, weekend, known = true))
+        assertEquals(Verdict(Decision.PERSONAL, Callers.Number(boss)), config.verdictFor(boss, weekend, known = false))
+    }
+
+    @Test
+    fun `on a mixed SIM, a work rule makes callers work callers`() {
+        val config = on.copy(rules = listOf(rule(Callers.Label("Clients"), CallerKind.WORK), rule(Callers.Unknown, CallerKind.WORK)))
+
+        assertEquals(Decision.OFF_DUTY, config.decideFor(boss, weekend, subId = mixed, known = true, labels = setOf("Clients")))
         assertEquals(Decision.OFF_DUTY, config.decideFor(stranger, weekend, subId = mixed))
-        assertEquals(Decision.NOT_WORK_CALLER, config.decideFor(boss, weekend, subId = mixed, known = true))
+        assertEquals(Decision.PERSONAL, config.decideFor(boss, weekend, subId = mixed, known = true))
     }
 
     @Test
     fun `rules are shared by all work and mixed SIMs`() {
-        val config = on.copy(rules = listOf(rule(Callers.Number(boss), Mode.ALWAYS_REJECTED)))
+        val config = on.copy(rules = listOf(rule(Callers.Number(boss), CallerKind.BLOCKED)))
 
-        assertEquals(Decision.NUMBER_ALWAYS_REJECTED, config.decideFor(boss, duringWork, subId = work))
-        assertEquals(Decision.NUMBER_ALWAYS_REJECTED, config.decideFor(boss, duringWork, subId = mixed))
+        assertEquals(Decision.BLOCKED, config.decideFor(boss, duringWork, subId = work))
+        assertEquals(Decision.BLOCKED, config.decideFor(boss, duringWork, subId = mixed))
     }
 
     @Test
-    fun `a label rule applies to contacts with that label`() {
-        val config = on.copy(rules = listOf(rule(Callers.Label("Clients"), Mode.OWN_HOURS, saturdayMorning)))
+    fun `numbers match by the number matcher`() {
+        val config = on.copy(rules = listOf(rule(Callers.Number("+420777000111"), CallerKind.PERSONAL)))
 
-        assertEquals(Verdict(Decision.LABEL_OWN_HOURS, "Clients"), config.verdictFor(boss, weekend, known = true, labels = setOf("Clients", "Family")))
-        assertEquals(Verdict(Decision.LABEL_OUTSIDE_OWN_HOURS, "Clients"), config.verdictFor(boss, duringWork, known = true, labels = setOf("Clients")))
-        assertEquals(Decision.OFF_DUTY, config.decideFor(boss, weekend, known = true, labels = setOf("Family")))
+        assertEquals(Decision.PERSONAL, config.decideFor(boss, weekend))
+        assertEquals(Decision.OFF_DUTY, config.decideFor(stranger, weekend))
     }
 
     @Test
-    fun `a label that follows the working hours names itself`() {
-        val config = on.copy(rules = listOf(rule(Callers.Label("Clients"), Mode.WORKING_HOURS)))
+    fun `withheld numbers count as unknown and match no number rule`() {
+        val config = on.copy(rules = listOf(rule(Callers.Number(boss), CallerKind.BLOCKED), rule(Callers.Unknown, CallerKind.PERSONAL)))
 
-        assertEquals(Verdict(Decision.OFF_DUTY, "Clients"), config.verdictFor(boss, evening, known = true, labels = setOf("Clients")))
+        assertEquals(Verdict(Decision.PERSONAL, Callers.Unknown), decide(config, work, "", Caller(known = false), weekend) { _, _ -> true })
     }
 
     @Test
-    fun `among a caller's labels, an always-allowed one beats one that follows the working hours`() {
-        val config = on.copy(rules = listOf(rule(Callers.Label("Clients"), Mode.WORKING_HOURS), rule(Callers.Label("VIP"), Mode.ALWAYS_ALLOWED)))
+    fun `personal callers always ring and blocked ones never do`() {
+        val config = on.copy(rules = listOf(rule(Callers.Number(boss), CallerKind.PERSONAL), rule(Callers.Number(stranger), CallerKind.BLOCKED)))
 
-        assertEquals(Verdict(Decision.LABEL_ALWAYS_ALLOWED, "VIP"), config.verdictFor(boss, evening, known = true, labels = setOf("Clients", "VIP")))
+        for (now in listOf(duringWork, weekend)) {
+            assertFalse(config.decideFor(boss, now).reject)
+            assertTrue(config.decideFor(stranger, now).reject)
+        }
+        assertTrue(config.toggleAt(evening).decideFor(stranger, evening).reject)
+        assertFalse(config.toggleAt(duringWork).decideFor(boss, duringWork).reject)
     }
 
     @Test
-    fun `among a caller's labels, an always-rejected one wins`() {
-        val config = on.copy(rules = listOf(rule(Callers.Label("VIP"), Mode.ALWAYS_ALLOWED), rule(Callers.Label("Former clients"), Mode.ALWAYS_REJECTED)))
+    fun `work callers follow a break and overtime`() {
+        val config = on.copy(rules = listOf(rule(Callers.Contacts, CallerKind.WORK)))
 
-        assertEquals(
-            Verdict(Decision.LABEL_ALWAYS_REJECTED, "Former clients"),
-            config.verdictFor(boss, weekend, known = true, labels = setOf("VIP", "Former clients")),
-        )
+        assertEquals(Decision.BREAK, config.toggleAt(duringWork).decideFor(boss, duringWork, known = true))
+        assertEquals(Decision.OVERTIME, config.toggleAt(evening).decideFor(boss, evening, known = true))
     }
 
     @Test
-    fun `among a caller's labels, own hours beat the working hours and ring if any of them is open`() {
-        val config = on.copy(
-            rules = listOf(
-                rule(Callers.Label("Clients"), Mode.WORKING_HOURS),
-                rule(Callers.Label("Weekdays"), Mode.OWN_HOURS, schedule(block(WEDNESDAY, intervals = listOf(interval("08:00", "18:00"))))),
-                rule(Callers.Label("Weekend"), Mode.OWN_HOURS, saturdayMorning),
-            ),
-        )
-        val all = setOf("Clients", "Weekdays", "Weekend")
+    fun `work callers with own hours ring only during them, whatever the state`() {
+        val config = on.copy(rules = listOf(rule(Callers.Number(boss), CallerKind.WORK_OWN_HOURS, saturdayMorning)))
 
-        assertEquals(Verdict(Decision.LABEL_OWN_HOURS, "Weekend"), config.verdictFor(boss, weekend, known = true, labels = all))
-        assertEquals(Verdict(Decision.LABEL_OWN_HOURS, "Weekdays"), config.verdictFor(boss, duringWork, known = true, labels = all))
-        assertEquals(Verdict(Decision.LABEL_OUTSIDE_OWN_HOURS, "Weekdays"), config.verdictFor(boss, evening, known = true, labels = all))
+        assertEquals(Verdict(Decision.OWN_HOURS, Callers.Number(boss)), config.verdictFor(boss, weekend))
+        assertEquals(Verdict(Decision.OUTSIDE_OWN_HOURS, Callers.Number(boss)), config.verdictFor(boss, duringWork))
+        assertTrue(Decision.OUTSIDE_OWN_HOURS.reject)
+        assertEquals(Decision.OUTSIDE_OWN_HOURS, config.toggleAt(evening).decideFor(boss, evening))
+        assertEquals(Decision.OWN_HOURS, on.copy(hours = saturdayMorning, rules = config.rules).toggleAt(weekend).decideFor(boss, weekend))
     }
 
     @Test
-    fun `a number rule beats a label rule, and a label rule beats the contacts rule`() {
-        val config = on.copy(
-            rules = listOf(
-                rule(Callers.Contacts, Mode.ALWAYS_REJECTED),
-                rule(Callers.Label("Clients"), Mode.ALWAYS_ALLOWED),
-                rule(Callers.Number(boss), Mode.WORKING_HOURS),
-            ),
-        )
+    fun `own hours stay stored while the rule is of another kind`() {
+        val config = on.copy(rules = listOf(rule(Callers.Number(boss), CallerKind.WORK, saturdayMorning)))
 
-        assertEquals(Decision.OFF_DUTY, config.decideFor(boss, weekend, known = true, labels = setOf("Clients")))
-        assertEquals(Decision.LABEL_ALWAYS_ALLOWED, config.decideFor("+420 111", weekend, known = true, labels = setOf("Clients")))
-        assertEquals(Decision.CONTACT_ALWAYS_REJECTED, config.decideFor("+420 111", weekend, known = true))
+        assertEquals(Decision.WORK, config.decideFor(boss, duringWork))
     }
 
     @Test
@@ -163,95 +185,6 @@ class PolicyTest {
 
         assertEquals(Decision.OFF_DUTY, decision)
         assertTrue(decision.reject)
-    }
-
-    @Test
-    fun `contacts follow working hours by default`() {
-        assertEquals(Decision.OFF_DUTY, on.decideFor(boss, weekend, known = true))
-    }
-
-    @Test
-    fun `an always-allowed number rings off duty`() {
-        val config = on.copy(rules = listOf(CallerRule(Callers.Number("+420777000111"), Availability(Mode.ALWAYS_ALLOWED))))
-
-        assertEquals(Decision.NUMBER_ALWAYS_ALLOWED, config.decideFor(boss, weekend))
-        assertEquals(Decision.OFF_DUTY, config.decideFor(stranger, weekend))
-    }
-
-    @Test
-    fun `a number's own hours replace the global hours`() {
-        val config = on.copy(rules = listOf(CallerRule(Callers.Number(boss), Availability(Mode.OWN_HOURS, saturdayMorning))))
-
-        assertEquals(Decision.NUMBER_OWN_HOURS, config.decideFor(boss, weekend))
-        val outside = config.decideFor(boss, duringWork)
-        assertEquals(Decision.NUMBER_OUTSIDE_OWN_HOURS, outside)
-        assertTrue(outside.reject)
-    }
-
-    @Test
-    fun `contacts can always be allowed`() {
-        val config = on.copy(rules = listOf(rule(Callers.Contacts, Mode.ALWAYS_ALLOWED)))
-
-        assertEquals(Decision.CONTACT_ALWAYS_ALLOWED, config.decideFor(boss, weekend, known = true))
-        assertEquals(Decision.OFF_DUTY, config.decideFor(stranger, weekend, known = false))
-    }
-
-    @Test
-    fun `unknown numbers can have their own hours`() {
-        val config = on.copy(rules = listOf(rule(Callers.Unknown, Mode.OWN_HOURS, saturdayMorning)))
-
-        assertEquals(Decision.UNKNOWN_OWN_HOURS, config.decideFor(stranger, weekend))
-        assertEquals(Decision.UNKNOWN_OUTSIDE_OWN_HOURS, config.decideFor(stranger, duringWork))
-        assertEquals(Decision.WORK, config.decideFor(boss, duringWork, known = true))
-    }
-
-    @Test
-    fun `an always-rejected number is rejected during working hours`() {
-        val config = on.copy(rules = listOf(CallerRule(Callers.Number(boss), Availability(Mode.ALWAYS_REJECTED))))
-
-        val decision = config.decideFor(boss, duringWork)
-        assertEquals(Decision.NUMBER_ALWAYS_REJECTED, decision)
-        assertTrue(decision.reject)
-        assertEquals(Decision.WORK, config.decideFor(stranger, duringWork))
-    }
-
-    @Test
-    fun `contacts and unknown numbers can always be rejected`() {
-        val config = on.copy(rules = listOf(rule(Callers.Contacts, Mode.ALWAYS_REJECTED), rule(Callers.Unknown, Mode.ALWAYS_REJECTED)))
-
-        assertEquals(Decision.CONTACT_ALWAYS_REJECTED, config.decideFor(boss, duringWork, known = true))
-        assertEquals(Decision.UNKNOWN_ALWAYS_REJECTED, config.decideFor(stranger, duringWork))
-        assertTrue(Decision.CONTACT_ALWAYS_REJECTED.reject)
-        assertTrue(Decision.UNKNOWN_ALWAYS_REJECTED.reject)
-    }
-
-    @Test
-    fun `an always-allowed number beats its group's always-rejected rule`() {
-        val config = on.copy(rules = listOf(rule(Callers.Contacts, Mode.ALWAYS_REJECTED), rule(Callers.Number(boss), Mode.ALWAYS_ALLOWED)))
-
-        assertEquals(Decision.NUMBER_ALWAYS_ALLOWED, config.decideFor(boss, duringWork, known = true))
-    }
-
-    @Test
-    fun `an always-rejected rule takes precedence over overtime`() {
-        val config = on.copy(rules = listOf(rule(Callers.Contacts, Mode.ALWAYS_REJECTED))).toggleAt(evening)
-
-        assertEquals(Duty.OVERTIME, config.globalState(evening).duty)
-        assertEquals(Decision.CONTACT_ALWAYS_REJECTED, config.decideFor(boss, evening, known = true))
-    }
-
-    @Test
-    fun `withheld numbers count as unknown and match no number rule`() {
-        val config = on.copy(rules = listOf(rule(Callers.Unknown, Mode.ALWAYS_ALLOWED), rule(Callers.Number(boss), Mode.OWN_HOURS, schedule())))
-
-        assertEquals(Decision.UNKNOWN_ALWAYS_ALLOWED, decide(config, work, "", false, emptySet(), weekend) { _, _ -> true }.decision)
-    }
-
-    @Test
-    fun `a number rule beats the caller's group`() {
-        val config = on.copy(rules = listOf(rule(Callers.Contacts, Mode.ALWAYS_ALLOWED), rule(Callers.Number(boss), Mode.WORKING_HOURS)))
-
-        assertEquals(Decision.OFF_DUTY, config.decideFor(boss, weekend, known = true))
     }
 
     @Test
@@ -315,13 +248,6 @@ class PolicyTest {
     @Test
     fun `the global state is inactive while Padla is off`() {
         assertEquals(GlobalState(Duty.INACTIVE, until = null), on.copy(enabled = false).globalState(duringWork))
-    }
-
-    @Test
-    fun `rules take precedence over an override`() {
-        val config = on.copy(rules = listOf(CallerRule(Callers.Number(boss), Availability(Mode.ALWAYS_ALLOWED)))).toggleAt(duringWork)
-
-        assertEquals(Decision.NUMBER_ALWAYS_ALLOWED, config.decideFor(boss, duringWork))
     }
 
     @Test

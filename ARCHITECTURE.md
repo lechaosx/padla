@@ -18,6 +18,14 @@ to find implementation and verification details.
   wired by hand without a DI framework.
 - **[Explicit]** DataStore with kotlinx.serialization stores the configuration
   and the journal of screened calls.
+- **[Explicit]** Before 1.0.0, Padla has no data migrations: it does not
+  convert stored data from an older format.
+- **[Implicit]** Stored data that fails to read resets to its defaults through
+  the corruption handlers, and unknown fields are ignored. A field whose absence
+  would change a meaning, such as a rule's kind, has no default, so data without
+  it resets instead of reading as something else. A configuration from before
+  SIM roles keeps its switch, working hours, and override, and has no SIM roles
+  or rules.
 - **[Explicit]** minSdk 34; target and compile SDK 37.
 - **[Explicit]** The development shell of a Nix flake provides the whole
   toolchain: the JDK, Gradle itself, and the Android SDK.
@@ -41,6 +49,9 @@ to find implementation and verification details.
   from contacts to the screening service.
 - **[Implicit]** Padla holds `READ_PHONE_NUMBERS` only to show the SIM cards'
   numbers. It screens calls without it.
+- **[Implicit]** Padla requests `READ_PHONE_NUMBERS` in one request with
+  `READ_CONTACTS` and `READ_PHONE_STATE`. It shares the Phone permission group
+  with `READ_PHONE_STATE`, so one system dialog grants both.
 - **[Implicit]** If Telecom provides the call's phone account, that identifies
   the SIM. Otherwise the SIM is the only one whose telephony stack reports
   ringing, because AOSP withholds the account from screening apps. A call whose
@@ -49,7 +60,7 @@ to find implementation and verification details.
   Telecom logs every call that a screening app rejects as a blocked call that
   records Padla's screening service, even when asked to skip the entry.
 
-## Availability policy
+## Screening policy
 
 - **[Implicit]** The schedule, the global state, and the screening decision are
   pure Kotlin without Android types, so JVM unit tests cover them. Callers pass
@@ -67,12 +78,25 @@ to find implementation and verification details.
 - **[Implicit]** Which SIM cards are in the phone is read from Android each time
   it matters, never stored. Each stored role keeps the number, carrier, and slot
   last seen, to name the card while it is out of the phone.
+- **[Implicit]** A number the user enters for a SIM card is stored as the
+  card's number, and a number Android reports later replaces it. A stored card
+  without a role holds a number entered before the role is chosen.
+- **[Implicit]** The caller rules are stored as one ordered list. The row for
+  everyone else is not stored; the SIM's role stands in for it.
 - **[Implicit]** Numbers match with `PhoneNumberUtils.areSamePhoneNumber`, using
   the country of the SIM the call arrives on and falling back to the network's
   country.
 - **[Implicit]** During screening, a contacts lookup of the caller's number
   decides whether the caller is a contact and supplies the name for the journal.
   The caller's contact labels are looked up only while a label rule exists.
+- **[Implicit]** Finding rules that never decide uses the rule matching of
+  screening and looks up each number rule's contact and labels as a call from
+  that number would. Without a call there is no SIM, so it compares numbers in
+  the network's country, where screening uses the country of the SIM the call
+  arrives on.
+- **[Implicit]** Finding rules that never decide runs off the main thread, as
+  it queries contacts, and runs again when the rules change or the app returns
+  to the foreground, as contacts may have changed.
 
 ## State surfaces
 

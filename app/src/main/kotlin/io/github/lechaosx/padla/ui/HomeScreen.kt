@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -79,17 +80,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.navigation3.runtime.NavKey
-import io.github.lechaosx.padla.Callers
+import io.github.lechaosx.padla.CallerRule
 import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.Duty
 import io.github.lechaosx.padla.GlobalState
 import io.github.lechaosx.padla.MINUTES_PER_DAY
-import io.github.lechaosx.padla.Mode
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.Readiness
 import io.github.lechaosx.padla.ScreenedCall
 import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.Sim
+import io.github.lechaosx.padla.SimCard
 import io.github.lechaosx.padla.SimCards
 import io.github.lechaosx.padla.dutyName
 import io.github.lechaosx.padla.globalState
@@ -110,19 +111,21 @@ fun HomeScreen(
     setup: Setup,
     now: LocalDateTime,
     notificationsDenied: Boolean,
+    permissionsDenied: Boolean,
     update: ((Config) -> Config) -> Unit,
     onToggle: (seen: Duty) -> Unit,
     onScreening: () -> Unit,
     onPermissions: () -> Unit,
     onNotifications: () -> Unit,
     onNotificationSettings: () -> Unit,
+    onAppSettings: () -> Unit,
     navigate: (NavKey) -> Unit,
 ) {
     val readiness = setup.readiness(config.sims)
     val cards = simCards(config.sims, setup.sims)
     // Without a SIM to screen, Padla shows that it is inactive rather than a state that rejects nothing.
     val state = if (readiness == Readiness.READY) config.globalState(now) else GlobalState(Duty.INACTIVE, null)
-    val showSetup = !setup.complete || !setup.notifications || cards.new.isNotEmpty()
+    val showSetup = !setup.complete || !setup.phoneNumbers || !setup.notifications || cards.new.isNotEmpty()
     val hero = LocalPadlaColors.current.of(state.duty).container
     val window = LocalActivity.current?.window
     val view = LocalView.current
@@ -165,11 +168,14 @@ fun HomeScreen(
                         SetupSteps(
                             setup = setup,
                             newSims = cards.new,
+                            stored = config.sims,
                             notificationsDenied = notificationsDenied,
+                            permissionsDenied = permissionsDenied,
                             onScreening = onScreening,
                             onPermissions = onPermissions,
                             onNotifications = onNotifications,
                             onNotificationSettings = onNotificationSettings,
+                            onAppSettings = onAppSettings,
                             onSim = { navigate(SimDetail(it)) },
                         )
                     }
@@ -181,9 +187,7 @@ fun HomeScreen(
                 }
                 item { HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant) }
                 item {
-                    Entry(stringResource(R.string.callers_title), { navigate(Rules) }) {
-                        Text(rulesSummary(config), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    Entry(stringResource(R.string.callers_title), { navigate(Rules) }) { RulesPreview(config.rules) }
                 }
                 item {
                     Row(
@@ -211,13 +215,7 @@ fun HomeScreen(
                 items(calls.take(RECENT_CALLS)) { CallRow(it, simName, showSim, withDay = true) }
                 if (setup.permissions) {
                     item {
-                        SimCards(
-                            cards,
-                            removedShown,
-                            onRemovedShown = { removedShown = it },
-                            onSim = { navigate(SimDetail(it)) },
-                            onPhoneNumbers = onPermissions.takeUnless { setup.phoneNumbers },
-                        )
+                        SimCards(cards, removedShown, onRemovedShown = { removedShown = it }, onSim = { navigate(SimDetail(it)) })
                     }
                 }
             }
@@ -227,9 +225,9 @@ fun HomeScreen(
     }
 }
 
-/** The SIM cards in the phone, then those out of it, which [removedShown] expands; [onPhoneNumbers] asks to show their numbers. */
+/** The SIM cards in the phone, then those out of it, which [removedShown] expands. */
 @Composable
-private fun SimCards(cards: SimCards, removedShown: Boolean, onRemovedShown: (Boolean) -> Unit, onSim: (Int) -> Unit, onPhoneNumbers: (() -> Unit)?) {
+private fun SimCards(cards: SimCards, removedShown: Boolean, onRemovedShown: (Boolean) -> Unit, onSim: (Int) -> Unit) {
     Column(Modifier.padding(top = 16.dp)) {
         HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Text(
@@ -247,9 +245,6 @@ private fun SimCards(cards: SimCards, removedShown: Boolean, onRemovedShown: (Bo
                 )
             }
             cards.present.forEach { (sim, card) -> SimRow(sim, card) { onSim(sim.subId) } }
-            if (onPhoneNumbers != null && cards.present.isNotEmpty()) {
-                TextButton(onPhoneNumbers) { Text(stringResource(R.string.show_sim_numbers)) }
-            }
         }
         if (cards.absent.isNotEmpty()) {
             Row(
@@ -445,40 +440,33 @@ fun Entry(title: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     }
 }
 
+/** How many rules there are, and the kind of each in the order Padla checks them. */
 @Composable
-private fun rulesSummary(config: Config): String {
-    val resources = LocalResources.current
-    fun effect(callers: Callers) = config.rules.find { it.callers == callers }?.let {
-        resources.getString(
-            when (it.availability.mode) {
-                Mode.WORKING_HOURS -> R.string.effect_working_hours
-                Mode.ALWAYS_ALLOWED -> R.string.effect_always_allowed
-                Mode.ALWAYS_REJECTED -> R.string.effect_always_rejected
-                Mode.OWN_HOURS -> R.string.effect_own_hours
-            },
-        )
+private fun RulesPreview(rules: List<CallerRule>) {
+    Text(
+        if (rules.isEmpty()) stringResource(R.string.callers_none) else LocalResources.current.getQuantityString(R.plurals.rules_count, rules.size, rules.size),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (rules.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 10.dp)) {
+            rules.forEach { KindMark(it.kind, 20.dp) }
+        }
     }
-    val labels = config.rules.count { it.callers is Callers.Label }
-    val numbers = config.rules.count { it.callers is Callers.Number }
-    return listOfNotNull(
-        listOfNotNull(
-            effect(Callers.Contacts)?.let { resources.getString(R.string.summary_contacts, it) },
-            effect(Callers.Unknown)?.let { resources.getString(R.string.summary_unknown, it) },
-        ).joinToString(" ").ifEmpty { null },
-        labels.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.labels_count, it, it) },
-        numbers.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.numbers_count, it, it) },
-    ).joinToString("\n").ifEmpty { resources.getString(R.string.callers_none) }
 }
 
 @Composable
 private fun SetupSteps(
     setup: Setup,
     newSims: List<Sim>,
+    stored: List<SimCard>,
     notificationsDenied: Boolean,
+    permissionsDenied: Boolean,
     onScreening: () -> Unit,
     onPermissions: () -> Unit,
     onNotifications: () -> Unit,
     onNotificationSettings: () -> Unit,
+    onAppSettings: () -> Unit,
     onSim: (Int) -> Unit,
 ) {
     Surface(
@@ -494,7 +482,12 @@ private fun SetupSteps(
                 modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 4.dp).semantics { heading() },
             )
             SetupStep(1, stringResource(R.string.setup_screening), setup.screening, onScreening)
-            SetupStep(2, stringResource(R.string.setup_permissions), setup.permissions, onPermissions)
+            SetupStep(2, stringResource(R.string.setup_permissions), setup.permissions && setup.phoneNumbers, onPermissions) {
+                if (permissionsDenied) {
+                    Text(stringResource(R.string.setup_permissions_denied), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onAppSettings, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.setup_app_settings)) }
+                }
+            }
             SetupStep(3, stringResource(R.string.setup_notifications), setup.notifications, onNotifications) {
                 if (notificationsDenied) {
                     Text(stringResource(R.string.setup_notifications_denied), style = MaterialTheme.typography.bodySmall)
@@ -505,14 +498,15 @@ private fun SetupSteps(
                 SetupStep(4, stringResource(R.string.setup_sims), newSims.isEmpty(), null) {
                     val context = LocalContext.current
                     newSims.forEach { sim ->
+                        val card = stored.find { it.subId == sim.subId }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onSim(sim.subId) },
                         ) {
                             SimMark(null)
                             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                Text(context.simName(sim, null), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (sim.number != null) {
+                                Text(context.simName(sim, card), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if ((sim.number ?: card?.number) != null) {
                                     Text(context.slotName(sim), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }

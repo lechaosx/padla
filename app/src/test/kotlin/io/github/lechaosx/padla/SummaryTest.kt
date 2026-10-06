@@ -16,12 +16,12 @@ class SummaryTest {
 
     @Test
     fun `work calls ringing again summarize the calls rejected since the last summary`() {
-        val calls = listOf(call(300), call(250, Decision.WORK), call(200, Decision.NUMBER_OUTSIDE_OWN_HOURS), call(100), call(50))
+        val calls = listOf(call(300), call(250, Decision.WORK), call(200, Decision.OUTSIDE_OWN_HOURS), call(100), call(50))
 
         val (next, summary) = Observed(Duty.OFF, summarizedUntil = 100).observe(Duty.WORK, now = 350, calls)
 
         assertEquals(Observed(Duty.WORK, 300), next)
-        assertEquals(listOf(call(300), call(200, Decision.NUMBER_OUTSIDE_OWN_HOURS)), summary)
+        assertEquals(listOf(call(300), call(200, Decision.OUTSIDE_OWN_HOURS)), summary)
     }
 
     @Test
