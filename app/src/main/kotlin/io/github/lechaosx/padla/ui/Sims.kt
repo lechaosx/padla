@@ -1,0 +1,231 @@
+package io.github.lechaosx.padla.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import io.github.lechaosx.padla.Config
+import io.github.lechaosx.padla.R
+import io.github.lechaosx.padla.Sim
+import io.github.lechaosx.padla.SimCard
+import io.github.lechaosx.padla.SimRole
+import io.github.lechaosx.padla.simName
+import io.github.lechaosx.padla.slotName
+import io.github.lechaosx.padla.withRole
+
+/** Names a SIM by its subscription ID from the SIMs in the phone and the stored cards. */
+@Composable
+fun simNamer(sims: List<Sim>, cards: List<SimCard>): (Int) -> String {
+    val context = LocalContext.current
+    return { subId ->
+        val sim = sims.find { it.subId == subId }
+        val card = cards.find { it.subId == subId }
+        if (sim == null && card == null) "#$subId" else context.simName(sim, card)
+    }
+}
+
+/** Where a SIM is, when its name doesn't already say: the slot and carrier, or that it is out of the phone. */
+@Composable
+private fun simPlace(sim: Sim?, card: SimCard?): String? {
+    val context = LocalContext.current
+    if (sim == null) return stringResource(R.string.sim_absent)
+    return context.slotName(sim).takeIf { it != context.simName(sim, card) }
+}
+
+/** A SIM card that is empty for Personal, full for Work, and half full for Mixed; a question while it has no [role]. */
+private fun simIcon(role: SimRole?) = when (role) {
+    null -> R.drawable.ic_sim_new
+    SimRole.PERSONAL -> R.drawable.ic_sim_personal
+    SimRole.WORK -> R.drawable.ic_sim_work
+    SimRole.MIXED -> R.drawable.ic_sim_mixed
+}
+
+@Composable
+fun SimMark(role: SimRole?) {
+    val scheme = MaterialTheme.colorScheme
+    val (container, content) = when (role) {
+        null -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        SimRole.PERSONAL -> scheme.surfaceVariant to scheme.onSurfaceVariant
+        SimRole.WORK, SimRole.MIXED -> scheme.primaryContainer to scheme.onPrimaryContainer
+    }
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp).background(container, CircleShape)) {
+        Icon(painterResource(simIcon(role)), null, tint = content, modifier = Modifier.size(22.dp))
+    }
+}
+
+private fun roleName(role: SimRole?) = when (role) {
+    null -> R.string.role_new
+    SimRole.PERSONAL -> R.string.role_personal
+    SimRole.WORK -> R.string.role_work
+    SimRole.MIXED -> R.string.role_mixed
+}
+
+/** A SIM card with its name, where it is, and its role; [sim] is null while the card is out of the phone. */
+@Composable
+fun SimRow(sim: Sim?, card: SimCard?, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp)) {
+            SimMark(card?.role)
+            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                Text(LocalContext.current.simName(sim, card), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                simPlace(sim, card)?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(
+                    stringResource(roleName(card?.role)),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (card == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            Icon(
+                painterResource(R.drawable.ic_chevron),
+                null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp, top = 8.dp),
+            )
+        }
+    }
+}
+
+/** Chooses the role of the SIM card with [subId], names it, and forgets it while it is out of the phone. */
+@Composable
+fun SimScreen(config: Config, sims: List<Sim>, subId: Int, update: ((Config) -> Config) -> Unit, onBack: () -> Unit) {
+    val sim = sims.find { it.subId == subId }
+    val card = config.sims.find { it.subId == subId }
+    if (sim == null && card == null) return
+    var naming by remember { mutableStateOf(false) }
+    val details = listOfNotNull(card?.label?.let { sim?.number ?: card.number }, simPlace(sim, card))
+    ScreenScaffold(
+        LocalContext.current.simName(sim, card),
+        onBack,
+        actions = {
+            if (card != null) {
+                IconButton({ naming = true }) { Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.sim_name)) }
+            }
+            if (sim == null) {
+                IconButton({
+                    onBack()
+                    update { current -> current.copy(sims = current.sims.filter { it.subId != subId }) }
+                }) { Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.sim_forget)) }
+            }
+        },
+    ) {
+        if (details.isNotEmpty()) {
+            item {
+                Text(
+                    details.joinToString("\n"),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp),
+                )
+            }
+        }
+        item {
+            Column(Modifier.selectableGroup().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SimRole.entries.forEach { role ->
+                    val selected = card?.role == role
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) {
+                            update { it.withRole(subId, role, sim) }
+                        },
+                    ) {
+                        Row(Modifier.padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
+                            RadioButton(selected, onClick = null, modifier = Modifier.padding(horizontal = 8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(roleName(role)), style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    stringResource(
+                                        when (role) {
+                                            SimRole.PERSONAL -> R.string.role_personal_summary
+                                            SimRole.WORK -> R.string.role_work_summary
+                                            SimRole.MIXED -> R.string.role_mixed_summary
+                                        },
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(
+                                painterResource(simIcon(role)),
+                                null,
+                                tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 12.dp, top = 4.dp).size(28.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (card != null && naming) {
+        NameDialog(card.label.orEmpty(), onDismiss = { naming = false }) { name ->
+            update { current -> current.copy(sims = current.sims.map { if (it.subId == subId) it.copy(label = name.ifBlank { null }) else it }) }
+            naming = false
+        }
+    }
+}
+
+@Composable
+private fun NameDialog(initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.sim_name)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(stringResource(R.string.sim_name_label)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton({ onConfirm(name.trim()) }) { Text(stringResource(android.R.string.ok)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
+}
+
+/** Whether calls may arrive on more than one SIM card, so the journal names each call's SIM. */
+fun knowsSeveralSims(sims: List<Sim>, cards: List<SimCard>) = (sims.map { it.subId } + cards.map { it.subId }).distinct().size > 1

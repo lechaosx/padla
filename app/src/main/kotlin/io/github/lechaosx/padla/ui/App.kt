@@ -1,16 +1,22 @@
 package io.github.lechaosx.padla.ui
 
 import android.Manifest.permission.POST_NOTIFICATIONS
+import android.Manifest.permission.READ_CONTACTS
 import android.app.role.RoleManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.Groups
 import android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
 import android.provider.Settings.EXTRA_APP_PACKAGE
+import android.telephony.SubscriptionManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,17 +33,18 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import io.github.lechaosx.padla.Availability
+import io.github.lechaosx.padla.CallerRule
+import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.Journal
 import io.github.lechaosx.padla.Mode
-import io.github.lechaosx.padla.NumberRule
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.config
 import io.github.lechaosx.padla.journal
-import io.github.lechaosx.padla.refresh
 import io.github.lechaosx.padla.toggle
 import io.github.lechaosx.padla.updateConfig
+import io.github.lechaosx.padla.withSeen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -46,42 +53,37 @@ import java.time.LocalDateTime
 @Serializable
 data object Home : NavKey
 
-/** The working hours, or the own hours of [rule]. */
+/** The working hours, or the own hours of the rule at [rule] in [Config.rules]. */
 @Serializable
-data class Hours(val rule: Rule? = null) : NavKey
+data class Hours(val rule: Int? = null) : NavKey
 
 @Serializable
-data object Exceptions : NavKey
+data object Rules : NavKey
+
+/** The rule at [index] in [Config.rules]. */
+@Serializable
+data class RuleDetail(val index: Int) : NavKey
+
+/** The rule for all contacts or for unknown numbers, which may have none. */
+@Serializable
+data class GroupDetail(val callers: Callers) : NavKey
 
 @Serializable
-data class RuleDetail(val rule: Rule) : NavKey
+data class SimDetail(val subId: Int) : NavKey
 
 @Serializable
 data object Calls : NavKey
 
-/** A group of callers or the number rule at [Number.index] of [Config.numbers]. */
-@Serializable
-sealed interface Rule {
-    @Serializable
-    data object Contacts : Rule
+fun Config.withAvailability(index: Int, change: (Availability) -> Availability): Config =
+    copy(rules = rules.mapIndexed { i, it -> if (i == index) it.copy(availability = change(it.availability)) else it })
 
-    @Serializable
-    data object Unknown : Rule
-
-    @Serializable
-    data class Number(val index: Int) : Rule
-}
-
-fun Config.availability(rule: Rule): Availability? = when (rule) {
-    Rule.Contacts -> contacts
-    Rule.Unknown -> unknownNumbers
-    is Rule.Number -> numbers.getOrNull(rule.index)?.availability
-}
-
-fun Config.withAvailability(rule: Rule, availability: Availability): Config = when (rule) {
-    Rule.Contacts -> copy(contacts = availability)
-    Rule.Unknown -> copy(unknownNumbers = availability)
-    is Rule.Number -> copy(numbers = numbers.mapIndexed { i, it -> if (i == rule.index) it.copy(availability = availability) else it })
+/** The titles of the contact labels (groups) on the phone. */
+private fun Context.contactLabels(): List<String> {
+    if (checkSelfPermission(READ_CONTACTS) != PERMISSION_GRANTED) return emptyList()
+    return contentResolver.query(Groups.CONTENT_URI, arrayOf(Groups.TITLE), "${Groups.DELETED} = 0 AND ${Groups.AUTO_ADD} = 0", null, null)
+        ?.use { buildList { while (it.moveToNext()) it.getString(0)?.let(::add) } }.orEmpty()
+        .distinct()
+        .sorted()
 }
 
 @Composable
@@ -105,11 +107,25 @@ fun PadlaApp() {
 
     // Granting a role or permission pauses this activity, so resuming re-reads the setup and refreshes what depends on it.
     var setup by remember { mutableStateOf(Setup.of(context)) }
-    LifecycleResumeEffect(Unit) {
+    var contactLabels by remember { mutableStateOf(context.contactLabels()) }
+    fun reread() {
         setup = Setup.of(context)
+        contactLabels = context.contactLabels()
+        val sims = setup.sims
+        scope.launch { context.updateConfig { it.withSeen(sims) } }
+    }
+    LifecycleResumeEffect(Unit) {
         now = LocalDateTime.now()
-        scope.launch { context.refresh() }
+        reread()
         onPauseOrDispose {}
+    }
+    DisposableEffect(Unit) {
+        val subscriptions = context.getSystemService(SubscriptionManager::class.java)
+        val listener = object : SubscriptionManager.OnSubscriptionsChangedListener() {
+            override fun onSubscriptionsChanged() = reread()
+        }
+        subscriptions.addOnSubscriptionsChangedListener(context.mainExecutor, listener)
+        onDispose { subscriptions.removeOnSubscriptionsChangedListener(listener) }
     }
     val roleRequest = rememberLauncherForActivityResult(StartActivityForResult()) {}
     val permissionRequest = rememberLauncherForActivityResult(RequestMultiplePermissions()) {}
@@ -118,20 +134,20 @@ fun PadlaApp() {
     val notificationRequest = rememberLauncherForActivityResult(RequestPermission()) { granted -> notificationsDenied = !granted }
 
     val backStack = rememberNavBackStack(Home)
-    fun addNumber(rule: NumberRule) {
+    fun addRule(rule: CallerRule) {
         scope.launch {
             var index = 0
             context.updateConfig {
-                index = it.numbers.size
-                it.copy(numbers = it.numbers + rule)
+                index = it.rules.size
+                it.copy(rules = it.rules + rule)
             }
-            backStack.add(RuleDetail(Rule.Number(index)))
+            backStack.add(RuleDetail(index))
         }
     }
     val pickContact = rememberLauncherForActivityResult(StartActivityForResult()) { result ->
         val uri = result.data?.data ?: return@rememberLauncherForActivityResult
         context.contentResolver.query(uri, arrayOf(Phone.NUMBER, Phone.DISPLAY_NAME), null, null, null)?.use {
-            if (it.moveToFirst()) addNumber(NumberRule(it.getString(0), it.getString(1), Availability(Mode.ALWAYS_ALLOWED)))
+            if (it.moveToFirst()) addRule(CallerRule(Callers.Number(it.getString(0), it.getString(1)), Availability(Mode.ALWAYS_ALLOWED)))
         }
     }
 
@@ -164,43 +180,45 @@ fun PadlaApp() {
                 )
             }
             entry<Hours> { key ->
-                val rule = key.rule
-                val schedule = (if (rule == null) loaded.hours else loaded.availability(rule)?.hours) ?: return@entry
+                val index = key.rule
+                val rule = index?.let { loaded.rules.getOrNull(it) }
+                val schedule = if (index == null) loaded.hours else rule?.availability?.hours ?: return@entry
                 HoursScreen(
-                    title = if (rule == null) stringResource(R.string.hours_title) else ruleName(loaded, rule),
+                    title = if (rule == null) stringResource(R.string.hours_title) else ruleName(rule.callers),
                     subtitle = if (rule == null) null else stringResource(R.string.mode_own_hours),
                     schedule = schedule,
                     onChange = { change ->
                         update { config ->
-                            when (rule) {
-                                null -> config.copy(hours = change(config.hours))
-                                else -> config.availability(rule)?.let { config.withAvailability(rule, it.copy(hours = change(it.hours))) } ?: config
-                            }
+                            if (index == null) config.copy(hours = change(config.hours)) else config.withAvailability(index) { it.copy(hours = change(it.hours)) }
                         }
                     },
                     onBack = { backStack.remove(key) },
                 )
             }
-            entry<Exceptions> { key ->
-                ExceptionsScreen(
+            entry<Rules> { key ->
+                RulesScreen(
                     config = loaded,
+                    contactLabels = contactLabels,
                     onRule = { backStack.add(RuleDetail(it)) },
+                    onGroup = { backStack.add(GroupDetail(it)) },
+                    onAdd = ::addRule,
                     onPickContact = { pickContact.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI)) },
-                    onAddNumber = { addNumber(NumberRule(it, availability = Availability(Mode.ALWAYS_ALLOWED))) },
                     onBack = { backStack.remove(key) },
                 )
             }
             entry<RuleDetail> { key ->
-                RuleScreen(
-                    config = loaded,
-                    rule = key.rule,
-                    update = ::update,
-                    onHours = { backStack.add(Hours(key.rule)) },
-                    onBack = { backStack.remove(key) },
-                )
+                val rule = loaded.rules.getOrNull(key.index) ?: return@entry
+                RuleScreen(loaded, key.index, rule.callers, ::update, onHours = { backStack.add(Hours(it)) }, onBack = { backStack.remove(key) })
+            }
+            entry<GroupDetail> { key ->
+                val index = loaded.rules.indexOfFirst { it.callers == key.callers }.takeIf { it >= 0 }
+                RuleScreen(loaded, index, key.callers, ::update, onHours = { backStack.add(Hours(it)) }, onBack = { backStack.remove(key) })
+            }
+            entry<SimDetail> { key ->
+                SimScreen(loaded, setup.sims, key.subId, ::update, onBack = { backStack.remove(key) })
             }
             entry<Calls> { key ->
-                CallsScreen(journal.calls, setup.sims, onBack = { backStack.remove(key) })
+                CallsScreen(journal.calls, simNamer(setup.sims, loaded.sims), showSim = knowsSeveralSims(setup.sims, loaded.sims), onBack = { backStack.remove(key) })
             }
         },
     )

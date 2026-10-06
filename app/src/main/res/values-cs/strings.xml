@@ -5,6 +5,7 @@
     <string name="duty_off">Padla</string>
     <string name="duty_overtime">Přesčas</string>
     <string name="status_inactive">Neaktivní</string>
+    <string name="status_not_screening">Mimo provoz</string>
     <string name="status_inactive_summary">Pracovní hovory se neodmítají.</string>
     <string name="duty_work_summary">Pracovní doba</string>
     <string name="duty_break_summary">Pracovní doba, ale pracovní hovory jste zastavili</string>
@@ -17,9 +18,11 @@
     <string name="override_overtime">Povolit pracovní hovory</string>
     <string name="override_cancel">Vrátit se k rozvrhu</string>
     <string name="master_summary">Zapněte aplikaci Padla a mimo pracovní dobu bude odmítat pracovní hovory.</string>
-    <string name="inactive_setup">Pro zapnutí aplikace Padla dokončete nastavení.</string>
-    <string name="inactive_no_sim">Pro zapnutí aplikace Padla vyberte pracovní SIM.</string>
-    <string name="inactive_no_sim_card">Pro zapnutí aplikace Padla vložte SIM kartu.</string>
+    <string name="inactive_setup">Pro prověřování hovorů dokončete nastavení.</string>
+    <string name="inactive_no_sim">Pro prověřování hovorů vložte SIM kartu.</string>
+    <string name="inactive_no_work_sim">Pro prověřování hovorů nastavte SIM kartu jako pracovní nebo smíšenou.</string>
+    <string name="choose_sim_roles">Vybrat role SIM karet</string>
+    <string name="no_sim_short">Žádná SIM karta</string>
     <string name="back">Zpět</string>
 
     <string name="setup_title">Dokončete nastavení</string>
@@ -28,12 +31,26 @@
     <string name="setup_app_settings">Otevřít nastavení</string>
     <string name="setup_notifications">Povolte oznámení</string>
     <string name="setup_notifications_denied">Pokud se nezobrazí žádný dialog, povolte oznámení v Nastavení.</string>
+    <string name="setup_sims">Vyberte role svých SIM karet</string>
     <string name="setup_allow">Povolit</string>
-    <string name="setup_sim">Vyberte pracovní SIM</string>
     <string name="setup_done">Hotovo</string>
 
-    <string name="work_sim_title">Pracovní SIM</string>
-    <string name="work_sim_none">Nejsou k dispozici žádné SIM karty</string>
+    <string name="sims_title">SIM karty</string>
+    <string name="sims_none">V telefonu není žádná SIM karta.</string>
+    <string name="sim_card">SIM karta</string>
+    <string name="sim_absent">Není v telefonu</string>
+    <string name="sim_name">Pojmenovat SIM</string>
+    <string name="sim_name_label">Název</string>
+    <string name="sim_forget">Zapomenout SIM</string>
+    <string name="show_sim_numbers">Zobrazit čísla SIM karet</string>
+    <string name="role_new">Vyberte roli</string>
+    <string name="role_personal">Osobní</string>
+    <string name="role_work">Pracovní</string>
+    <string name="role_mixed">Smíšená</string>
+    <string name="role_personal_summary">Padla její hovory nechává být.</string>
+    <string name="role_work_summary">Každý volající je pracovní.</string>
+    <string name="role_mixed_summary">Pracovní jsou jen volající s pravidlem. Hovory od ostatních zvoní vždy.</string>
+
     <string name="sim_label">SIM %1$d · %2$s</string>
 
     <string name="hours_title">Pracovní doba</string>
@@ -55,16 +72,26 @@
     <string name="time_dial">Vybrat na ciferníku</string>
     <string name="time_keyboard">Zadat čas</string>
 
-    <string name="exceptions_title">Výjimky</string>
-    <string name="exceptions_groups">Skupiny</string>
-    <string name="exceptions_numbers">Čísla</string>
-    <string name="exceptions_numbers_empty">Přidejte číslo a nastavte mu vlastní pravidlo.</string>
-    <string name="exceptions_summary">Kontakty: %1$s. Neznámá čísla: %2$s.</string>
+    <string name="callers_title">Volající</string>
+    <string name="callers_intro">Pravidla platí na pracovních a smíšených SIM kartách. Nejdřív platí pravidlo čísla, potom štítku, potom pravidlo pro všechny kontakty nebo pro neznámá čísla.</string>
+    <string name="callers_numbers">Čísla</string>
+    <string name="callers_numbers_empty">Přidejte číslo a nastavte mu vlastní pravidlo.</string>
+    <string name="callers_labels">Štítky kontaktů</string>
+    <string name="callers_labels_empty">Přidejte štítek a nastavte jeho kontaktům vlastní pravidlo.</string>
+    <string name="callers_others">Ostatní volající</string>
+    <string name="callers_none">Zatím žádná pravidla.</string>
+    <string name="summary_contacts">Všechny kontakty: %1$s.</string>
+    <string name="summary_unknown">Neznámá čísla: %1$s.</string>
+    <string name="no_rule">Bez pravidla: rozhoduje role SIM</string>
+    <string name="add_label">Přidat štítek</string>
+    <string name="labels_none">Vaše kontakty nemají žádné štítky.</string>
+    <string name="label_missing">Žádný štítek kontaktů se tak nejmenuje</string>
+
     <string name="effect_working_hours">pracovní doba</string>
     <string name="effect_always_allowed">vždy zvoní</string>
     <string name="effect_always_rejected">vždy odmítnuto</string>
     <string name="effect_own_hours">vlastní doba</string>
-    <string name="group_contacts">Kontakty</string>
+    <string name="group_contacts">Všechny kontakty</string>
     <string name="group_unknown">Neznámá a skrytá čísla</string>
     <string name="mode_working_hours">Podle pracovní doby</string>
     <string name="mode_always_allowed">Vždy povoleno</string>
@@ -74,6 +101,8 @@
     <string name="mode_always_allowed_summary">Zvoní vždy, i mimo pracovní dobu.</string>
     <string name="mode_always_rejected_summary">Nezvoní nikdy, ani v pracovní době.</string>
     <string name="mode_own_hours_summary">Zvoní jen ve své vlastní době.</string>
+    <string name="mode_no_rule">Bez pravidla</string>
+    <string name="mode_no_rule_summary">Rozhoduje role SIM: na pracovní SIM pracovní doba, na smíšené zvoní vždy.</string>
     <string name="add_from_contacts">Z kontaktů</string>
     <string name="add_number">Zadat číslo</string>
     <string name="number_label">Telefonní číslo</string>
@@ -87,7 +116,9 @@
     <string name="number_withheld">Skryté číslo</string>
     <string name="decision_padla_off">Povoleno · Padla neaktivní</string>
     <string name="decision_sim_unknown">Povoleno · SIM nerozpoznána</string>
-    <string name="decision_not_work_sim">Povoleno · jiná než pracovní SIM</string>
+    <string name="decision_new_sim">Povoleno · SIM bez role</string>
+    <string name="decision_personal_sim">Povoleno · osobní SIM</string>
+    <string name="decision_not_work_caller">Povoleno · není pracovní volající</string>
     <string name="decision_work">Povoleno · Práce</string>
     <string name="decision_break">Odmítnuto · Pauzička</string>
     <string name="decision_off_duty">Odmítnuto · Padla</string>
@@ -96,6 +127,11 @@
     <string name="decision_number_always_rejected">Odmítnuto · vždy odmítané číslo</string>
     <string name="decision_number_own_hours">Povoleno · vlastní doba čísla</string>
     <string name="decision_number_outside_own_hours">Odmítnuto · mimo vlastní dobu čísla</string>
+    <string name="decision_label_always_allowed">Povoleno · štítek %1$s</string>
+    <string name="decision_label_always_rejected">Odmítnuto · štítek %1$s</string>
+    <string name="decision_label_own_hours">Povoleno · vlastní doba štítku %1$s</string>
+    <string name="decision_label_outside_own_hours">Odmítnuto · mimo vlastní dobu štítku %1$s</string>
+    <string name="decision_with_label">%1$s · štítek %2$s</string>
     <string name="decision_contact_always_allowed">Povoleno · kontakt</string>
     <string name="decision_contact_always_rejected">Odmítnuto · kontakt</string>
     <string name="decision_contact_own_hours">Povoleno · vlastní doba kontaktů</string>
@@ -114,6 +150,7 @@
 
     <string name="channel_status">Aktuální stav</string>
     <string name="channel_summary">Odmítnuté hovory</string>
+    <string name="channel_sims">Nové SIM karty</string>
     <string name="notification_ringing">Pracovní hovory zvoní</string>
     <string name="notification_ringing_until">Pracovní hovory zvoní do %1$s</string>
     <string name="notification_rejected">Pracovní hovory se odmítají</string>
@@ -123,6 +160,24 @@
         <item quantity="few">%d čísla s vlastním pravidlem</item>
         <item quantity="many">%d čísla s vlastním pravidlem</item>
         <item quantity="other">%d čísel s vlastním pravidlem</item>
+    </plurals>
+    <plurals name="labels_count">
+        <item quantity="one">%d štítek s vlastním pravidlem</item>
+        <item quantity="few">%d štítky s vlastním pravidlem</item>
+        <item quantity="many">%d štítku s vlastním pravidlem</item>
+        <item quantity="other">%d štítků s vlastním pravidlem</item>
+    </plurals>
+    <plurals name="sims_removed">
+        <item quantity="one">%d vyjmutá SIM karta</item>
+        <item quantity="few">%d vyjmuté SIM karty</item>
+        <item quantity="many">%d vyjmuté SIM karty</item>
+        <item quantity="other">%d vyjmutých SIM karet</item>
+    </plurals>
+    <plurals name="new_sims_title">
+        <item quantity="one">Nová SIM karta: vyberte její roli</item>
+        <item quantity="few">Nové SIM karty: vyberte jejich role</item>
+        <item quantity="many">Nové SIM karty: vyberte jejich role</item>
+        <item quantity="other">Nové SIM karty: vyberte jejich role</item>
     </plurals>
     <plurals name="summary_title">
         <item quantity="one">%d odmítnutý pracovní hovor</item>

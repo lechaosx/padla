@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.service.quicksettings.TileService
+import android.telephony.CarrierConfigManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -36,12 +37,17 @@ suspend fun Context.refresh() = withContext(NonCancellable) {
     refreshLock.withLock {
         val now = Instant.now()
         val current = config.data.first()
+        val setup = Setup.of(this@refresh)
         val state = current.globalState(LocalDateTime.ofInstant(now, ZoneId.systemDefault()))
-        val (next, summary) = observed.data.first().observe(state.duty, now.toEpochMilli(), journal.data.first().calls)
-        observed.updateData { next.copy(state = state) }
-        showStatus(state, Setup.of(this@refresh).ready(current.workSubId))
+        val (observing, summary) = observed.data.first().observe(state.duty, now.toEpochMilli(), journal.data.first().calls)
+        val newSims = simCards(current.sims, setup.sims).new
+        val newIds = newSims.map { it.subId }.toSet()
+        val asked = if (observing.unannounced(newIds).isNotEmpty() && showNewSims(newSims)) newIds else emptySet()
+        observed.updateData { observing.announced(asked, current.sims.map { it.subId }.toSet()).copy(state = state) }
+        showStatus(state, setup.readiness(current.sims))
         TileService.requestListeningState(this@refresh, ComponentName(this@refresh, StateTile::class.java))
         if (summary.isNotEmpty()) showSummary(summary)
+        if (newSims.isEmpty()) cancelNewSims()
 
         val alarms = getSystemService(AlarmManager::class.java)
         val alarm = PendingIntent.getBroadcast(this@refresh, 0, Intent(this@refresh, RefreshReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -89,5 +95,23 @@ class RefreshReceiver : BroadcastReceiver() {
             Intent(context, RefreshReceiver::class.java).setAction(TOGGLE).putExtra(SEEN, seen.name),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+    }
+}
+
+/**
+ * Refreshes when a SIM is added, removed, or loaded. Telephony sends the broadcast from the phone process, so this
+ * receiver is exported; its action is protected, so only telephony can send it.
+ */
+class SimReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED) return
+        val result = goAsync()
+        CoroutineScope(Dispatchers.Default).launch {
+            try {
+                context.refresh()
+            } finally {
+                result.finish()
+            }
+        }
     }
 }

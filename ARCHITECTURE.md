@@ -39,6 +39,8 @@ to find implementation and verification details.
   `CallScreeningService`.
 - **[Implicit]** Padla holds `READ_CONTACTS` so that Telecom also passes calls
   from contacts to the screening service.
+- **[Implicit]** Padla holds `READ_PHONE_NUMBERS` only to show the SIM cards'
+  numbers. It screens calls without it.
 - **[Implicit]** If Telecom provides the call's phone account, that identifies
   the SIM. Otherwise the SIM is the only one whose telephony stack reports
   ringing, because AOSP withholds the account from screening apps. A call whose
@@ -51,28 +53,44 @@ to find implementation and verification details.
 
 - **[Implicit]** The schedule, the global state, and the screening decision are
   pure Kotlin without Android types, so JVM unit tests cover them. Callers pass
-  in the current time, whether the caller is a contact, and the number matcher.
+  in the current time, whether the caller is a contact, the caller's contact
+  labels, and the number matcher.
 - **[Implicit]** The global state and when it next changes are one computation
   from the configuration and the current time. Every surface that shows the
   state reads it and re-reads it at that change.
 - **[Implicit]** Times are local wall-clock values, including an override's end,
   so the schedule follows the phone's time zone and daylight saving time.
-- **[Implicit]** The work SIM is resolved from the stored choice and the SIMs
-  present each time it matters, never stored, so replacing the only SIM needs no
-  setup.
+- **[Explicit]** SIM roles are stored by subscription ID. Telephony keeps one
+  subscription record per ICCID, for a physical card and an eSIM profile alike,
+  and reuses its ID when the card returns. The ID thus identifies a card on this
+  phone until the telephony database is reset, such as by a factory reset.
+- **[Implicit]** Which SIM cards are in the phone is read from Android each time
+  it matters, never stored. Each stored role keeps the number, carrier, and slot
+  last seen, to name the card while it is out of the phone.
 - **[Implicit]** Numbers match with `PhoneNumberUtils.areSamePhoneNumber`, using
-  the work SIM's country and falling back to the network's country.
+  the country of the SIM the call arrives on and falling back to the network's
+  country.
 - **[Implicit]** During screening, a contacts lookup of the caller's number
   decides whether the caller is a contact and supplies the name for the journal.
+  The caller's contact labels are looked up only while a label rule exists.
 
 ## State surfaces
 
 - **[Implicit]** One refresh updates the status notification and the Quick
   Settings tile, posts a due summary, and schedules the next refresh for when
   the global state changes. It runs after every configuration write and every
-  screened call, when the app returns to the foreground, and after boot, an app
-  update, and changes of time, time zone, or locale. A screened call thus
-  re-arms an alarm that was lost.
+  screened call, when the app returns to the foreground or sees the SIM cards
+  change, and after boot, an app update, a SIM card change, and changes of
+  time, time zone, or locale. A screened call thus re-arms an alarm that was
+  lost.
+- **[Implicit]** SIM card changes reach Padla as `CARRIER_CONFIG_CHANGED`.
+  Android delivers it to manifest receivers despite the limits on implicit
+  broadcasts, and telephony sends it whenever a SIM loads or is removed,
+  including a SIM that loads late after boot. The phone process sends it, so its
+  receiver is exported and checks the protected action.
+- **[Implicit]** Padla stores which SIM cards without a role it has asked about
+  with a posted notification, so it asks once per card, and again after the user
+  forgets a card.
 - **[Implicit]** The next refresh is an exact alarm allowed while idle, so the
   surfaces change on time in Doze. Padla holds `USE_EXACT_ALARM`, which Android
   grants without asking.
@@ -95,8 +113,8 @@ to find implementation and verification details.
 
 ## Open questions
 
-- During screening on HyperOS 3, does the work SIM already report that it is
-  ringing?
+- During screening on HyperOS 3, does the SIM a call arrives on already report
+  that it is ringing?
 - Does HyperOS show its own notice for a call Padla rejects, such as a
   blocked-call notification?
 - Until the first unlock after a reboot, Telecom cannot bind the screening
@@ -104,7 +122,9 @@ to find implementation and verification details.
   credential-protected storage. Work calls ring until the phone is unlocked.
   Should Padla screen calls before the first unlock?
 - Does HyperOS Autostart, which is off by default for sideloaded apps, keep
-  `BOOT_COMPLETED` or the refresh alarm from reaching Padla?
+  `BOOT_COMPLETED`, `CARRIER_CONFIG_CHANGED`, or the refresh alarm from reaching
+  Padla?
+- Does Android on the Poco X7 know the phone numbers of the user's SIM cards?
 - Does HyperOS show a status-bar icon for Padla's low-importance status
   notification, or does its own status-bar icon setting hide it?
 - Does a long press on the tile in HyperOS's control center open Padla?

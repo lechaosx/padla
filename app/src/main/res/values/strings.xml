@@ -9,6 +9,7 @@
     <string name="state_name" translatable="false">%1$s.</string>
 
     <string name="status_inactive">Inactive</string>
+    <string name="status_not_screening">Not screening</string>
     <string name="status_inactive_summary">Work calls are not rejected.</string>
     <string name="duty_work_summary">Working hours</string>
     <string name="duty_break_summary">Working hours, but you stopped work calls</string>
@@ -21,9 +22,11 @@
     <string name="override_overtime">Allow work calls now</string>
     <string name="override_cancel">Back to schedule</string>
     <string name="master_summary">Switch Padla on to reject work calls outside working hours.</string>
-    <string name="inactive_setup">Finish setup to switch Padla on.</string>
-    <string name="inactive_no_sim">Choose the work SIM to switch Padla on.</string>
-    <string name="inactive_no_sim_card">Insert a SIM card to switch Padla on.</string>
+    <string name="inactive_setup">Finish setup to screen calls.</string>
+    <string name="inactive_no_sim">Insert a SIM card to screen calls.</string>
+    <string name="inactive_no_work_sim">Set a SIM card to Work or Mixed to screen calls.</string>
+    <string name="choose_sim_roles">Choose SIM roles</string>
+    <string name="no_sim_short">No SIM card</string>
     <string name="back">Back</string>
 
     <string name="setup_title">Finish setup</string>
@@ -32,12 +35,26 @@
     <string name="setup_app_settings">Open settings</string>
     <string name="setup_notifications">Allow notifications</string>
     <string name="setup_notifications_denied">If no dialog appears, allow notifications in Settings.</string>
+    <string name="setup_sims">Choose roles for your SIM cards</string>
     <string name="setup_allow">Allow</string>
-    <string name="setup_sim">Choose the work SIM</string>
     <string name="setup_done">Done</string>
 
-    <string name="work_sim_title">Work SIM</string>
-    <string name="work_sim_none">No SIM cards available</string>
+    <string name="sims_title">SIM cards</string>
+    <string name="sims_none">No SIM card in the phone.</string>
+    <string name="sim_card">SIM card</string>
+    <string name="sim_absent">Not in the phone</string>
+    <string name="sim_name">Name this SIM</string>
+    <string name="sim_name_label">Name</string>
+    <string name="sim_forget">Forget this SIM</string>
+    <string name="show_sim_numbers">Show SIM numbers</string>
+    <string name="role_new">Choose a role</string>
+    <string name="role_personal">Personal</string>
+    <string name="role_work">Work</string>
+    <string name="role_mixed">Mixed</string>
+    <string name="role_personal_summary">Padla leaves its calls alone.</string>
+    <string name="role_work_summary">Every caller is a work caller.</string>
+    <string name="role_mixed_summary">Only callers with a rule are work callers. Calls from others always ring.</string>
+
     <string name="sim_label">SIM %1$d · %2$s</string>
 
     <string name="hours_title">Working hours</string>
@@ -59,16 +76,26 @@
     <string name="time_dial">Pick on the dial</string>
     <string name="time_keyboard">Type the time</string>
 
-    <string name="exceptions_title">Exceptions</string>
-    <string name="exceptions_groups">Groups</string>
-    <string name="exceptions_numbers">Numbers</string>
-    <string name="exceptions_numbers_empty">Add a number to give it its own rule.</string>
-    <string name="exceptions_summary">Contacts: %1$s. Unknown numbers: %2$s.</string>
+    <string name="callers_title">Callers</string>
+    <string name="callers_intro">Rules apply on Work and Mixed SIM cards. A number\'s rule comes first, then a label\'s, then the rule for all contacts or for unknown numbers.</string>
+    <string name="callers_numbers">Numbers</string>
+    <string name="callers_numbers_empty">Add a number to give it its own rule.</string>
+    <string name="callers_labels">Contact labels</string>
+    <string name="callers_labels_empty">Add a label to give its contacts their own rule.</string>
+    <string name="callers_others">Other callers</string>
+    <string name="callers_none">No rules yet.</string>
+    <string name="summary_contacts">All contacts: %1$s.</string>
+    <string name="summary_unknown">Unknown numbers: %1$s.</string>
+    <string name="no_rule">No rule: the SIM\'s role decides</string>
+    <string name="add_label">Add label</string>
+    <string name="labels_none">Your contacts have no labels.</string>
+    <string name="label_missing">No contact label has this name</string>
+
     <string name="effect_working_hours">working hours</string>
     <string name="effect_always_allowed">always ring</string>
     <string name="effect_always_rejected">always rejected</string>
     <string name="effect_own_hours">own hours</string>
-    <string name="group_contacts">Contacts</string>
+    <string name="group_contacts">All contacts</string>
     <string name="group_unknown">Unknown and withheld numbers</string>
     <string name="mode_working_hours">Follow working hours</string>
     <string name="mode_always_allowed">Always allowed</string>
@@ -78,6 +105,8 @@
     <string name="mode_always_allowed_summary">Always ring, also outside working hours.</string>
     <string name="mode_always_rejected_summary">Never ring, also during working hours.</string>
     <string name="mode_own_hours_summary">Ring only during their own hours.</string>
+    <string name="mode_no_rule">No rule</string>
+    <string name="mode_no_rule_summary">The SIM\'s role decides: working hours on a Work SIM, always ring on a Mixed SIM.</string>
     <string name="add_from_contacts">From contacts</string>
     <string name="add_number">Enter number</string>
     <string name="number_label">Phone number</string>
@@ -91,7 +120,9 @@
     <string name="number_withheld">Withheld number</string>
     <string name="decision_padla_off">Allowed · Padla inactive</string>
     <string name="decision_sim_unknown">Allowed · SIM not identified</string>
-    <string name="decision_not_work_sim">Allowed · not the work SIM</string>
+    <string name="decision_new_sim">Allowed · SIM without a role</string>
+    <string name="decision_personal_sim">Allowed · personal SIM</string>
+    <string name="decision_not_work_caller">Allowed · not a work caller</string>
     <string name="decision_work">Allowed · Work</string>
     <string name="decision_break">Rejected · Break</string>
     <string name="decision_off_duty">Rejected · Clocked out</string>
@@ -100,6 +131,11 @@
     <string name="decision_number_always_rejected">Rejected · always-rejected number</string>
     <string name="decision_number_own_hours">Allowed · number\'s own hours</string>
     <string name="decision_number_outside_own_hours">Rejected · outside the number\'s own hours</string>
+    <string name="decision_label_always_allowed">Allowed · label %1$s</string>
+    <string name="decision_label_always_rejected">Rejected · label %1$s</string>
+    <string name="decision_label_own_hours">Allowed · own hours of label %1$s</string>
+    <string name="decision_label_outside_own_hours">Rejected · outside the own hours of label %1$s</string>
+    <string name="decision_with_label">%1$s · label %2$s</string>
     <string name="decision_contact_always_allowed">Allowed · contact</string>
     <string name="decision_contact_always_rejected">Rejected · contact</string>
     <string name="decision_contact_own_hours">Allowed · contacts\' own hours</string>
@@ -118,6 +154,7 @@
 
     <string name="channel_status">Current state</string>
     <string name="channel_summary">Rejected calls</string>
+    <string name="channel_sims">New SIM cards</string>
     <string name="notification_ringing">Work calls ring</string>
     <string name="notification_ringing_until">Work calls ring until %1$s</string>
     <string name="notification_rejected">Work calls are rejected</string>
@@ -125,6 +162,18 @@
     <plurals name="numbers_count">
         <item quantity="one">%d number with its own rule</item>
         <item quantity="other">%d numbers with their own rules</item>
+    </plurals>
+    <plurals name="labels_count">
+        <item quantity="one">%d label with its own rule</item>
+        <item quantity="other">%d labels with their own rules</item>
+    </plurals>
+    <plurals name="sims_removed">
+        <item quantity="one">%d removed SIM card</item>
+        <item quantity="other">%d removed SIM cards</item>
+    </plurals>
+    <plurals name="new_sims_title">
+        <item quantity="one">New SIM card: choose its role</item>
+        <item quantity="other">New SIM cards: choose their roles</item>
     </plurals>
     <plurals name="summary_title">
         <item quantity="one">%d work call was rejected</item>

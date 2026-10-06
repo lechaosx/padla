@@ -9,19 +9,38 @@ for technical contracts.
 
 ## Experience
 
-- **[Explicit]** Outside working hours, a call to the work SIM neither rings
-  nor shows a missed-call notification.
+- **[Explicit]** Outside working hours, a work call neither rings nor shows a
+  missed-call notification.
 - **[Explicit]** Rejected calls stay in the call history as blocked calls.
-- **[Explicit]** Padla screens one work SIM with one working-hours schedule.
-- **[Explicit]** With exactly one SIM, that SIM is the work SIM, whichever SIM
-  it is, and Padla never asks about or shows the SIM.
-- **[Explicit]** With two or more SIMs, the user chooses the work SIM, and is
-  asked again when the chosen SIM is not among them.
-- **[Implicit]** Without a SIM, Padla has no work SIM and cannot be switched on.
-- **[Explicit]** Calls to the work SIM outside working hours are rejected.
+- **[Explicit]** Each SIM card has a role. Padla leaves calls on a Personal SIM
+  alone. Every call on a Work SIM is a work call. On a Mixed SIM, only calls
+  from work callers are.
+- **[Explicit]** One working-hours schedule and one global state apply to work
+  calls on all Work and Mixed SIMs.
+- **[Explicit]** Padla remembers the role of each SIM card, so the role applies
+  whenever that card is in the phone, whichever slot it is in.
+- **[Explicit]** Calls on a SIM card without a role are not screened. Padla asks
+  for its role on the main screen and with a notification, once per card, also
+  when it is the only SIM in the phone.
+- **[Implicit]** Padla counts a new SIM card as asked about only once the
+  notification is posted, so it asks with a notification once notifications
+  are allowed.
+- **[Explicit]** A SIM card out of the phone keeps its role. Padla lists the
+  remembered cards that are out of the phone, and the user can forget them.
+- **[Explicit]** Padla shows each SIM card's phone number when Android knows
+  it, and otherwise its slot and carrier name.
+- **[Implicit]** Padla asks for access to phone numbers with its other
+  permissions, and offers it next to the SIM cards while it is missing. Padla
+  screens calls without it.
+- **[Implicit]** The user can name a SIM card. The name replaces its number.
+- **[Implicit]** A SIM card's role shows as a SIM card that is empty for
+  Personal, full for Work, and half full for Mixed.
+- **[Explicit]** Padla can be switched on while a SIM card in the phone is Work
+  or Mixed and its setup is complete.
+- **[Explicit]** Work calls outside working hours are rejected.
 - **[Explicit]** Calls from contacts are screened like any other call.
-- **[Explicit]** The user sets when they are available. Exceptions and schedules
-  for individual numbers override that.
+- **[Explicit]** The user sets when they are available. Caller rules override
+  that.
 - **[Explicit]** Working hours are flexible: a day can have several time
   intervals with pauses between them, one set of intervals can apply to several
   days, and any combination is easy to reach.
@@ -39,18 +58,32 @@ for technical contracts.
 - **[Implicit]** An interval that ends before its start continues into the next
   day.
 - **[Implicit]** An interval that ends at its start lasts 24 hours.
-- **[Implicit]** The own hours of groups and numbers are schedules of the same
-  form as the working hours.
-- **[Explicit]** Contacts and unknown numbers can each follow the working hours,
-  always be allowed, always be rejected, or have their own hours. Withheld
-  numbers count as unknown.
-- **[Explicit]** A number can follow the working hours, always be allowed,
-  always be rejected, or have its own hours.
-- **[Explicit]** A rule for the caller's number takes precedence over the rule
-  for its group, and a group's rule over the working hours.
+- **[Implicit]** The own hours of a rule are a schedule of the same form as the
+  working hours.
+- **[Explicit]** One list of caller rules applies on all Work and Mixed SIMs.
+  Rules never apply on a Personal SIM.
+- **[Explicit]** A rule applies to a number, to the contacts with a contact
+  label, to all contacts, or to unknown numbers. Withheld numbers count as
+  unknown.
+- **[Explicit]** A rule makes its callers follow the working hours, always
+  ring, always be rejected, or ring only during their own hours.
+- **[Explicit]** A rule for the caller's number takes precedence over a label's
+  rule, a label's rule over the rule for all contacts or for unknown numbers,
+  and any rule over the SIM's role.
+- **[Explicit]** Callers that no rule matches follow the working hours on a Work
+  SIM and always ring on a Mixed SIM.
+- **[Implicit]** When rules for several labels of a caller apply, the strongest
+  mode decides: always rejected, then always ring, then own hours, which ring if
+  the own hours of any of those labels cover the moment, then the working hours.
+  The journal names the label that decided.
+- **[Implicit]** A label rule applies to every contact label with its title, in
+  any account. The list of rules marks a label rule whose title no contact label
+  has.
+- **[Implicit]** All contacts and unknown numbers have no rule until the user
+  picks a mode for them. Picking "No rule" removes the rule.
 - **[Explicit]** The user can stop work calls during working hours or allow them
-  outside, until the working hours next start or end. Group and number rules
-  still take precedence.
+  outside, until the working hours next start or end. Caller rules still take
+  precedence.
 - **[Implicit]** Switching Padla off or on cancels such an override.
 - **[Implicit]** Editing the working hours keeps an override and its end time.
 - **[Explicit]** The current state is always visible.
@@ -64,6 +97,9 @@ for technical contracts.
   work phone at rest.
 - **[Explicit]** In the status-bar and tile icons, the handset rests while work
   calls are rejected and is lifted and shaking while they ring.
+- **[Implicit]** While Padla screens no calls, because it is off or cannot
+  screen them, the status-bar and tile icons show the resting handset struck
+  through.
 - **[Explicit]** Padla's mark is not a letter sign, which reads like a parking
   sign.
 - **[Explicit]** Padla's mark does not suggest a time of day, because working
@@ -85,14 +121,17 @@ for technical contracts.
   work calls and until when.
 - **[Implicit]** Dismissing the status notification hides the status-bar icon
   only until Padla next refreshes it: when the state changes, a call is
-  screened, or Padla is opened.
+  screened, a SIM card is added or removed, or Padla is opened.
 - **[Implicit]** On a locked phone, changing the state from the tile or the
   notification requires unlocking first.
-- **[Implicit]** While setup is incomplete, including while there is no work
-  SIM, the tile and the status notification say so.
-- **[Implicit]** While setup is incomplete, the tile cannot be tapped.
+- **[Explicit]** While Padla cannot screen calls, because setup is incomplete
+  or no SIM card in the phone is Work or Mixed, the main screen, the tile, and
+  the status notification show no state. They say that calls are not rejected
+  and what to do.
+- **[Implicit]** While Padla is on but cannot screen calls, the main screen
+  names that state Not screening (Mimo provoz).
+- **[Implicit]** While Padla cannot screen calls, the tile cannot be tapped.
 - **[Implicit]** Tapping the status notification opens Padla.
-- **[Implicit]** Switching Padla on requires a work SIM.
 - **[Explicit]** The current state is one of Work (working hours), Break
   (working hours with work calls stopped), Clocked out (outside working hours),
   or Overtime (outside working hours with work calls allowed).
@@ -122,5 +161,5 @@ for technical contracts.
 
 ## Open questions
 
-- Should Padla hide notifications for SMS that reach the work SIM outside
-  working hours?
+- Should Padla hide notifications for SMS that reach a Work SIM outside working
+  hours?

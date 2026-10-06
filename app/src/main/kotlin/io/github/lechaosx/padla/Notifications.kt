@@ -13,8 +13,10 @@ import java.time.ZoneId
 
 private const val STATUS_CHANNEL = "status"
 private const val SUMMARY_CHANNEL = "summary"
+private const val SIMS_CHANNEL = "sims"
 private const val STATUS_ID = 1
 private const val SUMMARY_ID = 2
+private const val NEW_SIMS_ID = 3
 
 fun dutyName(duty: Duty) = when (duty) {
     Duty.INACTIVE -> R.string.status_inactive
@@ -24,13 +26,25 @@ fun dutyName(duty: Duty) = when (duty) {
     Duty.OVERTIME -> R.string.duty_overtime
 }
 
-fun dutyIcon(duty: Duty) = if (duty.ringing) R.drawable.ic_ringing else R.drawable.ic_rejecting
+/** What keeps Padla from screening calls, in a few words. */
+fun readinessName(readiness: Readiness) = when (readiness) {
+    Readiness.READY, Readiness.SETUP -> R.string.setup_title
+    Readiness.NO_SIM -> R.string.no_sim_short
+    Readiness.NO_WORK_SIM -> R.string.choose_sim_roles
+}
+
+fun dutyIcon(duty: Duty) = when {
+    duty == Duty.INACTIVE -> R.drawable.ic_not_screening
+    duty.ringing -> R.drawable.ic_ringing
+    else -> R.drawable.ic_rejecting
+}
 
 fun Context.openPadla(): PendingIntent =
     PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
 
-/** Shows the global state as an ongoing notification while Padla is active, or that setup is incomplete. */
-fun Context.showStatus(state: GlobalState, ready: Boolean) {
+/** Shows the global state as an ongoing notification while Padla is active, or what keeps it from screening calls. */
+fun Context.showStatus(state: GlobalState, readiness: Readiness) {
+    val ready = readiness == Readiness.READY
     val notifications = getSystemService(NotificationManager::class.java)
     if (state.duty == Duty.INACTIVE) {
         notifications.cancel(STATUS_ID)
@@ -48,7 +62,7 @@ fun Context.showStatus(state: GlobalState, ready: Boolean) {
         notification
             .setSmallIcon(dutyIcon(Duty.INACTIVE))
             .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.setup_title))
+            .setContentText(getString(readinessName(readiness)))
     } else {
         val ringing = state.duty.ringing
         notification
@@ -98,3 +112,25 @@ fun Context.showSummary(calls: List<ScreenedCall>) {
     // Each summary lists other calls, so a new one must not replace one still unread.
     notifications.notify(calls.first().at.toString(), SUMMARY_ID, notification)
 }
+
+/** Asks for the role of the [sims] that have none; returns whether the user can see the notification. */
+fun Context.showNewSims(sims: List<Sim>): Boolean {
+    val notifications = getSystemService(NotificationManager::class.java)
+    notifications.createNotificationChannel(
+        NotificationChannel(SIMS_CHANNEL, getString(R.string.channel_sims), NotificationManager.IMPORTANCE_DEFAULT),
+    )
+    if (!notifications.areNotificationsEnabled() || notifications.getNotificationChannel(SIMS_CHANNEL).importance == NotificationManager.IMPORTANCE_NONE) {
+        return false
+    }
+    val notification = Notification.Builder(this, SIMS_CHANNEL)
+        .setSmallIcon(R.drawable.ic_sim_new)
+        .setContentTitle(resources.getQuantityString(R.plurals.new_sims_title, sims.size))
+        .setContentText(sims.joinToString { simName(it, null) })
+        .setContentIntent(openPadla())
+        .setAutoCancel(true)
+        .build()
+    notifications.notify(NEW_SIMS_ID, notification)
+    return true
+}
+
+fun Context.cancelNewSims() = getSystemService(NotificationManager::class.java).cancel(NEW_SIMS_ID)

@@ -37,7 +37,6 @@ import io.github.lechaosx.padla.Decision
 import io.github.lechaosx.padla.Detection
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.ScreenedCall
-import io.github.lechaosx.padla.Sim
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -46,7 +45,7 @@ import java.time.format.DateTimeFormatter
 private fun ScreenedCall.time(): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault())
 
 @Composable
-fun CallsScreen(calls: List<ScreenedCall>, sims: List<Sim>, onBack: () -> Unit) {
+fun CallsScreen(calls: List<ScreenedCall>, simName: (Int) -> String, showSim: Boolean, onBack: () -> Unit) {
     val locale = LocalLocale.current.platformLocale
     val dateFormat = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMMEEEEd"), locale) }
     ScreenScaffold(stringResource(R.string.journal_title), onBack) {
@@ -59,14 +58,14 @@ fun CallsScreen(calls: List<ScreenedCall>, sims: List<Sim>, onBack: () -> Unit) 
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp).semantics { heading() },
                 )
             }
-            items(day, key = { it.at }) { CallRow(it, sims, withDay = false) }
+            items(day, key = { it.at }) { CallRow(it, simName, showSim, withDay = false) }
         }
     }
 }
 
-/** A screened call with its outcome; tapping it shows how Padla identified the SIM. */
+/** A screened call with its outcome, and with [showSim] its SIM; tapping it shows how Padla identified the SIM. */
 @Composable
-fun CallRow(call: ScreenedCall, sims: List<Sim>, withDay: Boolean) {
+fun CallRow(call: ScreenedCall, simName: (Int) -> String, showSim: Boolean, withDay: Boolean) {
     var expanded by rememberSaveable(call.at) { mutableStateOf(false) }
     val colors = LocalPadlaColors.current
     val look = if (call.decision.reject) colors.off else colors.work
@@ -101,17 +100,24 @@ fun CallRow(call: ScreenedCall, sims: List<Sim>, withDay: Boolean) {
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
-            Text(stringResource(decisionLabel(call.decision)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (expanded) Diagnostics(call, sims)
+            val reason = stringResource(decisionLabel(call.decision), call.label.orEmpty())
+            Text(
+                if (call.label == null || call.decision in NAMING_LABEL) reason else stringResource(R.string.decision_with_label, reason, call.label),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (showSim && call.subId != null) {
+                Text(simName(call.subId), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (expanded) Diagnostics(call, simName)
         }
     }
 }
 
 @Composable
-private fun Diagnostics(call: ScreenedCall, sims: List<Sim>) {
+private fun Diagnostics(call: ScreenedCall, simName: (Int) -> String) {
     val resources = LocalResources.current
-    fun simName(subId: Int) = sims.find { it.subId == subId }?.label ?: "#$subId"
-    val sim = call.subId?.let(::simName) ?: stringResource(R.string.sim_unknown)
+    val sim = call.subId?.let(simName) ?: stringResource(R.string.sim_unknown)
     val detection = stringResource(
         when (call.detection) {
             Detection.ACCOUNT_HANDLE -> R.string.detection_account_handle
@@ -139,10 +145,15 @@ private fun Diagnostics(call: ScreenedCall, sims: List<Sim>) {
     )
 }
 
+/** The decisions whose reason already names the label. */
+private val NAMING_LABEL = setOf(Decision.LABEL_ALWAYS_ALLOWED, Decision.LABEL_ALWAYS_REJECTED, Decision.LABEL_OWN_HOURS, Decision.LABEL_OUTSIDE_OWN_HOURS)
+
 private fun decisionLabel(decision: Decision) = when (decision) {
     Decision.PADLA_OFF -> R.string.decision_padla_off
     Decision.SIM_UNKNOWN -> R.string.decision_sim_unknown
-    Decision.NOT_WORK_SIM -> R.string.decision_not_work_sim
+    Decision.NEW_SIM -> R.string.decision_new_sim
+    Decision.PERSONAL_SIM -> R.string.decision_personal_sim
+    Decision.NOT_WORK_CALLER -> R.string.decision_not_work_caller
     Decision.WORK -> R.string.decision_work
     Decision.BREAK -> R.string.decision_break
     Decision.OFF_DUTY -> R.string.decision_off_duty
@@ -151,6 +162,10 @@ private fun decisionLabel(decision: Decision) = when (decision) {
     Decision.NUMBER_ALWAYS_REJECTED -> R.string.decision_number_always_rejected
     Decision.NUMBER_OWN_HOURS -> R.string.decision_number_own_hours
     Decision.NUMBER_OUTSIDE_OWN_HOURS -> R.string.decision_number_outside_own_hours
+    Decision.LABEL_ALWAYS_ALLOWED -> R.string.decision_label_always_allowed
+    Decision.LABEL_ALWAYS_REJECTED -> R.string.decision_label_always_rejected
+    Decision.LABEL_OWN_HOURS -> R.string.decision_label_own_hours
+    Decision.LABEL_OUTSIDE_OWN_HOURS -> R.string.decision_label_outside_own_hours
     Decision.CONTACT_ALWAYS_ALLOWED -> R.string.decision_contact_always_allowed
     Decision.CONTACT_ALWAYS_REJECTED -> R.string.decision_contact_always_rejected
     Decision.CONTACT_OWN_HOURS -> R.string.decision_contact_own_hours

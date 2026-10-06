@@ -7,11 +7,11 @@ val Duty.rejecting get() = this == Duty.BREAK || this == Duty.OFF
 
 /**
  * What the last refresh saw: the [state] the surfaces show, null before the first refresh; the last [duty]
- * other than [Duty.INACTIVE], null until a refresh sees Padla enabled; and [summarizedUntil], the epoch
- * milliseconds up to which rejected calls are summarized.
+ * other than [Duty.INACTIVE], null until a refresh sees Padla enabled; [summarizedUntil], the epoch
+ * milliseconds up to which rejected calls are summarized; and the SIMs without a role already [announced].
  */
 @Serializable
-data class Observed(val duty: Duty? = null, val summarizedUntil: Long = 0, val state: GlobalState? = null)
+data class Observed(val duty: Duty? = null, val summarizedUntil: Long = 0, val state: GlobalState? = null, val announced: Set<Int> = emptySet())
 
 /**
  * Observes [duty] at [now], in epoch milliseconds. When work calls ring again after being rejected,

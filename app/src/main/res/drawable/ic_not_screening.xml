@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The handset on its rest, struck through: Padla screens no calls. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group>
+        <!-- Everything but a band around the stroke, so the stroke stays legible at status-bar size. -->
+        <clip-path android:pathData="M-0.53,-6.26L28.35,28.04L40,-10ZM-4.35,-3.04L24.53,31.26L-10,40Z" />
+        <group android:translateY="2">
+            <path
+                android:strokeColor="#FFFFFFFF"
+                android:strokeWidth="3"
+                android:strokeLineCap="round"
+                android:pathData="M5.2,13C6.5,7.6 17.5,7.6 18.8,13" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M4.1,11h3.3a1.6,1.6 0,0 1,1.6 1.6v1.3a1.6,1.6 0,0 1,-1.6 1.6h-3.3a1.6,1.6 0,0 1,-1.6 -1.6v-1.3a1.6,1.6 0,0 1,1.6 -1.6zM16.6,11h3.3a1.6,1.6 0,0 1,1.6 1.6v1.3a1.6,1.6 0,0 1,-1.6 1.6h-3.3a1.6,1.6 0,0 1,-1.6 -1.6v-1.3a1.6,1.6 0,0 1,1.6 -1.6z" />
+        </group>
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round"
+            android:pathData="M3.5,19.5H20.5" />
+    </group>
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M4,3L20,22" />
+</vector>
