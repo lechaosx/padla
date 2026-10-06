@@ -53,6 +53,7 @@ keytool -genkeypair -keystore padla.jks -storetype PKCS12 -alias padla -keyalg R
 | Screening decision, global state, and overrides | [Policy](app/src/main/kotlin/io/github/lechaosx/padla/Policy.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/PolicyTest.kt) |
 | Working hours | [Schedule](app/src/main/kotlin/io/github/lechaosx/padla/Schedule.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ScheduleTest.kt) |
 | Identifying the SIM | [RingingSim](app/src/main/kotlin/io/github/lechaosx/padla/RingingSim.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/RingingSimTest.kt) |
+| Which SIM is the work SIM | [Sims](app/src/main/kotlin/io/github/lechaosx/padla/Sims.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SimsTest.kt) |
 | Refreshing the state surfaces and its triggers | [Refresh](app/src/main/kotlin/io/github/lechaosx/padla/Refresh.kt) |
 | When a summary is due and what it lists | [Summary](app/src/main/kotlin/io/github/lechaosx/padla/Summary.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SummaryTest.kt) |
 | Status and summary notifications | [Notifications](app/src/main/kotlin/io/github/lechaosx/padla/Notifications.kt) |

@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="duty_work">Práce</string>
+    <string name="duty_break">Pauzička</string>
+    <string name="duty_off">Padla</string>
+    <string name="duty_overtime">Přesčas</string>
     <string name="status_inactive">Neaktivní</string>
     <string name="status_inactive_summary">Pracovní hovory se neodmítají.</string>
     <string name="duty_work_summary">Pracovní doba</string>
@@ -12,10 +16,10 @@
     <string name="override_break">Zastavit pracovní hovory</string>
     <string name="override_overtime">Povolit pracovní hovory</string>
     <string name="override_cancel">Vrátit se k rozvrhu</string>
-    <string name="master_summary">Mimo pracovní dobu se hovory na pracovní SIM odmítají.</string>
+    <string name="master_summary">Zapněte aplikaci Padla a mimo pracovní dobu bude odmítat pracovní hovory.</string>
     <string name="inactive_setup">Pro zapnutí aplikace Padla dokončete nastavení.</string>
     <string name="inactive_no_sim">Pro zapnutí aplikace Padla vyberte pracovní SIM.</string>
-    <string name="switch_on">Zapnout</string>
+    <string name="inactive_no_sim_card">Pro zapnutí aplikace Padla vložte SIM kartu.</string>
     <string name="back">Zpět</string>
 
     <string name="setup_title">Dokončete nastavení</string>
@@ -58,16 +62,18 @@
     <string name="exceptions_summary">Kontakty: %1$s. Neznámá čísla: %2$s.</string>
     <string name="effect_working_hours">pracovní doba</string>
     <string name="effect_always_allowed">vždy zvoní</string>
+    <string name="effect_always_rejected">vždy odmítnuto</string>
     <string name="effect_own_hours">vlastní doba</string>
     <string name="group_contacts">Kontakty</string>
     <string name="group_unknown">Neznámá a skrytá čísla</string>
     <string name="mode_working_hours">Podle pracovní doby</string>
     <string name="mode_always_allowed">Vždy povoleno</string>
+    <string name="mode_always_rejected">Vždy odmítnuto</string>
     <string name="mode_own_hours">Vlastní doba</string>
     <string name="mode_working_hours_summary">Zvoní v pracovní době jako ostatní pracovní hovory.</string>
     <string name="mode_always_allowed_summary">Zvoní vždy, i mimo pracovní dobu.</string>
+    <string name="mode_always_rejected_summary">Nezvoní nikdy, ani v pracovní době.</string>
     <string name="mode_own_hours_summary">Zvoní jen ve své vlastní době.</string>
-    <string name="edit_hours">Upravit dobu</string>
     <string name="add_from_contacts">Z kontaktů</string>
     <string name="add_number">Zadat číslo</string>
     <string name="number_label">Telefonní číslo</string>
@@ -87,12 +93,15 @@
     <string name="decision_off_duty">Odmítnuto · Padla</string>
     <string name="decision_overtime">Povoleno · Přesčas</string>
     <string name="decision_number_always_allowed">Povoleno · vždy povolené číslo</string>
+    <string name="decision_number_always_rejected">Odmítnuto · vždy odmítané číslo</string>
     <string name="decision_number_own_hours">Povoleno · vlastní doba čísla</string>
     <string name="decision_number_outside_own_hours">Odmítnuto · mimo vlastní dobu čísla</string>
     <string name="decision_contact_always_allowed">Povoleno · kontakt</string>
+    <string name="decision_contact_always_rejected">Odmítnuto · kontakt</string>
     <string name="decision_contact_own_hours">Povoleno · vlastní doba kontaktů</string>
     <string name="decision_contact_outside_own_hours">Odmítnuto · mimo vlastní dobu kontaktů</string>
     <string name="decision_unknown_always_allowed">Povoleno · neznámé číslo</string>
+    <string name="decision_unknown_always_rejected">Odmítnuto · neznámé číslo</string>
     <string name="decision_unknown_own_hours">Povoleno · vlastní doba neznámých čísel</string>
     <string name="decision_unknown_outside_own_hours">Odmítnuto · mimo vlastní dobu neznámých čísel</string>
     <string name="sim_unknown">Neznámá SIM</string>

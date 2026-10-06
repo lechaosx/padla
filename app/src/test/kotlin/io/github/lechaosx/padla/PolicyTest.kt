@@ -29,7 +29,7 @@ class PolicyTest {
     private fun Config.toggleAt(now: LocalDateTime) = toggle(now, seen = globalState(now).duty)
 
     private fun Config.decideFor(number: String, now: LocalDateTime, known: Boolean = false, subId: Int? = work) =
-        decide(this, subId, number, known, now, digitsMatch)
+        decide(this, work, subId, number, known, now, digitsMatch)
 
     @Test
     fun `nothing is rejected while Padla is off`() {
@@ -103,13 +103,51 @@ class PolicyTest {
     }
 
     @Test
+    fun `an always-rejected number is rejected during working hours`() {
+        val config = on.copy(numbers = listOf(NumberRule(boss, availability = Availability(Mode.ALWAYS_REJECTED))))
+
+        val decision = config.decideFor(boss, duringWork)
+        assertEquals(Decision.NUMBER_ALWAYS_REJECTED, decision)
+        assertTrue(decision.reject)
+        assertEquals(Decision.WORK, config.decideFor(stranger, duringWork))
+    }
+
+    @Test
+    fun `contacts and unknown numbers can always be rejected`() {
+        val config = on.copy(contacts = Availability(Mode.ALWAYS_REJECTED), unknownNumbers = Availability(Mode.ALWAYS_REJECTED))
+
+        assertEquals(Decision.CONTACT_ALWAYS_REJECTED, config.decideFor(boss, duringWork, known = true))
+        assertEquals(Decision.UNKNOWN_ALWAYS_REJECTED, config.decideFor(stranger, duringWork))
+        assertTrue(Decision.CONTACT_ALWAYS_REJECTED.reject)
+        assertTrue(Decision.UNKNOWN_ALWAYS_REJECTED.reject)
+    }
+
+    @Test
+    fun `an always-allowed number beats its group's always-rejected rule`() {
+        val config = on.copy(
+            contacts = Availability(Mode.ALWAYS_REJECTED),
+            numbers = listOf(NumberRule(boss, availability = Availability(Mode.ALWAYS_ALLOWED))),
+        )
+
+        assertEquals(Decision.NUMBER_ALWAYS_ALLOWED, config.decideFor(boss, duringWork, known = true))
+    }
+
+    @Test
+    fun `an always-rejected rule takes precedence over overtime`() {
+        val config = on.copy(contacts = Availability(Mode.ALWAYS_REJECTED)).toggleAt(evening)
+
+        assertEquals(Duty.OVERTIME, config.globalState(evening).duty)
+        assertEquals(Decision.CONTACT_ALWAYS_REJECTED, config.decideFor(boss, evening, known = true))
+    }
+
+    @Test
     fun `withheld numbers count as unknown and match no number rule`() {
         val config = on.copy(
             unknownNumbers = Availability(Mode.ALWAYS_ALLOWED),
             numbers = listOf(NumberRule(boss, availability = Availability(Mode.OWN_HOURS, schedule()))),
         )
 
-        assertEquals(Decision.UNKNOWN_ALWAYS_ALLOWED, decide(config, work, "", false, weekend) { _, _ -> true })
+        assertEquals(Decision.UNKNOWN_ALWAYS_ALLOWED, decide(config, work, work, "", false, weekend) { _, _ -> true })
     }
 
     @Test

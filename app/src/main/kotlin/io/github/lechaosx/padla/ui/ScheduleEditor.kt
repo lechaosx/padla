@@ -440,8 +440,10 @@ private fun BlockCard(
                         )
                     }
                     Spacer(Modifier.weight(1f))
-                    IconButton({ onChange { it.copy(intervals = it.intervals.filterIndexed { i, _ -> i != index }) } }) {
-                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.remove_interval), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (block.intervals.size > 1) {
+                        IconButton({ onChange { if (it.intervals.size > 1) it.copy(intervals = it.intervals.filterIndexed { i, _ -> i != index }) else it } }) {
+                            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.remove_interval), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
             }

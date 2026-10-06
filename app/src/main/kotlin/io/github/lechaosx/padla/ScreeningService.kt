@@ -34,7 +34,8 @@ class ScreeningService : CallScreeningService() {
             respondToCall(details, ALLOW)
             return
         }
-        val states = callStates()
+        val sims = activeSims()
+        val states = callStates(sims)
         val sim = ringingSim(accountSubId(details), states)
         scope.launch {
             val at = System.currentTimeMillis()
@@ -43,9 +44,11 @@ class ScreeningService : CallScreeningService() {
             val (name, decision) = try {
                 val config = config.data.first()
                 val name = contactName(number)
-                val countryIso = countryIso(config.workSubId)
+                val workSubId = workSim(config.workSubId, sims.map { it.subId })
+                val countryIso = countryIso(workSubId)
                 val decision = decide(
                     config = config,
+                    workSubId = workSubId,
                     subId = sim.subId,
                     number = number,
                     known = name != null,
@@ -88,10 +91,10 @@ class ScreeningService : CallScreeningService() {
             .takeIf(SubscriptionManager::isValidSubscriptionId)
     }
 
-    private fun callStates(): Map<Int, Int> {
+    private fun callStates(sims: List<Sim>): Map<Int, Int> {
         if (checkSelfPermission(READ_PHONE_STATE) != PERMISSION_GRANTED) return emptyMap()
         val telephony = getSystemService(TelephonyManager::class.java)
-        return activeSims().associate { it.subId to telephony.createForSubscriptionId(it.subId).callStateForSubscription }
+        return sims.associate { it.subId to telephony.createForSubscriptionId(it.subId).callStateForSubscription }
     }
 
     private fun countryIso(subId: Int?): String {

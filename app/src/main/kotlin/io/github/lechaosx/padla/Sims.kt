@@ -12,3 +12,9 @@ fun Context.activeSims(): List<Sim> {
     return getSystemService(SubscriptionManager::class.java).activeSubscriptionInfoList.orEmpty()
         .map { Sim(it.subscriptionId, getString(R.string.sim_label, it.simSlotIndex + 1, it.displayName)) }
 }
+
+/**
+ * The work SIM among the [present] subscription IDs: the only one, whatever was [stored], or the stored choice among
+ * several. Null without a SIM, or while several are present and none of them is the stored choice.
+ */
+fun workSim(stored: Int?, present: List<Int>): Int? = present.singleOrNull() ?: stored?.takeIf { it in present }

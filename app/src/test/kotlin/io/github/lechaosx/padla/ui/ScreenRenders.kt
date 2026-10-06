@@ -102,6 +102,9 @@ class ScreenRenders(private val variant: String) {
     @Test fun homeSetup() =
         home("6-setup", CONFIG.copy(enabled = false, workSubId = null), TUESDAY_EVENING, SETUP.copy(screening = false, notifications = false))
 
+    @Test fun homeSetupOneSim() =
+        home("7-setup-one-sim", CONFIG.copy(enabled = false, workSubId = null), TUESDAY_EVENING, SETUP.copy(screening = false, notifications = false, sims = SETUP.sims.take(1)))
+
     @Test fun hours() = render("hours") { HoursScreen(stringResource(R.string.hours_title), null, CONFIG.hours, {}, {}) }
 
     @Test fun hoursFull() = render("hours-full", full = true) { HoursScreen(stringResource(R.string.hours_title), null, CONFIG.hours, {}, {}) }
@@ -113,6 +116,8 @@ class ScreenRenders(private val variant: String) {
     @Test fun exceptions() = render("exceptions") { ExceptionsScreen(CONFIG, {}, {}, {}, {}) }
 
     @Test fun rule() = render("rule") { RuleScreen(CONFIG, Rule.Unknown, {}, {}, {}) }
+
+    @Test fun ruleRejected() = render("rule-rejected") { RuleScreen(CONFIG, Rule.Number(2), {}, {}, {}) }
 
     @Test fun timePicker() = render("time-picker") {
         HoursScreen(stringResource(R.string.hours_title), null, CONFIG.hours, {}, {})
@@ -148,7 +153,7 @@ class ScreenRenders(private val variant: String) {
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun variants() = listOf("en-notnight-1", "en-night-1", "cs-notnight-1", "cs-night-1", "cs-notnight-1.3")
+        fun variants() = listOf("en-notnight-1", "en-night-1", "en-notnight-1.3", "cs-notnight-1", "cs-night-1", "cs-notnight-1.3")
 
         private val WEEKDAYS = setOf(MONDAY, TUESDAY, WEDNESDAY, THURSDAY)
         private fun interval(start: Int, startMinute: Int, end: Int, endMinute: Int) = Interval(LocalTime.of(start, startMinute), LocalTime.of(end, endMinute))
@@ -167,6 +172,7 @@ class ScreenRenders(private val variant: String) {
             numbers = listOf(
                 NumberRule("+420 777 123 456", "Jana Nováková", Availability(Mode.ALWAYS_ALLOWED)),
                 NumberRule("+420 603 555 010", null, Availability(Mode.OWN_HOURS, Schedule(listOf(Block(setOf(SATURDAY), listOf(interval(10, 0, 12, 0))))))),
+                NumberRule("+420 800 100 200", "Telemarketing", Availability(Mode.ALWAYS_REJECTED)),
             ),
         )
         val SETUP = Setup(
@@ -194,7 +200,7 @@ class ScreenRenders(private val variant: String) {
             call(TUESDAY_MORNING.minusMinutes(5), "", null, Decision.UNKNOWN_OUTSIDE_OWN_HOURS),
             call(TUESDAY_MORNING.minusHours(2), "+420 602 987 654", null, Decision.OFF_DUTY),
             call(TUESDAY_MORNING.minusDays(1), "+420 731 222 333", "Petr Dvořák", Decision.WORK),
-            call(TUESDAY_MORNING.minusDays(1).minusHours(1), "+420 800 100 200", null, Decision.BREAK),
+            call(TUESDAY_MORNING.minusDays(1).minusHours(1), "+420 800 100 200", "Telemarketing", Decision.NUMBER_ALWAYS_REJECTED),
         )
     }
 }

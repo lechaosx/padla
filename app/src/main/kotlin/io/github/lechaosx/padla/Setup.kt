@@ -16,6 +16,11 @@ data class Setup(
     /** Whether Padla can reject calls; notifications only show the state. */
     val complete get() = screening && permissions
 
+    fun workSubId(stored: Int?) = workSim(stored, sims.map { it.subId })
+
+    /** Whether Padla can reject calls to a work SIM, with the user's [stored] choice of it. */
+    fun ready(stored: Int?) = complete && workSubId(stored) != null
+
     companion object {
         val PERMISSIONS = arrayOf(READ_CONTACTS, READ_PHONE_STATE)
 

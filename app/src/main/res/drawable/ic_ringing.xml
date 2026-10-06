@@ -1,22 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "P." with a ringing full stop: work calls ring. -->
+<!-- The handset lifted off its rest and shaking: work calls ring. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <group
+        android:pivotX="12"
+        android:pivotY="12"
+        android:rotation="-12"
+        android:translateY="-3.5">
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="3"
+            android:strokeLineCap="round"
+            android:pathData="M5.2,13C6.5,7.6 17.5,7.6 18.8,13" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M4.1,11h3.3a1.6,1.6 0,0 1,1.6 1.6v1.3a1.6,1.6 0,0 1,-1.6 1.6h-3.3a1.6,1.6 0,0 1,-1.6 -1.6v-1.3a1.6,1.6 0,0 1,1.6 -1.6zM16.6,11h3.3a1.6,1.6 0,0 1,1.6 1.6v1.3a1.6,1.6 0,0 1,-1.6 1.6h-3.3a1.6,1.6 0,0 1,-1.6 -1.6v-1.3a1.6,1.6 0,0 1,1.6 -1.6z" />
+    </group>
     <path
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="3"
+        android:strokeWidth="1.8"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M6.5,21V3.5H11A5,5 0,0 1,11 13.5H6.5" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M17,18.8A1.7,1.7 0,1 1,17 22.2A1.7,1.7 0,1 1,17 18.8Z" />
+        android:pathData="M2.6,4.4L3.9,6.4M21.4,2.4L20.1,4.4" />
     <path
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2"
+        android:strokeWidth="2.2"
         android:strokeLineCap="round"
-        android:pathData="M17,17.2A3.3,3.3 0,0 1,20.3 20.5 M17,14.2A6.3,6.3 0,0 1,23.3 20.5" />
+        android:pathData="M3.5,19.5H20.5" />
 </vector>

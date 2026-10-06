@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -143,13 +142,14 @@ private fun RuleRow(config: Config, rule: Rule, onClick: (Rule) -> Unit) {
     }
 }
 
-/** A rule's effect at a glance. Only "always rings" borrows a duty color (Práce); the other marks avoid the four duty colors so they don't read as a state. */
+/** A rule's effect at a glance. Only "always rings" borrows a duty color (Work); the other marks avoid the four duty colors so they don't read as a state. */
 @Composable
 private fun EffectMark(mode: Mode) {
     val colors = LocalPadlaColors.current
     val (look, icon) = when (mode) {
         Mode.ALWAYS_ALLOWED -> colors.work to R.drawable.ic_ringing
-        Mode.WORKING_HOURS -> colors.inactive to R.drawable.ic_rejecting
+        Mode.ALWAYS_REJECTED -> StateColors(MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer) to R.drawable.ic_close
+        Mode.WORKING_HOURS -> colors.inactive to R.drawable.ic_hours
         Mode.OWN_HOURS -> StateColors(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) to R.drawable.ic_clock
     }
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp).background(look.container, CircleShape)) {
@@ -161,6 +161,7 @@ private fun EffectMark(mode: Mode) {
 private fun effectLabel(availability: Availability): String = when (availability.mode) {
     Mode.WORKING_HOURS -> stringResource(R.string.mode_working_hours)
     Mode.ALWAYS_ALLOWED -> stringResource(R.string.mode_always_allowed)
+    Mode.ALWAYS_REJECTED -> stringResource(R.string.mode_always_rejected)
     Mode.OWN_HOURS -> stringResource(R.string.mode_own_hours)
 }
 
@@ -214,6 +215,7 @@ fun RuleScreen(config: Config, rule: Rule, update: ((Config) -> Config) -> Unit,
                                         when (mode) {
                                             Mode.WORKING_HOURS -> R.string.mode_working_hours_summary
                                             Mode.ALWAYS_ALLOWED -> R.string.mode_always_allowed_summary
+                                            Mode.ALWAYS_REJECTED -> R.string.mode_always_rejected_summary
                                             Mode.OWN_HOURS -> R.string.mode_own_hours_summary
                                         },
                                     ),
@@ -228,19 +230,8 @@ fun RuleScreen(config: Config, rule: Rule, update: ((Config) -> Config) -> Unit,
         }
         if (availability.mode == Mode.OWN_HOURS) {
             item {
-                Column(Modifier.padding(horizontal = 20.dp).padding(top = 4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            stringResource(R.string.mode_own_hours),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.weight(1f).semantics { heading() },
-                        )
-                        FilledTonalButton(onHours) {
-                            Icon(painterResource(R.drawable.ic_edit), null, modifier = Modifier.size(18.dp))
-                            Text(stringResource(R.string.edit_hours), modifier = Modifier.padding(start = 8.dp))
-                        }
-                    }
-                    WeekChart(availability.hours, axis = true, modifier = Modifier.padding(top = 12.dp))
+                Entry(stringResource(R.string.mode_own_hours), onHours) {
+                    WeekChart(availability.hours, modifier = Modifier.padding(top = 10.dp))
                 }
             }
         }

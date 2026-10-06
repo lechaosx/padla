@@ -4,19 +4,22 @@ An Android app that keeps a work SIM quiet outside working hours. Calls to the
 work SIM are rejected without ringing or a missed-call notification, and stay in
 the call history as blocked calls.
 
-Padla rejects calls to the chosen work SIM outside the weekly working hours set
-in the app. Working hours are sets of days that share time intervals, so a day
-can have several intervals with pauses between them. Contacts, unknown numbers,
-and individual numbers can instead follow their own hours or always ring. The
-main screen, a status notification, and a Quick Settings tile show the current
-state (Práce, Pauzička, Padla, or Přesčas) and can stop or allow work calls
-until the working hours next change. The main screen also shows today's working
-time, and the working hours and the own hours of rules are edited on a screen
-that shows the resulting week. Tapping the tile while Padla is off
-switches it on, and a long press opens the app. When work calls ring again, a
-notification lists the calls rejected since the last one. Padla lists each
-screened call with the reason for its outcome, and tapping a call shows how
-Padla identified the SIM. The app is in English and Czech.
+Padla rejects calls to the work SIM outside the weekly working hours set in the
+app. With one SIM, that SIM is the work SIM; with two, the user picks it.
+Working hours are sets of days that share time intervals, so a day can have
+several intervals with pauses between them. Contacts, unknown numbers, and
+individual numbers can instead follow their own hours, always ring, or always be
+rejected. The main screen, a status notification, and a Quick Settings tile show
+the current state (Work, Break, Clocked out, or Overtime; in Czech Práce,
+Pauzička, Padla, or Přesčas) and can stop or allow work calls until the working
+hours next change. The tile is lit while work calls are rejected. The main
+screen also shows today's working time, and the working hours and the own hours
+of rules are edited on a screen that shows the resulting week. Tapping the tile
+while Padla is off switches it on, and a long press opens the app. When work
+calls ring again, a notification lists the calls rejected since the last one.
+Padla lists each screened call with the reason for its outcome, and tapping a
+call shows how Padla identified the SIM. The app is in English and Czech and
+follows the phone's regional preferences, such as the first day of the week.
 
 ## Install
 
@@ -24,7 +27,8 @@ Download the APK from the latest tagged GitHub release and open it on the phone
 to install or update Padla. In Padla:
 
 1. Allow call screening, the requested permissions, and notifications.
-2. Pick the work SIM, set the working hours, and turn on **Padla.**
+2. On a dual-SIM phone, pick the work SIM. Set the working hours and turn on
+   **Padla.**
 
 ## Start here
 

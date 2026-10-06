@@ -1,6 +1,12 @@
 package io.github.lechaosx.padla.ui
 
+import android.animation.ValueAnimator
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,9 +48,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
@@ -90,8 +103,8 @@ fun HomeScreen(
     onNotificationSettings: () -> Unit,
     navigate: (NavKey) -> Unit,
 ) {
-    val canEnable = setup.complete && config.workSubId != null
-    val setupDone = setup.complete && setup.notifications && config.workSubId != null
+    val workSubId = setup.workSubId(config.workSubId)
+    val setupDone = setup.ready(config.workSubId) && setup.notifications
     val selectSim = { subId: Int -> update { it.copy(workSubId = subId) } }
     val hero = LocalPadlaColors.current.of(config.globalState(now).duty).container
     val window = LocalActivity.current?.window
@@ -112,8 +125,7 @@ fun HomeScreen(
                     Hero(
                         config = config,
                         now = now,
-                        canEnable = canEnable,
-                        setupComplete = setup.complete,
+                        setup = setup,
                         onEnabled = { enabled -> update { it.copy(enabled = enabled, override = null) } },
                         onToggle = onToggle,
                     )
@@ -122,7 +134,7 @@ fun HomeScreen(
                     item {
                         SetupSteps(
                             setup = setup,
-                            workSubId = config.workSubId,
+                            workSubId = workSubId,
                             notificationsDenied = notificationsDenied,
                             onScreening = onScreening,
                             onPermissions = onPermissions,
@@ -167,12 +179,12 @@ fun HomeScreen(
                     }
                 }
                 items(calls.take(RECENT_CALLS)) { CallRow(it, setup.sims, withDay = true) }
-                if (config.workSubId != null && setup.sims.size > 1) {
+                if (workSubId != null && setup.sims.size > 1) {
                     item { HorizontalDivider(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp), color = MaterialTheme.colorScheme.outlineVariant) }
                     item {
                         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
                             Text(stringResource(R.string.work_sim_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-                            SimChoice(setup.sims, config.workSubId, selectSim)
+                            SimChoice(setup.sims, workSubId, selectSim)
                         }
                     }
                 }
@@ -187,8 +199,7 @@ fun HomeScreen(
 private fun Hero(
     config: Config,
     now: LocalDateTime,
-    canEnable: Boolean,
-    setupComplete: Boolean,
+    setup: Setup,
     onEnabled: (Boolean) -> Unit,
     onToggle: (seen: Duty) -> Unit,
 ) {
@@ -202,7 +213,11 @@ private fun Hero(
             .padding(WindowInsets.statusBars.asPaddingValues())
             .padding(start = 24.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
     ) {
+        val canEnable = setup.ready(config.workSubId)
         val switchEnabled = config.enabled || canEnable
+        val attention = !config.enabled && canEnable
+        val accent = LocalPadlaColors.current.work
+        val glow = if (attention) pulse() else null
         val padla = stringResource(R.string.app_name)
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -225,7 +240,18 @@ private fun Hero(
                     disabledUncheckedTrackColor = Color.Transparent,
                     disabledUncheckedBorderColor = content.copy(alpha = 0.3f),
                 ),
-                modifier = Modifier.padding(vertical = 8.dp),
+                modifier = Modifier.padding(vertical = 8.dp).drawBehind {
+                    if (glow != null) {
+                        val spread = 4.dp.toPx()
+                        drawRoundRect(
+                            accent.container.copy(alpha = glow.value),
+                            topLeft = Offset(-spread, -spread),
+                            size = Size(size.width + 2 * spread, size.height + 2 * spread),
+                            cornerRadius = CornerRadius(size.height / 2 + spread),
+                            style = Stroke(3.dp.toPx()),
+                        )
+                    }
+                },
             )
         }
         Text(
@@ -254,21 +280,22 @@ private fun Hero(
                     else -> R.string.duty_overtime_summary
                 },
             )
-            !setupComplete -> stringResource(R.string.inactive_setup)
-            config.workSubId == null -> stringResource(R.string.inactive_no_sim)
+            !setup.complete -> stringResource(R.string.inactive_setup)
+            setup.sims.isEmpty() -> stringResource(R.string.inactive_no_sim_card)
+            !canEnable -> stringResource(R.string.inactive_no_sim)
             else -> stringResource(R.string.master_summary)
         }
         Text(context, style = MaterialTheme.typography.bodyMedium, color = content.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp, end = 8.dp))
 
         val action = when (state.duty) {
-            Duty.INACTIVE -> R.string.switch_on.takeIf { canEnable }
+            Duty.INACTIVE -> null
             Duty.WORK -> R.string.override_break
             Duty.OFF -> R.string.override_overtime
             Duty.BREAK, Duty.OVERTIME -> R.string.override_cancel
-        }?.takeIf { state.duty == Duty.INACTIVE || state.until != null }
+        }?.takeIf { state.until != null }
         if (action != null) {
             Button(
-                onClick = { if (state.duty == Duty.INACTIVE) onEnabled(true) else onToggle(state.duty) },
+                onClick = { onToggle(state.duty) },
                 colors = ButtonDefaults.buttonColors(containerColor = content, contentColor = colors.container),
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
                 modifier = Modifier.padding(top = 20.dp),
@@ -296,14 +323,21 @@ private fun Hero(
     }
 }
 
+/** A slow glow for an element that waits for the user, steady when the system turns animations off; read it while drawing. */
 @Composable
-private fun Entry(title: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun pulse(): State<Float> {
+    if (!ValueAnimator.areAnimatorsEnabled()) return rememberUpdatedState(1f)
+    return rememberInfiniteTransition("pulse").animateFloat(1f, 0.3f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), "glow")
+}
+
+@Composable
+fun Entry(title: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 18.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             content()
         }
         Icon(painterResource(R.drawable.ic_chevron), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp))
@@ -315,6 +349,7 @@ private fun exceptionsSummary(config: Config): String {
     fun mode(mode: Mode) = when (mode) {
         Mode.WORKING_HOURS -> R.string.effect_working_hours
         Mode.ALWAYS_ALLOWED -> R.string.effect_always_allowed
+        Mode.ALWAYS_REJECTED -> R.string.effect_always_rejected
         Mode.OWN_HOURS -> R.string.effect_own_hours
     }
     val groups = stringResource(
@@ -357,9 +392,10 @@ private fun SetupSteps(
                     TextButton(onNotificationSettings, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.setup_app_settings)) }
                 }
             }
-            SetupStep(4, stringResource(R.string.setup_sim), workSubId != null, null) {
-                if (workSubId == null) {
-                    if (setup.permissions && setup.sims.isEmpty()) {
+            // With exactly one SIM, that SIM is the work SIM, so there is nothing to choose.
+            if (setup.permissions && setup.sims.size != 1) {
+                SetupStep(4, stringResource(R.string.setup_sim), workSubId != null, null) {
+                    if (setup.sims.isEmpty()) {
                         Text(stringResource(R.string.work_sim_none), style = MaterialTheme.typography.bodySmall)
                     }
                     SimChoice(setup.sims, workSubId, onSim)

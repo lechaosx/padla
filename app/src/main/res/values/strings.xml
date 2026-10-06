@@ -2,11 +2,10 @@
 <resources>
     <string name="app_name" translatable="false">Padla.</string>
 
-    <!-- The duty names are the product's vocabulary and stay Czech in every locale. -->
-    <string name="duty_work" translatable="false">Práce</string>
-    <string name="duty_break" translatable="false">Pauzička</string>
-    <string name="duty_off" translatable="false">Padla</string>
-    <string name="duty_overtime" translatable="false">Přesčas</string>
+    <string name="duty_work">Work</string>
+    <string name="duty_break">Break</string>
+    <string name="duty_off">Clocked out</string>
+    <string name="duty_overtime">Overtime</string>
     <string name="state_name" translatable="false">%1$s.</string>
 
     <string name="status_inactive">Inactive</string>
@@ -21,10 +20,10 @@
     <string name="override_break">Stop work calls now</string>
     <string name="override_overtime">Allow work calls now</string>
     <string name="override_cancel">Back to schedule</string>
-    <string name="master_summary">Outside working hours, calls to the work SIM are rejected.</string>
+    <string name="master_summary">Switch Padla on to reject work calls outside working hours.</string>
     <string name="inactive_setup">Finish setup to switch Padla on.</string>
     <string name="inactive_no_sim">Choose the work SIM to switch Padla on.</string>
-    <string name="switch_on">Switch on</string>
+    <string name="inactive_no_sim_card">Insert a SIM card to switch Padla on.</string>
     <string name="back">Back</string>
 
     <string name="setup_title">Finish setup</string>
@@ -67,16 +66,18 @@
     <string name="exceptions_summary">Contacts: %1$s. Unknown numbers: %2$s.</string>
     <string name="effect_working_hours">working hours</string>
     <string name="effect_always_allowed">always ring</string>
+    <string name="effect_always_rejected">always rejected</string>
     <string name="effect_own_hours">own hours</string>
     <string name="group_contacts">Contacts</string>
     <string name="group_unknown">Unknown and withheld numbers</string>
     <string name="mode_working_hours">Follow working hours</string>
     <string name="mode_always_allowed">Always allowed</string>
+    <string name="mode_always_rejected">Always rejected</string>
     <string name="mode_own_hours">Own hours</string>
     <string name="mode_working_hours_summary">Ring during working hours, like other work calls.</string>
     <string name="mode_always_allowed_summary">Always ring, also outside working hours.</string>
+    <string name="mode_always_rejected_summary">Never ring, also during working hours.</string>
     <string name="mode_own_hours_summary">Ring only during their own hours.</string>
-    <string name="edit_hours">Edit hours</string>
     <string name="add_from_contacts">From contacts</string>
     <string name="add_number">Enter number</string>
     <string name="number_label">Phone number</string>
@@ -91,17 +92,20 @@
     <string name="decision_padla_off">Allowed · Padla inactive</string>
     <string name="decision_sim_unknown">Allowed · SIM not identified</string>
     <string name="decision_not_work_sim">Allowed · not the work SIM</string>
-    <string name="decision_work">Allowed · Práce</string>
-    <string name="decision_break">Rejected · Pauzička</string>
-    <string name="decision_off_duty">Rejected · Padla</string>
-    <string name="decision_overtime">Allowed · Přesčas</string>
+    <string name="decision_work">Allowed · Work</string>
+    <string name="decision_break">Rejected · Break</string>
+    <string name="decision_off_duty">Rejected · Clocked out</string>
+    <string name="decision_overtime">Allowed · Overtime</string>
     <string name="decision_number_always_allowed">Allowed · always-allowed number</string>
+    <string name="decision_number_always_rejected">Rejected · always-rejected number</string>
     <string name="decision_number_own_hours">Allowed · number\'s own hours</string>
     <string name="decision_number_outside_own_hours">Rejected · outside the number\'s own hours</string>
     <string name="decision_contact_always_allowed">Allowed · contact</string>
+    <string name="decision_contact_always_rejected">Rejected · contact</string>
     <string name="decision_contact_own_hours">Allowed · contacts\' own hours</string>
     <string name="decision_contact_outside_own_hours">Rejected · outside contacts\' own hours</string>
     <string name="decision_unknown_always_allowed">Allowed · unknown number</string>
+    <string name="decision_unknown_always_rejected">Rejected · unknown number</string>
     <string name="decision_unknown_own_hours">Allowed · unknown numbers\' own hours</string>
     <string name="decision_unknown_outside_own_hours">Rejected · outside unknown numbers\' own hours</string>
     <string name="sim_unknown">Unknown SIM</string>

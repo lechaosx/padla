@@ -148,12 +148,15 @@ private fun decisionLabel(decision: Decision) = when (decision) {
     Decision.OFF_DUTY -> R.string.decision_off_duty
     Decision.OVERTIME -> R.string.decision_overtime
     Decision.NUMBER_ALWAYS_ALLOWED -> R.string.decision_number_always_allowed
+    Decision.NUMBER_ALWAYS_REJECTED -> R.string.decision_number_always_rejected
     Decision.NUMBER_OWN_HOURS -> R.string.decision_number_own_hours
     Decision.NUMBER_OUTSIDE_OWN_HOURS -> R.string.decision_number_outside_own_hours
     Decision.CONTACT_ALWAYS_ALLOWED -> R.string.decision_contact_always_allowed
+    Decision.CONTACT_ALWAYS_REJECTED -> R.string.decision_contact_always_rejected
     Decision.CONTACT_OWN_HOURS -> R.string.decision_contact_own_hours
     Decision.CONTACT_OUTSIDE_OWN_HOURS -> R.string.decision_contact_outside_own_hours
     Decision.UNKNOWN_ALWAYS_ALLOWED -> R.string.decision_unknown_always_allowed
+    Decision.UNKNOWN_ALWAYS_REJECTED -> R.string.decision_unknown_always_rejected
     Decision.UNKNOWN_OWN_HOURS -> R.string.decision_unknown_own_hours
     Decision.UNKNOWN_OUTSIDE_OWN_HOURS -> R.string.decision_unknown_outside_own_hours
 }

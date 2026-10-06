@@ -11,7 +11,7 @@ import java.time.DateTimeException
 import java.time.LocalDateTime
 
 @Serializable
-enum class Mode { WORKING_HOURS, ALWAYS_ALLOWED, OWN_HOURS }
+enum class Mode { WORKING_HOURS, ALWAYS_ALLOWED, ALWAYS_REJECTED, OWN_HOURS }
 
 /** When a group of callers or a single number may reach the user; [hours] apply in [Mode.OWN_HOURS]. */
 @Serializable
@@ -35,7 +35,7 @@ object LocalDateTimeSerializer : KSerializer<LocalDateTime> {
 @Serializable
 data class Override(val duty: Duty, @Serializable(with = LocalDateTimeSerializer::class) val until: LocalDateTime)
 
-/** [INACTIVE] while Padla is switched off; otherwise Práce, Pauzička, Padla, or Přesčas. */
+/** [INACTIVE] while Padla is switched off; otherwise Work, Break, Clocked out (OFF), or Overtime. */
 @Serializable
 enum class Duty { INACTIVE, WORK, BREAK, OFF, OVERTIME }
 
@@ -75,18 +75,23 @@ enum class Decision(val reject: Boolean) {
     OFF_DUTY(true),
     OVERTIME(false),
     NUMBER_ALWAYS_ALLOWED(false),
+    NUMBER_ALWAYS_REJECTED(true),
     NUMBER_OWN_HOURS(false),
     NUMBER_OUTSIDE_OWN_HOURS(true),
     CONTACT_ALWAYS_ALLOWED(false),
+    CONTACT_ALWAYS_REJECTED(true),
     CONTACT_OWN_HOURS(false),
     CONTACT_OUTSIDE_OWN_HOURS(true),
     UNKNOWN_ALWAYS_ALLOWED(false),
+    UNKNOWN_ALWAYS_REJECTED(true),
     UNKNOWN_OWN_HOURS(false),
     UNKNOWN_OUTSIDE_OWN_HOURS(true),
 }
 
+/** Decides a call that arrives on [subId], where [workSubId] is the resolved work SIM, null while there is none. */
 fun decide(
     config: Config,
+    workSubId: Int?,
     subId: Int?,
     number: String,
     known: Boolean,
@@ -95,7 +100,7 @@ fun decide(
 ): Decision {
     if (!config.enabled) return Decision.PADLA_OFF
     if (subId == null) return Decision.SIM_UNKNOWN
-    if (subId != config.workSubId) return Decision.NOT_WORK_SIM
+    if (subId != workSubId) return Decision.NOT_WORK_SIM
     val global = when (config.globalState(now).duty) {
         Duty.INACTIVE -> Decision.PADLA_OFF
         Duty.WORK -> Decision.WORK
@@ -106,13 +111,13 @@ fun decide(
     val rule = config.numbers.firstOrNull { number.isNotEmpty() && sameNumber(it.number, number) }
     return when {
         rule != null -> rule.availability.resolve(
-            now, global, Decision.NUMBER_ALWAYS_ALLOWED, Decision.NUMBER_OWN_HOURS, Decision.NUMBER_OUTSIDE_OWN_HOURS,
+            now, global, Decision.NUMBER_ALWAYS_ALLOWED, Decision.NUMBER_ALWAYS_REJECTED, Decision.NUMBER_OWN_HOURS, Decision.NUMBER_OUTSIDE_OWN_HOURS,
         )
         known -> config.contacts.resolve(
-            now, global, Decision.CONTACT_ALWAYS_ALLOWED, Decision.CONTACT_OWN_HOURS, Decision.CONTACT_OUTSIDE_OWN_HOURS,
+            now, global, Decision.CONTACT_ALWAYS_ALLOWED, Decision.CONTACT_ALWAYS_REJECTED, Decision.CONTACT_OWN_HOURS, Decision.CONTACT_OUTSIDE_OWN_HOURS,
         )
         else -> config.unknownNumbers.resolve(
-            now, global, Decision.UNKNOWN_ALWAYS_ALLOWED, Decision.UNKNOWN_OWN_HOURS, Decision.UNKNOWN_OUTSIDE_OWN_HOURS,
+            now, global, Decision.UNKNOWN_ALWAYS_ALLOWED, Decision.UNKNOWN_ALWAYS_REJECTED, Decision.UNKNOWN_OWN_HOURS, Decision.UNKNOWN_OUTSIDE_OWN_HOURS,
         )
     }
 }
@@ -121,10 +126,12 @@ private fun Availability.resolve(
     now: LocalDateTime,
     global: Decision,
     always: Decision,
+    never: Decision,
     inHours: Decision,
     outsideHours: Decision,
 ) = when (mode) {
     Mode.WORKING_HOURS -> global
     Mode.ALWAYS_ALLOWED -> always
+    Mode.ALWAYS_REJECTED -> never
     Mode.OWN_HOURS -> if (hours.isWorkingAt(now)) inHours else outsideHours
 }

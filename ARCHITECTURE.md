@@ -57,6 +57,9 @@ to find implementation and verification details.
   state reads it and re-reads it at that change.
 - **[Implicit]** Times are local wall-clock values, including an override's end,
   so the schedule follows the phone's time zone and daylight saving time.
+- **[Implicit]** The work SIM is resolved from the stored choice and the SIMs
+  present each time it matters, never stored, so replacing the only SIM needs no
+  setup.
 - **[Implicit]** Numbers match with `PhoneNumberUtils.areSamePhoneNumber`, using
   the work SIM's country and falling back to the network's country.
 - **[Implicit]** During screening, a contacts lookup of the caller's number

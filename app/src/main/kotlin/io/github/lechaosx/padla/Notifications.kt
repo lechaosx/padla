@@ -30,7 +30,7 @@ fun Context.openPadla(): PendingIntent =
     PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
 
 /** Shows the global state as an ongoing notification while Padla is active, or that setup is incomplete. */
-fun Context.showStatus(state: GlobalState, setupComplete: Boolean) {
+fun Context.showStatus(state: GlobalState, ready: Boolean) {
     val notifications = getSystemService(NotificationManager::class.java)
     if (state.duty == Duty.INACTIVE) {
         notifications.cancel(STATUS_ID)
@@ -44,7 +44,7 @@ fun Context.showStatus(state: GlobalState, setupComplete: Boolean) {
         .setOngoing(true)
         .setShowWhen(false)
         .setCategory(Notification.CATEGORY_STATUS)
-    if (!setupComplete) {
+    if (!ready) {
         notification
             .setSmallIcon(dutyIcon(Duty.INACTIVE))
             .setContentTitle(getString(R.string.app_name))
@@ -62,7 +62,7 @@ fun Context.showStatus(state: GlobalState, setupComplete: Boolean) {
                 },
             )
     }
-    if (setupComplete && state.until != null) {
+    if (ready && state.until != null) {
         val action = when (state.duty) {
             Duty.WORK -> R.string.override_break
             Duty.OFF -> R.string.override_overtime

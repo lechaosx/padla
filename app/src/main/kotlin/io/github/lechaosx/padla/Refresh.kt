@@ -35,10 +35,11 @@ suspend fun Context.refresh() = withContext(NonCancellable) {
     // Once the watermark moves, the summary must be posted.
     refreshLock.withLock {
         val now = Instant.now()
-        val state = config.data.first().globalState(LocalDateTime.ofInstant(now, ZoneId.systemDefault()))
+        val current = config.data.first()
+        val state = current.globalState(LocalDateTime.ofInstant(now, ZoneId.systemDefault()))
         val (next, summary) = observed.data.first().observe(state.duty, now.toEpochMilli(), journal.data.first().calls)
         observed.updateData { next.copy(state = state) }
-        showStatus(state, Setup.of(this@refresh).complete)
+        showStatus(state, Setup.of(this@refresh).ready(current.workSubId))
         TileService.requestListeningState(this@refresh, ComponentName(this@refresh, StateTile::class.java))
         if (summary.isNotEmpty()) showSummary(summary)
 
