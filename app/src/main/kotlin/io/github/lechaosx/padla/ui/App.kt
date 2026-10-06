@@ -19,6 +19,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -27,9 +30,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,22 +65,23 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 
 @Serializable
 data object Home : NavKey
 
-/** The working hours, or the own hours of the rule at [rule] in [Config.rules]. */
+/** The working hours, or the own hours of the rule being edited, titled [rule]. */
 @Serializable
-data class Hours(val rule: Int? = null) : NavKey
+data class Hours(val rule: String? = null) : NavKey
 
 @Serializable
 data object Rules : NavKey
 
-/** The rule at [index] in [Config.rules]. */
+/** The rule being edited. */
 @Serializable
-data class RuleDetail(val index: Int) : NavKey
+data object RuleEditor : NavKey
 
 @Serializable
 data class SimDetail(val subId: Int) : NavKey
@@ -91,6 +97,8 @@ private fun Context.contactLabels(): List<String>? {
         .distinct()
         .sorted()
 }
+
+internal val DraftSaver = Saver<RuleDraft?, String>({ it?.let(Json::encodeToString) }, { Json.decodeFromString(it) })
 
 @Composable
 fun PadlaApp() {
@@ -147,10 +155,11 @@ fun PadlaApp() {
     // Contact lookups would block the main thread, so the rules are checked on the IO dispatcher.
     val byNumber = remember(contactsRead) { ConcurrentHashMap<String, Pair<Set<Long>, Set<String>>>() }
     val country = remember { context.getSystemService(TelephonyManager::class.java).networkCountryIso }
+    val sameNumber = { a: String, b: String -> PhoneNumberUtils.areSamePhoneNumber(a, b, country) }
     val checkOf: suspend (List<CallerRule>) -> RulesCheck? = { rules ->
         if (context.checkSelfPermission(READ_CONTACTS) != PERMISSION_GRANTED) null else withContext(Dispatchers.IO) {
             val found = rules.mapNotNull { (it.callers as? Callers.Contact)?.key }.distinct().mapNotNull { key -> context.contact(key)?.let { key to it } }.toMap()
-            val contacts = found.mapValues { (_, contact) -> RuleContact(contact.name, context.numbers(contact.id)) }
+            val contacts = found.mapValues { (key, contact) -> RuleContact(key, contact.name, context.numbers(contact.id)) }
             val ruleIds = found.mapValues { it.value.id }
             val shadows = unreachable(
                 rules,
@@ -158,29 +167,58 @@ fun PadlaApp() {
                     val (ids, labels) = byNumber.getOrPut(number) { context.contactsWith(number).map { it.id }.toSet().let { it to context.labels(it) } }
                     caller(ids, labels, ruleIds)
                 },
-                { key -> contacts[key]?.numbers.orEmpty() },
-                { a, b -> PhoneNumberUtils.areSamePhoneNumber(a, b, country) },
+                { key -> contacts[key]?.numbers.orEmpty().map { it.number } },
+                sameNumber,
             )
             RulesCheck(contacts, shadows)
         }
     }
 
-    val backStack = rememberNavBackStack(Home)
-    fun addRule(rule: CallerRule) {
-        scope.launch {
-            var index = 0
-            context.updateConfig {
-                val (added, at) = it.withNewRule(rule)
-                index = at
-                added
+    val contactOf: suspend (Callers) -> RuleContact? = { callers ->
+        withContext(Dispatchers.IO) {
+            when (callers) {
+                is Callers.Contact -> context.contact(callers.key)?.let { RuleContact(callers.key, it.name, context.numbers(it.id)) }
+                // The provider's lookup is looser than screening, so only a contact with the number by screening's measure counts.
+                is Callers.Number -> context.contactsWith(callers.number).firstNotNullOfOrNull { contact ->
+                    context.numbers(contact.id).takeIf { numbers -> numbers.any { sameNumber(it.number, callers.number) } }
+                        ?.let { RuleContact(contact.key, contact.name, it) }
+                }
+                else -> null
             }
-            backStack.add(RuleDetail(index))
         }
     }
+
+    val backStack = rememberNavBackStack(Home)
+    // The rule editor and the own-hours editor it opens share the draft. A closed editor leaves it behind, so that the
+    // screen still has it while it animates away.
+    var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf<RuleDraft?>(null) }
+    fun edit(rule: RuleDraft) {
+        // A second tap before the dialog opens would stack another one over it.
+        if (backStack.lastOrNull() == RuleEditor) return
+        draft = rule
+        backStack.add(RuleEditor)
+    }
+    fun addRule(rule: CallerRule) = edit(RuleDraft(null, rule, rule))
     val pickContact = rememberLauncherForActivityResult(StartActivityForResult()) { result ->
         val uri = result.data?.data ?: return@rememberLauncherForActivityResult
         context.contentResolver.query(uri, arrayOf(Contacts.LOOKUP_KEY, Contacts.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) addRule(CallerRule(Callers.Contact(it.getString(0), it.getString(1).orEmpty()), CallerKind.PERSONAL))
+        }
+    }
+    val snackbar = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    fun deleteRule(index: Int) {
+        scope.launch {
+            var deleted: DeletedRule? = null
+            context.updateConfig {
+                val (without, rule) = it.withoutRule(index)
+                deleted = rule
+                without
+            }
+            val rule = deleted ?: return@launch
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(resources.getString(R.string.rule_deleted), resources.getString(R.string.undo), duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) context.updateConfig { it.withRestoredRule(rule) }
         }
     }
 
@@ -217,20 +255,24 @@ fun PadlaApp() {
                 )
             }
             entry<Hours> { key ->
-                val index = key.rule
-                val rule = index?.let { loaded.rules.getOrNull(it) }
-                val schedule = if (index == null) loaded.hours else rule?.hours ?: return@entry
-                HoursScreen(
-                    title = if (rule == null) stringResource(R.string.hours_title) else ruleName(rule.callers),
-                    subtitle = if (rule == null) null else stringResource(R.string.own_hours),
-                    schedule = schedule,
-                    onChange = { change ->
-                        update { config ->
-                            if (index == null) config.copy(hours = change(config.hours)) else config.withRule(index) { it.copy(hours = change(it.hours)) }
-                        }
-                    },
-                    onBack = { backStack.remove(key) },
-                )
+                if (key.rule != null) {
+                    val rule = draft?.rule ?: return@entry
+                    HoursScreen(
+                        title = key.rule,
+                        subtitle = stringResource(R.string.own_hours),
+                        schedule = rule.hours,
+                        onChange = { change -> draft = draft?.let { it.copy(rule = it.rule.copy(hours = change(it.rule.hours))) } },
+                        onBack = { backStack.remove(key) },
+                    )
+                } else {
+                    HoursScreen(
+                        title = stringResource(R.string.hours_title),
+                        subtitle = null,
+                        schedule = loaded.hours,
+                        onChange = { change -> update { it.copy(hours = change(it.hours)) } },
+                        onBack = { backStack.remove(key) },
+                    )
+                }
             }
             entry<Rules> { key ->
                 RulesScreen(
@@ -238,15 +280,40 @@ fun PadlaApp() {
                     contactLabels = contactLabels,
                     contactsRead = contactsRead,
                     checkOf = checkOf,
-                    update = ::update,
-                    onRule = { backStack.add(RuleDetail(it)) },
+                    update = { change ->
+                        // Undo restores into the list as the deletion left it, so any other change to the rules ends the offer.
+                        snackbar.currentSnackbarData?.dismiss()
+                        update(change)
+                    },
+                    contactOf = contactOf,
+                    snackbar = snackbar,
+                    onRule = { index -> loaded.rules.getOrNull(index)?.let { edit(RuleDraft(index, it, it)) } },
                     onAdd = ::addRule,
+                    onDelete = ::deleteRule,
                     onPickContact = { pickContact.launch(Intent(Intent.ACTION_PICK, Contacts.CONTENT_URI)) },
                     onBack = { backStack.remove(key) },
                 )
             }
-            entry<RuleDetail> { key ->
-                RuleScreen(loaded, key.index, contactsRead, checkOf, ::update, onHours = { backStack.add(Hours(it)) }, onBack = { backStack.remove(key) })
+            entry<RuleEditor> { key ->
+                val edited = draft ?: return@entry
+                RuleScreen(
+                    loaded,
+                    edited,
+                    contactsRead,
+                    checkOf,
+                    contactOf,
+                    onChange = { rule -> draft = edited.copy(rule = rule) },
+                    onHours = { backStack.add(Hours(it)) },
+                    onSave = {
+                        update { it.withDraft(edited).first }
+                        backStack.remove(key)
+                    },
+                    onDelete = {
+                        edited.index?.let(::deleteRule)
+                        backStack.remove(key)
+                    },
+                    onClose = { backStack.remove(key) },
+                )
             }
             entry<SimDetail> { key ->
                 SimScreen(loaded, setup.sims, key.subId, ::update, onBack = { backStack.remove(key) })

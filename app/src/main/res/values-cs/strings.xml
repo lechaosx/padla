@@ -9,9 +9,6 @@
     <string name="status_inactive_summary">Pracovní hovory se neodmítají.</string>
     <string name="duty_work_summary">Pracovní doba</string>
     <string name="duty_off_summary">Mimo pracovní dobu</string>
-    <string name="state_until_then">%1$s do %2$s, pak %3$s</string>
-    <string name="then_work">pracovní doba</string>
-    <string name="then_off">mimo pracovní dobu</string>
     <string name="tile_fixed">Pracovní doba se nikdy nemění</string>
     <string name="status_until">Do %1$s</string>
     <string name="moment">%1$s %2$s</string>
@@ -25,6 +22,7 @@
     <string name="choose_sim_roles">Vybrat role SIM karet</string>
     <string name="no_sim_short">Žádná SIM karta</string>
     <string name="back">Zpět</string>
+    <string name="close">Zavřít</string>
 
     <string name="setup_title">Dokončete nastavení</string>
     <string name="setup_screening">Povolte aplikaci Padla prověřovat hovory</string>
@@ -90,9 +88,14 @@
     <string name="effect_personal">zvoní vždy</string>
     <string name="effect_blocked">nezvoní nikdy</string>
     <string name="rule_position">Pravidlo %1$d z %2$d</string>
+    <string name="rule_new_position">Nové pravidlo %1$d z %2$d</string>
     <string name="own_hours">Vlastní doba</string>
     <string name="rule_label">Štítek %1$s</string>
     <string name="source_contact">Všechna čísla tohoto kontaktu, i později přidaná</string>
+    <string name="source_number">Toto číslo kontaktu</string>
+    <string name="applies_to">Platí pro</string>
+    <string name="all_numbers">Všechna čísla</string>
+    <string name="all_numbers_summary">I čísla přidaná později</string>
     <string name="source_label">Všichni s tímto štítkem v aplikaci Kontakty</string>
     <string name="source_contacts">Všichni ve vašich kontaktech</string>
     <string name="source_unknown">Čísla mimo vaše kontakty a skrytá čísla</string>
@@ -104,14 +107,13 @@
     <string name="shadowed_two">Nikdy nerozhodne: každého volajícího dřív zachytí pravidla %1$d a %2$d.</string>
     <string name="add_rule">Přidat pravidlo</string>
     <string name="add_unknown">Neznámá čísla</string>
-    <string name="reorder">Přesunout: %1$s</string>
+    <string name="reorder">Přesunout pravidlo %1$d: %2$s</string>
+    <string name="delete_rule">Smazat pravidlo %1$d: %2$s</string>
     <string name="move_up">Posunout výš</string>
     <string name="move_down">Posunout níž</string>
-    <string name="labels_title">Štítky kontaktů</string>
     <string name="labels_intro">Štítky pocházejí z aplikace Kontakty, kde do nich přidáváte lidi. Padla je jen čte. Dejte štítku pravidlo a to rozhodne o všech, kdo štítek mají.</string>
     <string name="labels_none">Aplikace Kontakty nemá žádné štítky. Štítky, které tam přidáte, se objeví tady.</string>
     <string name="label_rule">Pravidlo %1$d · %2$s</string>
-    <string name="label_no_rule">Bez pravidla. Klepnutím ho přidáte.</string>
     <string name="label_missing">Žádný štítek v aplikaci Kontakty se tak nejmenuje</string>
     <string name="contact_missing">Už není ve vašich kontaktech</string>
     <string name="contact_no_numbers">Tento kontakt nemá žádné telefonní číslo</string>
@@ -120,9 +122,19 @@
     <string name="group_unknown">Neznámá a skrytá čísla</string>
     <string name="add_contact">Kontakt</string>
     <string name="add_number">Zadat číslo</string>
+    <string name="add_label">Štítek kontaktu</string>
+    <string name="choose_label">Vyberte štítek kontaktu</string>
     <string name="number_label">Telefonní číslo</string>
     <string name="edit_number">Upravit číslo</string>
     <string name="delete">Smazat</string>
+    <string name="more">Další možnosti</string>
+    <string name="save">Uložit</string>
+    <string name="add">Přidat</string>
+    <string name="discard_title">Zahodit změny?</string>
+    <string name="discard">Zahodit</string>
+    <string name="keep_editing">Pokračovat v úpravách</string>
+    <string name="rule_deleted">Pravidlo smazáno</string>
+    <string name="undo">Vrátit zpět</string>
 
     <string name="journal_title">Prověřené hovory</string>
     <string name="journal_empty">Zatím žádné prověřené hovory.</string>

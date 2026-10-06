@@ -86,6 +86,13 @@ to find implementation and verification details.
 - **[Implicit]** A number the user enters for a SIM card is stored as the
   card's number, and a number Android reports later replaces it. A stored card
   without a role holds a number entered before the role is chosen.
+- **[Implicit]** A rule being edited is a draft that the rule's dialog and its
+  own-hours editor share. It lives beside the back stack, survives in the
+  activity's saved state, and reaches the stored configuration only when saved.
+- **[Implicit]** A number rule stores only its number. The contact with that
+  number, and the number's type, are looked up when the rule is shown. The
+  contact counts only if its number matches as in finding rules that never
+  decide, as the Contacts provider's own lookup matches more loosely.
 - **[Implicit]** The caller rules are stored as one ordered list. The row for
   everyone else is not stored; the SIM's role stands in for it.
 - **[Implicit]** Numbers match with `PhoneNumberUtils.areSamePhoneNumber`, using

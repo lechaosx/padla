@@ -1,40 +1,55 @@
 package io.github.lechaosx.padla.ui
 
+import androidx.activity.compose.BackHandler
+import android.telephony.PhoneNumberUtils
+import android.telephony.TelephonyManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -49,17 +64,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -72,12 +91,30 @@ import io.github.lechaosx.padla.CallerKind
 import io.github.lechaosx.padla.CallerRule
 import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Config
+import io.github.lechaosx.padla.ContactNumber
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.insertionIndex
 import io.github.lechaosx.padla.moved
+import kotlinx.serialization.Serializable
+import kotlin.math.abs
 
-/** A contact rule's contact as the phone has it now. */
-class RuleContact(val name: String, val numbers: List<String>)
+/** A contact as the phone has it now, by the lookup [key] of a rule for it. */
+class RuleContact(val key: String, val name: String, val numbers: List<ContactNumber>)
+
+/** Whether two numbers are one, compared as screening compares them without a SIM: in the network's country. */
+@Composable
+private fun rememberSameNumber(): (String, String) -> Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        val country = context.getSystemService(TelephonyManager::class.java).networkCountryIso
+        { a, b -> PhoneNumberUtils.areSamePhoneNumber(a, b, country) }
+    }
+}
+
+/** The [number] of [contact] with its type, as the Contacts app names it. */
+@Composable
+private fun numberWithType(number: String, contact: RuleContact, sameNumber: (String, String) -> Boolean): String =
+    contact.numbers.find { sameNumber(it.number, number) }?.let { stringResource(R.string.contact_number, number, it.type) } ?: number
 
 /**
  * What the phone's contacts say about a list of rules: the contact of each contact rule by its key, missing while the
@@ -190,9 +227,9 @@ private fun ruleKey(rules: List<CallerRule>, index: Int): String {
 }
 
 /**
- * The rules in the order Padla checks them, ending in everyone else, whom the SIM decides, and then the [contactLabels]
- * of the Contacts app with their rules. A rule that earlier rules always pre-empt shows which ones, as [checkOf] finds
- * them with the contacts as read [contactsRead].
+ * The rules in the order Padla checks them, ending in everyone else, whom the SIM decides. A rule that earlier rules
+ * always pre-empt shows which ones, as [checkOf] finds them with the contacts as read [contactsRead]. A swipe either way
+ * deletes a rule, and [snackbar] offers to undo it.
  */
 @Composable
 fun RulesScreen(
@@ -201,18 +238,30 @@ fun RulesScreen(
     contactsRead: Int,
     checkOf: suspend (List<CallerRule>) -> RulesCheck?,
     update: ((Config) -> Config) -> Unit,
+    contactOf: suspend (Callers) -> RuleContact?,
+    snackbar: SnackbarHostState,
     onRule: (Int) -> Unit,
     onAdd: (CallerRule) -> Unit,
+    onDelete: (Int) -> Unit,
     onPickContact: () -> Unit,
     onBack: () -> Unit,
 ) {
     var adding by remember { mutableStateOf(false) }
+    var choosingLabel by remember { mutableStateOf(false) }
+    // Undo belongs to this list; once the user leaves it, the deletion stands.
+    DisposableEffect(snackbar) { onDispose { snackbar.currentSnackbarData?.dismiss() } }
     // While a rule is dragged, the list shows the order it would get, and the stored rules change on the drop.
     var shown by remember(config.rules) { mutableStateOf(config.rules) }
     var dragged by remember { mutableStateOf<String?>(null) }
     var draggedFrom by remember { mutableIntStateOf(0) }
     var offset by remember { mutableFloatStateOf(0f) }
     val check = rememberCheck(shown, contactsRead, checkOf)
+    // Keyed by the numbers alone, so that reordering the rules keeps the names of their contacts in place.
+    val numbers = shown.mapNotNull { (it.callers as? Callers.Number)?.number }.toSet()
+    val owners by produceState(emptyMap<String, RuleContact>(), numbers, contactsRead) {
+        value = numbers.mapNotNull { number -> contactOf(Callers.Number(number))?.let { number to it } }.toMap()
+    }
+    val sameNumber = rememberSameNumber()
     val list = rememberLazyListState()
 
     fun drag(delta: Float) {
@@ -265,7 +314,7 @@ fun RulesScreen(
         offset = 0f
     }
 
-    ScreenScaffold(stringResource(R.string.callers_title), onBack, state = list) {
+    ScreenScaffold(stringResource(R.string.callers_title), onBack, state = list, snackbarHost = { SnackbarHost(snackbar) }) {
         item(key = "intro") {
             Text(
                 stringResource(R.string.callers_intro),
@@ -277,30 +326,61 @@ fun RulesScreen(
         itemsIndexed(shown, key = { index, _ -> ruleKey(shown, index) }) { index, rule ->
             val key = ruleKey(shown, index)
             val lifted = dragged == key
-            RuleRow(
-                number = index + 1,
-                rule = rule,
-                name = ruleName(rule.callers, check),
-                first = index == 0,
-                lifted = lifted,
-                missing = missing(rule.callers, contactLabels, check),
-                shadow = check?.let { shadowText(it.shadows[index], shown, it) },
-                onClick = { onRule(index) },
-                onMove = if (shown.size > 1) {
-                    { to -> update { it.copy(rules = it.rules.moved(index, to)) } }
+            val swipe = rememberSwipeToDismissBoxState()
+            // Rules for the same callers take their keys by order, so the next one would inherit a deleted one's swipe.
+            LaunchedEffect(shown.size) {
+                if (swipe.currentValue != SwipeToDismissBoxValue.Settled) swipe.snapTo(SwipeToDismissBoxValue.Settled)
+            }
+            val ruleNumber = (rule.callers as? Callers.Number)?.number
+            val owner = ruleNumber?.let { owners[it] }
+            val name = owner?.name ?: ruleName(rule.callers, check)
+            val detail = ruleNumber?.let { number -> owner?.let { numberWithType(number, it, sameNumber) } }
+            val delete = stringResource(R.string.delete_rule, index + 1, listOfNotNull(name, detail).joinToString(", "))
+            SwipeToDismissBox(
+                swipe,
+                backgroundContent = { DeleteBehind(swipe.dismissDirection) { swipe.requireOffset() } },
+                gesturesEnabled = !lifted,
+                onDismiss = { onDelete(index) },
+                // A swiped-away rule is already out of sight, so it leaves without fading.
+                modifier = if (lifted) {
+                    Modifier.zIndex(1f).graphicsLayer { translationY = offset }
                 } else {
-                    null
+                    Modifier.animateItem(fadeOutSpec = null).rail(MaterialTheme.colorScheme.outlineVariant, first = index == 0)
                 },
-                count = shown.size,
-                onDragStart = {
-                    dragged = key
-                    draggedFrom = shown.indices.first { ruleKey(shown, it) == key }
-                    offset = 0f
-                },
-                onDrag = ::drag,
-                onDragEnd = ::drop,
-                modifier = if (lifted) Modifier.zIndex(1f).graphicsLayer { translationY = offset } else Modifier.animateItem(),
-            )
+            ) {
+                RuleRow(
+                    number = index + 1,
+                    rule = rule,
+                    name = name,
+                    detail = detail,
+                    lifted = lifted,
+                    missing = missing(rule.callers, contactLabels, check),
+                    shadow = check?.let { shadowText(it.shadows[index], shown, it) },
+                    onClick = { onRule(index) },
+                    onMove = if (shown.size > 1) {
+                        { to -> update { it.copy(rules = it.rules.moved(index, to)) } }
+                    } else {
+                        null
+                    },
+                    count = shown.size,
+                    onDragStart = {
+                        dragged = key
+                        draggedFrom = shown.indices.first { ruleKey(shown, it) == key }
+                        offset = 0f
+                    },
+                    onDrag = ::drag,
+                    onDragEnd = ::drop,
+                    modifier = Modifier
+                        .then(
+                            if (swipe.dismissDirection == SwipeToDismissBoxValue.Settled) {
+                                Modifier
+                            } else {
+                                Modifier.background(MaterialTheme.colorScheme.background).rail(MaterialTheme.colorScheme.outlineVariant, first = index == 0)
+                            },
+                        )
+                        .semantics { customActions = listOf(CustomAccessibilityAction(delete) { onDelete(index); true }) },
+                )
+            }
         }
         item(key = "everyone") {
             EveryoneElse(
@@ -314,6 +394,7 @@ fun RulesScreen(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                     AddButton(R.drawable.ic_person, stringResource(R.string.add_contact), onPickContact)
                     AddButton(R.drawable.ic_keyboard, stringResource(R.string.add_number)) { adding = true }
+                    if (contactLabels != null) AddButton(R.drawable.ic_label, stringResource(R.string.add_label)) { choosingLabel = true }
                     if (shown.none { it.callers == Callers.Contacts }) {
                         AddButton(R.drawable.ic_add, stringResource(R.string.group_contacts)) { onAdd(CallerRule(Callers.Contacts, CallerKind.WORK)) }
                     }
@@ -323,9 +404,6 @@ fun RulesScreen(
                 }
             }
         }
-        item(key = "labels") {
-            ContactLabels(contactLabels, shown, onRule = onRule) { onAdd(CallerRule(Callers.Label(it), CallerKind.WORK)) }
-        }
     }
     if (adding) {
         NumberDialog(stringResource(R.string.add_number), "", onDismiss = { adding = false }) {
@@ -333,57 +411,85 @@ fun RulesScreen(
             adding = false
         }
     }
+    if (choosingLabel && contactLabels != null) {
+        LabelDialog(contactLabels, shown, onDismiss = { choosingLabel = false }) { title ->
+            val index = shown.indexOfFirst { it.callers == Callers.Label(title) }
+            if (index >= 0) onRule(index) else onAdd(CallerRule(Callers.Label(title), CallerKind.WORK))
+            choosingLabel = false
+        }
+    }
 }
 
 /**
- * The labels of the Contacts app, which the user keeps there and Padla only reads, each with the first rule for it or a
- * way to add one.
+ * What a swipe in [direction] does: deletes the rule. The slot fills what the row has uncovered by its [offset], short of
+ * the row, so that its corners stay round on both sides.
  */
 @Composable
-private fun ContactLabels(labels: List<String>?, rules: List<CallerRule>, onRule: (Int) -> Unit, onAdd: (String) -> Unit) {
-    Column(Modifier.padding(top = 16.dp)) {
-        HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-        Text(
-            stringResource(R.string.labels_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp).semantics { heading() },
-        )
-        Text(
-            stringResource(if (labels?.isEmpty() == true) R.string.labels_none else R.string.labels_intro),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp),
-        )
-        labels?.forEach { title ->
-            val index = rules.indexOfFirst { it.callers == Callers.Label(title) }
-            val rule = rules.getOrNull(index)
-            MarkRow(
-                leading = {
-                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                        Icon(painterResource(R.drawable.ic_label), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
-                    }
-                },
-                trailing = {
-                    if (rule != null) {
-                        KindMark(rule.kind, 24.dp)
-                    } else {
-                        Icon(painterResource(R.drawable.ic_add), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { if (rule != null) onRule(index) else onAdd(title) }
-                    .padding(start = 16.dp, end = 24.dp, top = 6.dp, bottom = 6.dp),
-            ) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (rule != null) stringResource(R.string.label_rule, index + 1, stringResource(kindName(rule.kind))) else stringResource(R.string.label_no_rule),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+private fun DeleteBehind(direction: SwipeToDismissBoxValue, offset: () -> Float) {
+    if (direction == SwipeToDismissBoxValue.Settled) return
+    val end = direction == SwipeToDismissBoxValue.EndToStart
+    val width = with(LocalDensity.current) { (abs(offset()).toDp() - 8.dp).coerceAtLeast(0.dp) }
+    Box(Modifier.fillMaxSize().padding(horizontal = 4.dp), contentAlignment = if (end) Alignment.CenterEnd else Alignment.CenterStart) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(width)
+                .clip(RoundedCornerShape(20.dp))
+                .background(MaterialTheme.colorScheme.errorContainer)
+                .wrapContentWidth(if (end) Alignment.End else Alignment.Start, unbounded = true)
+                .padding(horizontal = 20.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_delete), null, tint = MaterialTheme.colorScheme.onErrorContainer)
+            Text(
+                stringResource(R.string.delete),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier.padding(start = 8.dp),
+            )
         }
     }
+}
+
+/**
+ * Chooses one of the [labels] of the Contacts app, which the user keeps there and Padla only reads, each with the first
+ * of the [rules] for it.
+ */
+@Composable
+private fun LabelDialog(labels: List<String>, rules: List<CallerRule>, onDismiss: () -> Unit, onChoose: (String) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.choose_label)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    stringResource(if (labels.isEmpty()) R.string.labels_none else R.string.labels_intro),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                labels.forEach { title ->
+                    val index = rules.indexOfFirst { it.callers == Callers.Label(title) }
+                    val rule = rules.getOrNull(index)
+                    MarkRow(
+                        leading = { Icon(painterResource(R.drawable.ic_label), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp)) },
+                        trailing = { if (rule != null) KindMark(rule.kind, 24.dp) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onChoose(title) },
+                    ) {
+                        Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (rule != null) {
+                            Text(
+                                stringResource(R.string.label_rule, index + 1, stringResource(kindName(rule.kind))),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
 }
 
 @Composable
@@ -402,7 +508,8 @@ private fun Modifier.rail(color: Color, first: Boolean): Modifier = drawBehind {
 }
 
 /**
- * A rule at its [number] in the order with the [name] of its callers, its kind and effect, and why it may never decide:
+ * A rule at its [number] in the order with the [name] of its callers and a [detail] such as which number of a contact it
+ * applies to, its kind and effect, and why it may never decide:
  * its [missing] label or contact, or the [shadow] of earlier rules. The handle reorders it by dragging, or by a menu that
  * moves it within [count].
  */
@@ -411,7 +518,7 @@ private fun RuleRow(
     number: Int,
     rule: CallerRule,
     name: String,
-    first: Boolean,
+    detail: String?,
     lifted: Boolean,
     missing: String?,
     shadow: String?,
@@ -434,7 +541,7 @@ private fun RuleRow(
                         .shadow(8.dp, RoundedCornerShape(20.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
                 } else {
-                    Modifier.rail(MaterialTheme.colorScheme.outlineVariant, first)
+                    Modifier
                 },
             )
             .clickable(onClick = onClick)
@@ -471,6 +578,7 @@ private fun RuleRow(
                         modifier = Modifier.semantics { contentDescription = name },
                     )
                 }
+                if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     ruleEffect(rule),
                     style = MaterialTheme.typography.labelLarge,
@@ -483,7 +591,7 @@ private fun RuleRow(
         }
         if (onMove != null) {
             var menu by remember { mutableStateOf(false) }
-            val description = stringResource(R.string.reorder, name)
+            val description = stringResource(R.string.reorder, number, listOfNotNull(name, detail).joinToString(", "))
             // The gesture outlives the item's recompositions while it moves through the list, so it calls the latest callbacks.
             val start by rememberUpdatedState(onDragStart)
             val move by rememberUpdatedState(onDrag)
@@ -493,12 +601,13 @@ private fun RuleRow(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(48.dp)
+                        // Vertical only, so that a horizontal swipe from the handle deletes the rule like one from the rest of the row.
                         .pointerInput(Unit) {
-                            detectDragGestures(
+                            detectVerticalDragGestures(
                                 onDragStart = { start() },
-                                onDrag = { change, amount ->
+                                onVerticalDrag = { change, amount ->
                                     change.consume()
-                                    move(amount.y)
+                                    move(amount)
                                 },
                                 onDragEnd = { end() },
                                 onDragCancel = { end() },
@@ -578,11 +687,8 @@ private fun SimDefault(icon: Int, sim: String, kind: CallerKind) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
         Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         Text(sim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(start = 8.dp))
-        // Equal halves put the kind marks of both rows on one column, whatever the length of the names.
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(start = 8.dp)) {
-            KindMark(kind, 24.dp)
-            Text(stringResource(kindName(kind)), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp))
-        }
+        Text(stringResource(kindName(kind)), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp, end = 8.dp))
+        KindMark(kind, 24.dp)
     }
 }
 
@@ -595,60 +701,130 @@ fun Config.withNewRule(rule: CallerRule): Pair<Config, Int> {
     return copy(rules = rules.toMutableList().apply { add(index, rule) }) to index
 }
 
-/** Edits the rule at [index]: who its callers are, and their own hours. It shows where the rule is and what pre-empts it. */
+/**
+ * A [rule] being edited before it is stored: a new rule while [index] is null, else the rule at [index] in
+ * [Config.rules], which was [initial] when editing began.
+ */
+@Serializable
+data class RuleDraft(val index: Int?, val initial: CallerRule, val rule: CallerRule) {
+    val changed: Boolean get() = rule != initial
+}
+
+/** Stores [draft], and returns where its rule is. */
+fun Config.withDraft(draft: RuleDraft): Pair<Config, Int> =
+    if (draft.index == null) withNewRule(draft.rule) else withRule(draft.index) { draft.rule } to draft.index
+
+/** A deleted [rule] with the rules [next] to it and [previous] to it, which place it back. */
+data class DeletedRule(val rule: CallerRule, val next: CallerRule?, val previous: CallerRule?)
+
+/** Removes the rule at [index], and returns what restores it. */
+fun Config.withoutRule(index: Int): Pair<Config, DeletedRule?> =
+    copy(rules = rules.filterIndexed { i, _ -> i != index }) to rules.getOrNull(index)?.let { DeletedRule(it, rules.getOrNull(index + 1), rules.getOrNull(index - 1)) }
+
+/** Puts a deleted rule back before the rule that followed it, else after the one before it, else last. */
+fun Config.withRestoredRule(deleted: DeletedRule): Config {
+    val index = deleted.next?.let(rules::indexOf)?.takeIf { it >= 0 }
+        ?: deleted.previous?.let(rules::indexOf)?.takeIf { it >= 0 }?.plus(1)
+        ?: rules.size
+    return copy(rules = rules.toMutableList().apply { add(index, deleted.rule) })
+}
+
+/**
+ * Edits [draft]: who its callers are, and their own hours. Nothing is stored before [onSave], and closing with unsaved
+ * changes asks first. It shows where the rule goes and what pre-empts it there.
+ */
 @Composable
 fun RuleScreen(
     config: Config,
-    index: Int,
+    draft: RuleDraft,
     contactsRead: Int,
     checkOf: suspend (List<CallerRule>) -> RulesCheck?,
-    update: ((Config) -> Config) -> Unit,
-    onHours: (Int) -> Unit,
-    onBack: () -> Unit,
+    contactOf: suspend (Callers) -> RuleContact?,
+    onChange: (CallerRule) -> Unit,
+    onHours: (title: String) -> Unit,
+    onSave: () -> Unit,
+    onDelete: () -> Unit,
+    onClose: () -> Unit,
 ) {
-    val rule = config.rules.getOrNull(index) ?: return
-    val check = rememberCheck(config.rules, contactsRead, checkOf)
-    val shadow = check?.let { shadowText(it.shadows[index], config.rules, it) }
+    val rule = draft.rule
+    // The configuration as it was when the rule was saved or deleted, so that the closing dialog shows it unchanged.
+    var closing by remember { mutableStateOf<Config?>(null) }
+    val (drafted, index) = (closing ?: config).withDraft(draft)
+    val rules = drafted.rules
+    val check = rememberCheck(rules, contactsRead, checkOf)
+    val shadow = check?.let { shadowText(it.shadows[index], rules, it) }
     val number = rule.callers as? Callers.Number
+    // The contact as editing began, so that it stays while the draft switches between it and its numbers.
+    val subject by produceState<RuleContact?>(null, draft.initial.callers, contactsRead) { value = contactOf(draft.initial.callers) }
+    val initialNumber = draft.initial.callers as? Callers.Number
+    val sameNumber = rememberSameNumber()
+    val own = number?.let { subject?.numbers?.find { sameNumber(it.number, number.number) } }
+    val contact = subject?.takeIf { rule.callers is Callers.Contact || own != null }
     var editing by remember { mutableStateOf(false) }
+    var discarding by rememberSaveable { mutableStateOf(false) }
+    fun close() = if (draft.changed) discarding = true else onClose()
+    BackHandler(draft.changed) { discarding = true }
     val (glyph, source) = when (val callers = rule.callers) {
-        is Callers.Number -> null to null
+        is Callers.Number -> if (contact == null) null to null else R.drawable.ic_person to stringResource(R.string.source_number)
         is Callers.Contact -> R.drawable.ic_person to stringResource(R.string.source_contact)
         is Callers.Label -> R.drawable.ic_label to stringResource(R.string.source_label)
         Callers.Contacts -> null to stringResource(R.string.source_contacts)
         Callers.Unknown -> null to stringResource(R.string.source_unknown)
     }
+    val title = (rule.callers as? Callers.Label)?.title ?: contact?.name ?: ruleName(rule.callers, check)
     ScreenScaffold(
-        (rule.callers as? Callers.Label)?.title ?: ruleName(rule.callers, check),
-        onBack,
+        title,
+        ::close,
+        closes = true,
         actions = {
-            if (number != null) {
+            if (number != null && contact == null) {
                 IconButton({ editing = true }) { Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.edit_number)) }
             }
-            IconButton({
-                onBack()
-                update { it.copy(rules = it.rules.filterIndexed { i, _ -> i != index }) }
-            }) { Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.delete)) }
+            Button(
+                {
+                    closing = config
+                    onSave()
+                },
+                modifier = Modifier.padding(start = 4.dp, end = if (draft.index == null) 12.dp else 0.dp),
+            ) {
+                Text(stringResource(if (draft.index == null) R.string.add else R.string.save))
+            }
+            if (draft.index != null) {
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    IconButton({ menu = true }) { Icon(painterResource(R.drawable.ic_more), stringResource(R.string.more)) }
+                    DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.delete)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null) },
+                            onClick = {
+                                menu = false
+                                closing = config
+                                onDelete()
+                            },
+                        )
+                    }
+                }
+            }
         },
     ) {
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Text(
-                    stringResource(R.string.rule_position, index + 1, config.rules.size),
+                    stringResource(if (draft.index == null) R.string.rule_new_position else R.string.rule_position, index + 1, rules.size),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (source != null) {
+                if (source != null && (contact?.numbers?.size ?: 0) < 2) {
                     Row(Modifier.padding(top = 4.dp)) {
                         if (glyph != null) {
                             Icon(painterResource(glyph), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 1.dp, end = 8.dp).size(20.dp))
                         }
                         Column {
                             Text(source, style = MaterialTheme.typography.bodyLarge)
-                            val contact = (rule.callers as? Callers.Contact)?.let { check?.contacts[it.key] }
-                            if (contact != null && contact.numbers.isNotEmpty()) {
+                            contact?.numbers?.forEach {
                                 Text(
-                                    contact.numbers.joinToString("\n"),
+                                    stringResource(R.string.contact_number, it.number, it.type),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 2.dp),
@@ -661,6 +837,39 @@ fun RuleScreen(
                 if (shadow != null) Warning(shadow)
             }
         }
+        if (contact != null && contact.numbers.size > 1) {
+            item {
+                val everyNumber = draft.initial.callers as? Callers.Contact ?: Callers.Contact(contact.key, contact.name)
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    Text(stringResource(R.string.applies_to), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp).semantics { heading() })
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Column(Modifier.selectableGroup().padding(vertical = 4.dp)) {
+                            @Composable
+                            fun Choice(selected: Boolean, text: String, summary: String, callers: Callers) = MarkRow(
+                                leading = { RadioButton(selected, onClick = null, modifier = Modifier.padding(start = 8.dp)) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .selectable(selected, role = Role.RadioButton) { onChange(rule.copy(callers = callers)) }
+                                    .padding(start = 8.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                            ) {
+                                Text(text, style = MaterialTheme.typography.bodyLarge)
+                                Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Choice(rule.callers is Callers.Contact, stringResource(R.string.all_numbers), stringResource(R.string.all_numbers_summary), everyNumber)
+                            contact.numbers.forEach {
+                                // The number as the rule had it, so that choosing it again leaves the rule unchanged.
+                                val callers = initialNumber?.takeIf { initial -> sameNumber(initial.number, it.number) } ?: Callers.Number(it.number)
+                                Choice(own == it, it.number, it.type, callers)
+                            }
+                        }
+                    }
+                }
+            }
+        }
         item {
             Column(Modifier.selectableGroup().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CallerKind.entries.forEach { kind ->
@@ -669,9 +878,7 @@ fun RuleScreen(
                         shape = RoundedCornerShape(20.dp),
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
                         border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) {
-                            update { it.withRule(index) { rule -> rule.copy(kind = kind) } }
-                        },
+                        modifier = Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton) { onChange(rule.copy(kind = kind)) },
                     ) {
                         MarkRow(
                             leading = { RadioButton(selected, onClick = null, modifier = Modifier.padding(start = 8.dp)) },
@@ -698,7 +905,7 @@ fun RuleScreen(
         }
         if (rule.kind == CallerKind.WORK_OWN_HOURS) {
             item {
-                Entry(stringResource(R.string.own_hours), { onHours(index) }) {
+                Entry(stringResource(R.string.own_hours), { onHours(title) }) {
                     WeekChart(rule.hours, modifier = Modifier.padding(top = 10.dp))
                 }
             }
@@ -706,10 +913,21 @@ fun RuleScreen(
     }
     if (number != null && editing) {
         NumberDialog(stringResource(R.string.edit_number), number.number, onDismiss = { editing = false }) { changed ->
-            update { it.withRule(index) { rule -> rule.copy(callers = number.copy(number = changed)) } }
+            onChange(rule.copy(callers = number.copy(number = changed)))
             editing = false
         }
     }
+    if (discarding) DiscardDialog(onDiscard = { discarding = false; onClose() }, onKeep = { discarding = false })
+}
+
+@Composable
+fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text(stringResource(R.string.discard_title)) },
+        confirmButton = { TextButton(onDiscard) { Text(stringResource(R.string.discard)) } },
+        dismissButton = { TextButton(onKeep) { Text(stringResource(R.string.keep_editing)) } },
+    )
 }
 
 @Composable

@@ -63,8 +63,20 @@ for technical contracts.
 - **[Implicit]** The numbered rows of the list of rules align their number,
   mark, name, and handle on the first line instead, where the line through the
   numbers runs, as warnings make some rows tall.
-- **[Implicit]** Working hours and rules are edited in place, without a save
-  step, on screens that show the resulting week.
+- **[Implicit]** The working hours are a setting: they change as they are
+  edited, on a screen that shows the resulting week.
+- **[Explicit]** A rule is created and edited in a full-screen dialog with a
+  close button, a title, and Save, or Add for a new rule. Nothing is stored
+  until the user confirms.
+- **[Explicit]** Closing a rule's dialog, also with the back gesture, asks
+  whether to discard unsaved changes, and closes at once without them.
+- **[Explicit]** Choosing a contact, a number, or a label opens a new rule in
+  its dialog. The rule exists only once added.
+- **[Explicit]** A rule's own hours are part of the rule: their editor changes
+  the rule in its dialog, and they are stored with it.
+- **[Explicit]** Screens other than a rule's dialog go back with a back arrow.
+- **[Explicit]** Week charts of hours show the same hour axis everywhere: on
+  the main screen, on a rule, and in the editor.
 - **[Implicit]** Working hours are a weekly schedule in local wall-clock time.
 - **[Implicit]** Working hours are blocks that each apply a list of time
   intervals to a set of weekdays. Working time is every moment that an interval
@@ -86,9 +98,22 @@ for technical contracts.
   label one kind of caller.
 - **[Explicit]** A label is always a label of the Contacts app. Padla never
   calls its kinds of callers, such as Work or Personal, labels.
-- **[Implicit]** The rules screen lists the Contacts app's labels in a section
-  of their own, each with the first rule for it, and adds a rule for a label
-  from there. A tag marks a label wherever a rule names one.
+- **[Explicit]** A rule for a contact label is added like one for a contact or
+  a number, from a chooser that lists the Contacts app's labels and says that
+  they are kept there.
+- **[Implicit]** The label chooser shows the first rule of each label that has
+  one, and choosing such a label opens that rule.
+- **[Implicit]** A tag marks a label wherever a rule names one.
+- **[Explicit]** A contact can have a rule for each of its numbers, such as a
+  personal and a work number, and this is easy to set up.
+- **[Implicit]** A rule for a contact with several numbers chooses whether it
+  applies to all of them, also numbers added later, or to one of them, named
+  with its type from the Contacts app. A rule for one number is a number rule.
+- **[Implicit]** A number rule shows the name of the contact with that number
+  above the number.
+- **[Implicit]** Changing what an existing rule applies to keeps its place in
+  the list, and the usual warning shows if earlier rules then keep it from
+  deciding.
 - **[Explicit]** A rule says who its callers are. Work callers follow the
   working hours and a break or overtime. Work callers with own hours ring only
   during their own hours, whatever the state. Personal callers always ring.
@@ -109,6 +134,18 @@ for technical contracts.
   rule up or down with TalkBack or a keyboard.
 - **[Implicit]** A rule's drag handle opens a menu that moves it up or down.
   Dragging near the edge of the screen scrolls the list.
+- **[Explicit]** A rule is deleted by swiping its row sideways, or with the
+  Delete action of its dialog or of TalkBack. A snackbar then offers to undo
+  it, instead of asking first.
+- **[Implicit]** A swipe either way deletes a rule, so that it suits either
+  hand. The drag handle moves a rule only up and down, so a sideways swipe that
+  starts on it deletes too.
+- **[Implicit]** Undo puts a rule back before the rule that followed it, or
+  else after the rule before it.
+- **[Implicit]** Only the latest deletion can be undone, and only until the
+  user leaves the list of rules or changes it otherwise.
+- **[Implicit]** A rule's dialog keeps Delete in its overflow menu, apart from
+  Save.
 - **[Explicit]** A new number rule goes to the top of the list. A new rule for
   a label, all contacts, or unknown numbers goes just above the row for
   everyone else.
@@ -136,6 +173,9 @@ for technical contracts.
   callers in red, as no hours decide them.
 - **[Implicit]** The row for everyone else shows its glyph without a container,
   so that it reads as neither a kind of caller nor a state.
+- **[Explicit]** The row for everyone else lists each SIM role, and at the
+  row's end the kind of caller it makes everyone else, the name before its
+  mark, with the marks lined up at the edge.
 - **[Implicit]** A label rule applies to every contact label with its title, in
   any account. The list of rules marks a label rule whose title no contact label
   has.
@@ -193,8 +233,9 @@ for technical contracts.
   ringing and being rejected, across changes of state: overtime runs on into
   the working hours after it, and a break into the time outside them. The main
   screen, the notification, and the tile say the same.
-- **[Implicit]** When the current state ends before work calls switch, the
-  main screen also names the state, when it ends, and what follows it.
+- **[Explicit]** Below that, the main screen only says where the schedule is:
+  in working hours during Work and Break, and outside them during Clocked out
+  and Overtime.
 - **[Explicit]** The main screen keeps its layout in every state: the state's
   name has a box of one line at its largest size, so the controls below never
   move when the state changes.

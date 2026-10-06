@@ -18,11 +18,13 @@ One ordered list of rules says who a caller is: a work caller who follows the
 working hours or their own hours, a personal caller who always rings, or a
 blocked work caller who is always rejected. A rule applies to a contact with all
 of its numbers, to a typed number, to a label from the Contacts app, to all
-contacts, or to unknown numbers. The first rule that matches decides; everyone
-else is a work caller on a Work SIM and a personal caller on a Mixed SIM. The
-rules are reordered by dragging, and a rule that earlier rules keep from ever
-deciding is marked. The rules screen also lists the Contacts app's labels with
-their rules.
+contacts, or to unknown numbers. A rule for a contact with several numbers can
+apply to all of them or to one, such as its work number. The first rule that
+matches decides; everyone else is a work caller on a Work SIM and a personal
+caller on a Mixed SIM. A rule is added and edited in a dialog that stores it
+only on Save, the rules are reordered by dragging, and a swipe deletes a rule
+with a chance to undo. A rule that earlier rules keep from ever deciding is
+marked.
 
 The main screen, a status notification, and a Quick Settings tile show the
 current state (Work, Break, Clocked out, or Overtime; in Czech Práce, Pauzička,

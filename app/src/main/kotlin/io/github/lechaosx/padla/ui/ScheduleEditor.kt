@@ -148,17 +148,22 @@ fun ScreenScaffold(
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
     state: LazyListState = rememberLazyListState(),
+    closes: Boolean = false,
+    snackbarHost: @Composable () -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = snackbarHost,
         topBar = {
             LargeTopAppBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
-                    IconButton(onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
+                    IconButton(onBack) {
+                        if (closes) Icon(painterResource(R.drawable.ic_close), stringResource(R.string.close)) else Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
+                    }
                 },
                 actions = actions,
                 scrollBehavior = scrollBehavior,
@@ -249,9 +254,9 @@ fun DayBar(
     }
 }
 
-/** The worked time of each day in a week, as the union of all blocks, optionally with an hour axis. */
+/** The worked time of each day in a week, as the union of all blocks, over an hour axis. */
 @Composable
-fun WeekChart(schedule: Schedule, modifier: Modifier = Modifier, axis: Boolean = false) {
+fun WeekChart(schedule: Schedule, modifier: Modifier = Modifier) {
     val start = LocalDate.now().with(TemporalAdjusters.previousOrSame(weekDays().first()))
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         (0L..6L).map(start::plusDays).forEachIndexed { index, date ->
@@ -268,7 +273,7 @@ fun WeekChart(schedule: Schedule, modifier: Modifier = Modifier, axis: Boolean =
                     color = LocalPadlaColors.current.worked,
                     track = MaterialTheme.colorScheme.surfaceVariant,
                     height = 8.dp,
-                    axis = MaterialTheme.colorScheme.onSurfaceVariant.takeIf { axis && index == 6 },
+                    axis = MaterialTheme.colorScheme.onSurfaceVariant.takeIf { index == 6 },
                     description = "${dayName(date.dayOfWeek, TextStyle.FULL)}: ${dayLabel(schedule, date.dayOfWeek)}",
                     modifier = Modifier.weight(1f).padding(top = 5.dp),
                 )
@@ -308,7 +313,7 @@ fun HoursScreen(title: String, subtitle: String?, schedule: Schedule, onChange: 
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 subtitle?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                WeekChart(schedule, axis = true, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
+                WeekChart(schedule, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
             }
         }
         itemsIndexed(schedule.blocks) { index, block ->

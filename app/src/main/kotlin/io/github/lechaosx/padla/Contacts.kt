@@ -4,6 +4,7 @@ import android.Manifest.permission.READ_CONTACTS
 import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.net.Uri
+import android.telephony.PhoneNumberUtils
 import android.provider.ContactsContract.CommonDataKinds.GroupMembership
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.Contacts
@@ -35,12 +36,22 @@ fun Context.contact(key: String): Contact? {
         ?.use { if (it.moveToFirst()) Contact(it.getLong(0), it.getString(1).orEmpty(), it.getString(2).orEmpty()) else null }
 }
 
+/** A phone number of a contact with its [type] as the Contacts app names it, such as Mobile, Work, or a custom label. */
+class ContactNumber(val number: String, val type: String)
+
 /** The phone numbers of the contact with [id]. */
-fun Context.numbers(id: Long): List<String> =
-    contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.NUMBER), "${Phone.CONTACT_ID} = ?", arrayOf(id.toString()), null)
-        ?.use { buildList { while (it.moveToNext()) it.getString(0)?.let(::add) } }
+fun Context.numbers(id: Long): List<ContactNumber> =
+    contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.NUMBER, Phone.TYPE, Phone.LABEL), "${Phone.CONTACT_ID} = ?", arrayOf(id.toString()), null)
+        ?.use {
+            buildList {
+                while (it.moveToNext()) {
+                    val number = it.getString(0) ?: continue
+                    add(ContactNumber(number, Phone.getTypeLabel(resources, it.getInt(1), it.getString(2)).toString()))
+                }
+            }
+        }
         .orEmpty()
-        .distinct()
+        .distinctBy { PhoneNumberUtils.normalizeNumber(it.number) }
 
 /** The titles of the contact labels (groups) that the contacts with [ids] belong to in any of their accounts. */
 fun Context.labels(ids: Set<Long>): Set<String> {

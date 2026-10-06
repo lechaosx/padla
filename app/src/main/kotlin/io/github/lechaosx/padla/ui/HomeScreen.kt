@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -82,6 +83,8 @@ import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
@@ -111,10 +114,12 @@ import io.github.lechaosx.padla.slotName
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDateTime
-import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 private const val RECENT_CALLS = 3
+
+/** A Monday at a time with a two-digit hour in either clock format, as long as a time gets. */
+private val WIDEST_MOMENT: LocalDateTime = LocalDateTime.of(2026, 10, 5, 22, 58)
 
 @Composable
 fun HomeScreen(
@@ -374,12 +379,6 @@ private fun Hero(
             else -> stringResource(if (state.duty.ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil))
         }
         val context = when {
-            state.duty != Duty.INACTIVE && state.until != null && state.until != fateUntil -> stringResource(
-                R.string.state_until_then,
-                stringResource(dutyName(state.duty)),
-                moment(state.until),
-                stringResource(if (config.globalState(state.until).duty == Duty.WORK) R.string.then_work else R.string.then_off),
-            )
             state.duty == Duty.WORK || state.duty == Duty.BREAK -> stringResource(R.string.duty_work_summary)
             state.duty == Duty.OFF || state.duty == Duty.OVERTIME -> stringResource(R.string.duty_off_summary)
             readiness == Readiness.SETUP -> stringResource(R.string.inactive_setup)
@@ -388,14 +387,25 @@ private fun Hero(
             else -> stringResource(R.string.master_summary)
         }
         val type = MaterialTheme.typography
-        // Room for two lines of each text, the most any state takes, keeps the button and the day in place across states.
-        // Text scales a line's height with its font size, which nonlinear font scaling enlarges less than the line height.
-        val textHeight = with(LocalDensity.current) {
-            listOf(type.titleMedium, type.bodyMedium).sumOf { ceil(it.fontSize.toPx() * it.lineHeight.value / it.fontSize.value * 2.0) }.toFloat().toDp()
-        } + 10.dp
-        Column(Modifier.heightIn(min = textHeight).padding(end = 8.dp)) {
-            Text(fate, style = type.titleMedium, color = content, modifier = Modifier.padding(top = 8.dp))
-            Text(context, style = type.bodyMedium, color = content.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp))
+        // Room for the tallest fate, with its time on any weekday, and the tallest context of the states that follow the
+        // working hours, measured at this width, keeps the button and the day in place across those states.
+        val fates = listOf(R.string.notification_ringing, R.string.notification_rejected, R.string.status_inactive_summary).map { stringResource(it) } +
+            (0L..6L).map { moment(WIDEST_MOMENT.plusDays(it)) }.flatMap {
+                listOf(stringResource(R.string.notification_ringing_until, it), stringResource(R.string.notification_rejected_until, it))
+            }
+        val contexts = listOf(stringResource(R.string.duty_work_summary), stringResource(R.string.duty_off_summary))
+        BoxWithConstraints(Modifier.padding(end = 8.dp)) {
+            val measurer = rememberTextMeasurer()
+            val width = constraints.maxWidth
+            val reserve = remember(measurer, width, fates, contexts, type) {
+                fun tallest(texts: List<String>, style: TextStyle) = texts.maxOf { measurer.measure(it, style, constraints = Constraints(maxWidth = width)).size.height }
+                tallest(fates, type.titleMedium) + tallest(contexts, type.bodyMedium)
+            }
+            val density = LocalDensity.current
+            Column(Modifier.heightIn(min = with(density) { (reserve + 8.dp.roundToPx() + 2.dp.roundToPx()).toDp() })) {
+                Text(fate, style = type.titleMedium, color = content, modifier = Modifier.padding(top = 8.dp))
+                Text(context, style = type.bodyMedium, color = content.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp))
+            }
         }
 
         val action = when (state.duty) {

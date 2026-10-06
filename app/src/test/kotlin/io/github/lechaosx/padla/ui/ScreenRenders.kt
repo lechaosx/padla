@@ -16,7 +16,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +34,13 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -40,6 +51,7 @@ import io.github.lechaosx.padla.CallerKind
 import io.github.lechaosx.padla.CallerRule
 import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Config
+import io.github.lechaosx.padla.ContactNumber
 import io.github.lechaosx.padla.Decision
 import io.github.lechaosx.padla.Detection
 import io.github.lechaosx.padla.Duty
@@ -82,8 +94,10 @@ class ScreenRenders(private val variant: String) {
     @get:org.junit.Rule
     val compose = createComposeRule()
 
-    /** Renders a phone screen, or with [full] one tall enough to show a whole scrolling screen. */
-    private fun render(name: String, full: Boolean = false, content: @Composable () -> Unit) {
+    private val resources get() = RuntimeEnvironment.getApplication().resources
+
+    /** Renders a phone screen, or with [full] one tall enough to show a whole scrolling screen, after [act]ing on it. */
+    private fun render(name: String, full: Boolean = false, act: () -> Unit = {}, content: @Composable () -> Unit) {
         val (language, theme, scale) = variant.split('-')
         val region = if (language == "cs") "CZ" else "US"
         Locale.setDefault(Locale.forLanguageTag("$language-$region"))
@@ -92,6 +106,8 @@ class ScreenRenders(private val variant: String) {
         if (full) RuntimeEnvironment.setQualifiers("+h2200dp")
         RuntimeEnvironment.setFontScale(scale.toFloat())
         compose.setContent { PadlaTheme(content) }
+        compose.waitForIdle()
+        act()
         compose.waitForIdle()
         captureScreenRoboImage("build/outputs/roborazzi/$variant/$name.png")
     }
@@ -134,33 +150,86 @@ class ScreenRenders(private val variant: String) {
         HomeScreen(CONFIG.copy(sims = CONFIG.sims + REMOVED), CALLS, SETUP, TUESDAY_MORNING, false, false, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
-    @Test fun rules() = render("rules", full = true) { RulesScreen(CONFIG, LABELS, 0, CHECK, {}, {}, {}, {}, {}) }
+    @Composable
+    private fun Rules(config: Config = CONFIG, labels: List<String>? = LABELS, snackbar: SnackbarHostState = remember { SnackbarHostState() }) =
+        RulesScreen(config, labels, 0, CHECK, {}, CONTACT_OF, snackbar, {}, {}, {}, {}, {})
+
+    @Test fun rules() = render("rules", full = true) { Rules() }
 
     @Test fun rulesMany() = render("rules-many", full = true) {
         val more = (1..5).map { CallerRule(Callers.Number("+420 777 000 10$it"), CallerKind.PERSONAL) }
-        RulesScreen(CONFIG.copy(rules = more + CONFIG.rules + CallerRule(Callers.Contact("gone", "Pavel Malý"), CallerKind.BLOCKED) + CallerRule(Callers.Contact("eva", "Eva Malá"), CallerKind.WORK)), LABELS, 0, CHECK, {}, {}, {}, {}, {})
+        Rules(CONFIG.copy(rules = more + CONFIG.rules + CallerRule(Callers.Contact("gone", "Pavel Malý"), CallerKind.BLOCKED) + CallerRule(Callers.Contact("eva", "Eva Malá"), CallerKind.WORK)))
     }
 
-    @Test fun rulesNone() = render("rules-none") { RulesScreen(CONFIG.copy(rules = emptyList()), emptyList(), 0, CHECK, {}, {}, {}, {}, {}) }
+    @Test fun rulesNone() = render("rules-none") { Rules(CONFIG.copy(rules = emptyList()), emptyList()) }
 
-    @Test fun ruleContact() = render("rule-1-contact") { RuleScreen(CONFIG, 0, 0, CHECK, {}, {}, {}) }
+    @Test fun rulesSwipe() = render("rules-swipe", act = {
+        compose.onNodeWithText("+420 800 100 200").performTouchInput {
+            down(center)
+            moveBy(Offset(-40f, 0f))
+            moveBy(Offset(-360f, 0f))
+        }
+    }) { Rules() }
 
-    @Test fun ruleNumber() = render("rule-2-number-own-hours") { RuleScreen(CONFIG, 1, 0, CHECK, {}, {}, {}) }
+    @Test fun rulesUndo() = render("rules-undo") {
+        val snackbar = remember { SnackbarHostState() }
+        val message = stringResource(R.string.rule_deleted)
+        val undo = stringResource(R.string.undo)
+        LaunchedEffect(Unit) { snackbar.showSnackbar(message, undo, duration = SnackbarDuration.Indefinite) }
+        Rules(CONFIG.copy(rules = CONFIG.rules.filterIndexed { i, _ -> i != 3 }), snackbar = snackbar)
+    }
 
-    @Test fun ruleBlocked() = render("rule-3-number-blocked") { RuleScreen(CONFIG, 2, 0, CHECK, {}, {}, {}) }
+    private fun chooseLabel() {
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(resources.getString(R.string.add_label)))
+        compose.onNodeWithText(resources.getString(R.string.add_label)).performClick()
+    }
 
-    @Test fun ruleLabel() = render("rule-4-label") { RuleScreen(CONFIG, 3, 0, CHECK, {}, {}, {}) }
+    @Test fun rulesLabels() = render("rules-labels", act = ::chooseLabel) { Rules() }
 
-    @Test fun ruleContactShadowed() = render("rule-5-contact-shadowed") { RuleScreen(CONFIG, 4, 0, CHECK, {}, {}, {}) }
+    @Test fun rulesNoLabels() = render("rules-no-labels", act = ::chooseLabel) { Rules(labels = emptyList()) }
 
-    @Test fun ruleContacts() = render("rule-6-all-contacts") { RuleScreen(CONFIG, 5, 0, CHECK, {}, {}, {}) }
+    @Composable
+    private fun Rule(draft: RuleDraft, config: Config = CONFIG) = RuleScreen(config, draft, 0, CHECK, CONTACT_OF, {}, {}, {}, {}, {})
 
-    @Test fun ruleLabelShadowed() = render("rule-7-label-shadowed") { RuleScreen(CONFIG, 6, 0, CHECK, {}, {}, {}) }
+    private fun edit(index: Int, config: Config = CONFIG) = RuleDraft(index, config.rules[index], config.rules[index])
 
-    @Test fun ruleUnknown() = render("rule-8-unknown") { RuleScreen(CONFIG, 7, 0, CHECK, {}, {}, {}) }
+    @Test fun ruleNumberOfContact() = render("rule-0-number-of-contact") { Rule(edit(0)) }
+
+    @Test fun ruleContact() = render("rule-1-contact") { Rule(edit(1)) }
+
+    @Test fun ruleNumber() = render("rule-2-number-own-hours") { Rule(edit(2)) }
+
+    @Test fun ruleBlocked() = render("rule-3-number-blocked") { Rule(edit(3)) }
+
+    @Test fun ruleLabel() = render("rule-4-label") { Rule(edit(4)) }
+
+    @Test fun ruleContactShadowed() = render("rule-5-contact-shadowed") { Rule(edit(5)) }
+
+    @Test fun ruleContacts() = render("rule-6-all-contacts") { Rule(edit(6)) }
+
+    @Test fun ruleLabelShadowed() = render("rule-7-label-shadowed") { Rule(edit(7)) }
+
+    @Test fun ruleUnknown() = render("rule-8-unknown", full = true) { Rule(edit(8)) }
 
     @Test fun ruleContactGone() = render("rule-9-contact-gone") {
-        RuleScreen(CONFIG.copy(rules = CONFIG.rules + CallerRule(Callers.Contact("gone", "Pavel Malý"), CallerKind.BLOCKED)), 8, 0, CHECK, {}, {}, {})
+        val config = CONFIG.copy(rules = CONFIG.rules + CallerRule(Callers.Contact("gone", "Pavel Malý"), CallerKind.BLOCKED))
+        Rule(edit(9, config), config)
+    }
+
+    @Test fun ruleNew() = render("rule-new-contact") { Rule(RuleDraft(null, TOMAS, TOMAS)) }
+
+    @Test fun ruleNewNumber() = render("rule-new-contact-number") {
+        Rule(RuleDraft(null, TOMAS, TOMAS.copy(callers = Callers.Number("+420 222 333 444"), kind = CallerKind.WORK)))
+    }
+
+    @Test fun ruleDiscard() = render("rule-discard", act = { compose.onNodeWithContentDescription(resources.getString(R.string.close)).performClick() }) {
+        Rule(edit(1).let { it.copy(rule = it.rule.copy(kind = CallerKind.WORK)) })
+    }
+
+    @Test fun ruleMenu() = render("rule-menu", act = { compose.onNodeWithContentDescription(resources.getString(R.string.more)).performClick() }) { Rule(edit(1)) }
+
+    @Test fun hoursOwn() = render("hours-own") {
+        HoursScreen("Jana Nováková", stringResource(R.string.own_hours), CONFIG.rules[2].hours, {}, {})
     }
 
     @Test fun sim() = render("sim") { SimScreen(CONFIG, SETUP.sims, 2, {}, {}) }
@@ -275,6 +344,7 @@ class ScreenRenders(private val variant: String) {
                 ),
             ),
             rules = listOf(
+                CallerRule(Callers.Number("+420 233 444 555"), CallerKind.WORK),
                 CallerRule(Callers.Contact("jana", "Jana Nováková"), CallerKind.PERSONAL),
                 CallerRule(Callers.Number("+420 603 555 010"), CallerKind.WORK_OWN_HOURS, Schedule(listOf(Block(setOf(SATURDAY), listOf(interval(10, 0, 12, 0)))))),
                 CallerRule(Callers.Number("+420 800 100 200"), CallerKind.BLOCKED),
@@ -286,21 +356,34 @@ class ScreenRenders(private val variant: String) {
             ),
         )
         val DIGITS_MATCH = { a: String, b: String -> a.filter(Char::isDigit) == b.filter(Char::isDigit) }
-        /** Jana has two numbers and is labeled Family; Petr, labeled Clients, is saved as Petr Dvořák (Acme) by now; Eva has no number. */
+        /**
+         * Jana has a mobile and a work number and is labeled Family; Petr, labeled Clients, is saved as Petr Dvořák (Acme)
+         * by now; Eva has no number; Tomáš, who has no rule, has two numbers.
+         */
         val CONTACTS = mapOf(
-            "jana" to RuleContact("Jana Nováková", listOf("+420 777 123 456", "+420 233 444 555")),
-            "petr" to RuleContact("Petr Dvořák (Acme)", listOf("+420 731 222 333")),
-            "eva" to RuleContact("Eva Malá", emptyList()),
+            "jana" to RuleContact("jana", "Jana Nováková", listOf(ContactNumber("+420 777 123 456", "Mobile"), ContactNumber("+420 233 444 555", "Work"))),
+            "petr" to RuleContact("petr", "Petr Dvořák (Acme)", listOf(ContactNumber("+420 731 222 333", "Work"))),
+            "eva" to RuleContact("eva", "Eva Malá", emptyList()),
+            "tomas" to RuleContact("tomas", "Tomáš Beneš", listOf(ContactNumber("+420 608 111 222", "Mobile"), ContactNumber("+420 222 333 444", "Work"))),
         )
+        val TOMAS = CallerRule(Callers.Contact("tomas", "Tomáš Beneš"), CallerKind.PERSONAL)
+        val CONTACT_OF: suspend (Callers) -> RuleContact? = { callers ->
+            when (callers) {
+                is Callers.Contact -> CONTACTS[callers.key]
+                is Callers.Number -> CONTACTS.values.find { contact -> contact.numbers.any { DIGITS_MATCH(it.number, callers.number) } }
+                else -> null
+            }
+        }
         val CALLER = { number: String ->
             when {
-                CONTACTS.getValue("jana").numbers.any { DIGITS_MATCH(it, number) } -> Caller(known = true, contacts = setOf("jana"), labels = setOf("Family"))
-                CONTACTS.getValue("petr").numbers.any { DIGITS_MATCH(it, number) } -> Caller(known = true, contacts = setOf("petr"), labels = setOf("Clients"))
+                CONTACTS.getValue("jana").numbers.any { DIGITS_MATCH(it.number, number) } -> Caller(known = true, contacts = setOf("jana"), labels = setOf("Family"))
+                CONTACTS.getValue("petr").numbers.any { DIGITS_MATCH(it.number, number) } -> Caller(known = true, contacts = setOf("petr"), labels = setOf("Clients"))
+                CONTACTS.getValue("tomas").numbers.any { DIGITS_MATCH(it.number, number) } -> Caller(known = true)
                 else -> Caller(known = false)
             }
         }
         val CHECK: suspend (List<CallerRule>) -> RulesCheck = { rules ->
-            RulesCheck(CONTACTS, unreachable(rules, CALLER, { CONTACTS[it]?.numbers.orEmpty() }, DIGITS_MATCH))
+            RulesCheck(CONTACTS, unreachable(rules, CALLER, { key -> CONTACTS[key]?.numbers.orEmpty().map { it.number } }, DIGITS_MATCH))
         }
         val LABELS = listOf("Clients", "Family", "Former clients", "Suppliers")
         val NEW_SIM = Sim(5, slot = 1, carrier = "O2 CZ", number = null)

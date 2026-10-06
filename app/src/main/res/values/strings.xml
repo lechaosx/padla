@@ -13,9 +13,6 @@
     <string name="status_inactive_summary">Work calls are not rejected.</string>
     <string name="duty_work_summary">Working hours</string>
     <string name="duty_off_summary">Outside working hours</string>
-    <string name="state_until_then">%1$s until %2$s, then %3$s</string>
-    <string name="then_work">working hours</string>
-    <string name="then_off">outside working hours</string>
     <string name="tile_fixed">Working hours never change</string>
     <string name="status_until">Until %1$s</string>
     <string name="moment">%1$s %2$s</string>
@@ -29,6 +26,7 @@
     <string name="choose_sim_roles">Choose SIM roles</string>
     <string name="no_sim_short">No SIM card</string>
     <string name="back">Back</string>
+    <string name="close">Close</string>
 
     <string name="setup_title">Finish setup</string>
     <string name="setup_screening">Let Padla screen your calls</string>
@@ -97,9 +95,16 @@
     <string name="rule_effect" translatable="false">%1$s: %2$s</string>
     <!-- The numbers are positions in the list, not counts. -->
     <string name="rule_position" tools:ignore="PluralsCandidate">Rule %1$d of %2$d</string>
+    <!-- The numbers are positions in the list, not counts. -->
+    <string name="rule_new_position" tools:ignore="PluralsCandidate">New rule %1$d of %2$d</string>
     <string name="own_hours">Own hours</string>
     <string name="rule_label">Label %1$s</string>
     <string name="source_contact">Every number of this contact, also numbers added later</string>
+    <string name="source_number">This number of the contact</string>
+    <string name="applies_to">Applies to</string>
+    <string name="all_numbers">All numbers</string>
+    <string name="all_numbers_summary">Also numbers added later</string>
+    <string name="contact_number" translatable="false">%1$s · %2$s</string>
     <string name="source_label">Everyone with this label in your Contacts app</string>
     <string name="source_contacts">Everyone in your contacts</string>
     <string name="source_unknown">Numbers not in your contacts, and withheld numbers</string>
@@ -112,15 +117,16 @@
     <string name="shadowed_two" tools:ignore="PluralsCandidate">Never reached: rules %1$d and %2$d match every caller first.</string>
     <string name="add_rule">Add a rule</string>
     <string name="add_unknown">Unknown numbers</string>
-    <string name="reorder">Move %1$s</string>
+    <!-- The number is a position in the list, not a count. -->
+    <string name="reorder" tools:ignore="PluralsCandidate">Move rule %1$d, %2$s</string>
+    <!-- The number is a position in the list, not a count. -->
+    <string name="delete_rule" tools:ignore="PluralsCandidate">Delete rule %1$d, %2$s</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
-    <string name="labels_title">Contact labels</string>
     <string name="labels_intro">Labels come from your Contacts app, where you add people to them. Padla only reads them. Give a label a rule, and the rule decides for everyone with the label.</string>
     <string name="labels_none">Your Contacts app has no labels. Labels you add there show up here.</string>
     <!-- The number is a position in the list, not a count. -->
     <string name="label_rule" tools:ignore="PluralsCandidate">Rule %1$d · %2$s</string>
-    <string name="label_no_rule">No rule. Tap to add one.</string>
     <string name="label_missing">No label in your Contacts app has this name</string>
     <string name="contact_missing">No longer in your contacts</string>
     <string name="contact_no_numbers">This contact has no phone number</string>
@@ -129,9 +135,19 @@
     <string name="group_unknown">Unknown and withheld numbers</string>
     <string name="add_contact">Contact</string>
     <string name="add_number">Enter number</string>
+    <string name="add_label">Contact label</string>
+    <string name="choose_label">Choose a contact label</string>
     <string name="number_label">Phone number</string>
     <string name="edit_number">Edit number</string>
     <string name="delete">Delete</string>
+    <string name="more">More options</string>
+    <string name="save">Save</string>
+    <string name="add">Add</string>
+    <string name="discard_title">Discard changes?</string>
+    <string name="discard">Discard</string>
+    <string name="keep_editing">Keep editing</string>
+    <string name="rule_deleted">Rule deleted</string>
+    <string name="undo">Undo</string>
 
     <string name="journal_title">Screened calls</string>
     <string name="journal_empty">No calls screened yet.</string>

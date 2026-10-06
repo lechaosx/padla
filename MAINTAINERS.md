@@ -52,6 +52,7 @@ keytool -genkeypair -keystore padla.jks -storetype PKCS12 -alias padla -keyalg R
 | Screening a call | [ScreeningService](app/src/main/kotlin/io/github/lechaosx/padla/ScreeningService.kt) |
 | Screening decision, global state, and overrides | [Policy](app/src/main/kotlin/io/github/lechaosx/padla/Policy.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/PolicyTest.kt) |
 | Caller rules, matching, their order, and rules that never decide | [CallerRules](app/src/main/kotlin/io/github/lechaosx/padla/CallerRules.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/CallerRulesTest.kt) |
+| Editing a rule as a draft, and undoing a deletion | [Rules](app/src/main/kotlin/io/github/lechaosx/padla/ui/Rules.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/RuleDraftTest.kt) |
 | Looking up a caller's contacts and labels, and a contact rule's contact | [Contacts](app/src/main/kotlin/io/github/lechaosx/padla/Contacts.kt) |
 | Working hours | [Schedule](app/src/main/kotlin/io/github/lechaosx/padla/Schedule.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ScheduleTest.kt) |
 | Identifying the SIM | [RingingSim](app/src/main/kotlin/io/github/lechaosx/padla/RingingSim.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/RingingSimTest.kt) |
