@@ -19,9 +19,12 @@ to find implementation and verification details.
 - **[Explicit]** DataStore with kotlinx.serialization stores the configuration
   and the journal of screened calls.
 - **[Explicit]** minSdk 34; target and compile SDK 37.
-- **[Explicit]** A Nix flake provides the development shell.
+- **[Explicit]** The development shell of a Nix flake provides the whole
+  toolchain: the JDK, Gradle itself, and the Android SDK.
 - **[Explicit]** GitHub Actions checks every push and pull request. A `v*` tag
   builds a signed APK and attaches it to a GitHub release.
+- **[Implicit]** CI runs Gradle in the flake's development shell, so it builds
+  with the same toolchain as a developer.
 - **[Explicit]** The release keystore file is the only signing secret, stored as
   a GitHub repository secret. Its password and key alias are public and fixed in
   the build: the signing tooling requires a password, and the secret store

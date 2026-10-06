@@ -13,18 +13,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: cachix/install-nix-action@v31
+      - uses: nix-community/cache-nix-action@v7
         with:
-          distribution: temurin
-          java-version: 21
-      - uses: android-actions/setup-android@v4
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          save: ${{ github.ref == 'refs/heads/main' }}
       - uses: gradle/actions/setup-gradle@v6
       - run: |
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/padla.jks"
           test -s "$RUNNER_TEMP/padla.jks" || { echo "::error::Secret PADLA_KEYSTORE_BASE64 is missing or empty"; exit 1; }
         env:
           KEYSTORE_BASE64: ${{ secrets.PADLA_KEYSTORE_BASE64 }}
-      - run: ./gradlew lint testDebugUnitTest assembleRelease -Ppadla.version="${GITHUB_REF_NAME#v}"
+      - run: nix develop --command gradle --no-daemon lint testDebugUnitTest assembleRelease -Ppadla.version="${GITHUB_REF_NAME#v}"
         env:
           PADLA_KEYSTORE: ${{ runner.temp }}/padla.jks
       - run: mv app/build/outputs/apk/release/app-release.apk "padla-$GITHUB_REF_NAME.apk"

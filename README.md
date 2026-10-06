@@ -28,11 +28,12 @@ to install or update Padla. In Padla:
 
 ## Start here
 
-On `x86_64-linux`, the Nix shell provides JDK 21, the Android SDK, and `adb`:
+On `x86_64-linux`, the Nix shell provides JDK 21, Gradle, the Android SDK, and
+`adb`:
 
 ```sh
 nix develop
-./gradlew assembleDebug
+gradle assembleDebug
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 

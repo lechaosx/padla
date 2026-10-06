@@ -6,10 +6,10 @@ Use the [root setup](README.md#start-here) before running checks.
 
 | Surface | Command |
 | --- | --- |
-| Android lint (warnings are errors) | `./gradlew lint` |
-| Unit tests | `./gradlew testDebugUnitTest` |
-| Debug APK | `./gradlew assembleDebug` |
-| Screen renders | `./gradlew testDebugUnitTest -Prender --rerun` |
+| Android lint (warnings are errors) | `gradle lint` |
+| Unit tests | `gradle testDebugUnitTest` |
+| Debug APK | `gradle assembleDebug` |
+| Screen renders | `gradle testDebugUnitTest -Prender --rerun` |
 
 The screen renders are images for inspection, not assertions: Robolectric draws
 each screen in English and Czech, light and dark, and at a larger font scale
