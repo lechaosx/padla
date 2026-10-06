@@ -21,12 +21,12 @@ class PolicyTest {
     private val boss = "+420 777 000 111"
     private val stranger = "+420 608 000 222"
     private val digitsMatch = { a: String, b: String -> a.filter(Char::isDigit) == b.filter(Char::isDigit) }
-    private val saturdayMorning = Schedule(mapOf(SATURDAY to shift("08:00", "12:00")))
+    private val saturdayMorning = schedule(block(SATURDAY, intervals = listOf(interval("08:00", "12:00"))))
 
     private val on = Config(workSubId = work, enabled = true)
 
     /** Toggles as a user who sees the current state would. */
-    private fun Config.toggleAt(now: LocalDateTime) = toggleOverride(now, seen = globalState(now).duty)
+    private fun Config.toggleAt(now: LocalDateTime) = toggle(now, seen = globalState(now).duty)
 
     private fun Config.decideFor(number: String, now: LocalDateTime, known: Boolean = false, subId: Int? = work) =
         decide(this, subId, number, known, now, digitsMatch)
@@ -106,7 +106,7 @@ class PolicyTest {
     fun `withheld numbers count as unknown and match no number rule`() {
         val config = on.copy(
             unknownNumbers = Availability(Mode.ALWAYS_ALLOWED),
-            numbers = listOf(NumberRule(boss, availability = Availability(Mode.OWN_HOURS, Schedule(emptyMap())))),
+            numbers = listOf(NumberRule(boss, availability = Availability(Mode.OWN_HOURS, schedule()))),
         )
 
         assertEquals(Decision.UNKNOWN_ALWAYS_ALLOWED, decide(config, work, "", false, weekend) { _, _ -> true })
@@ -167,8 +167,17 @@ class PolicyTest {
 
     @Test
     fun `a toggle for a state that has since changed does nothing`() {
-        assertEquals(on, on.toggleOverride(at(WEDNESDAY, "17:00"), seen = Duty.WORK))
-        assertEquals(on, on.toggleOverride(evening, seen = Duty.BREAK))
+        assertEquals(on, on.toggle(at(WEDNESDAY, "17:00"), seen = Duty.WORK))
+        assertEquals(on, on.toggle(evening, seen = Duty.BREAK))
+        assertEquals(on, on.toggle(evening, seen = Duty.INACTIVE))
+    }
+
+    @Test
+    fun `toggling while Padla is off switches it on`() {
+        val switchedOn = on.copy(enabled = false).toggleAt(duringWork)
+
+        assertEquals(on, switchedOn)
+        assertEquals(Duty.WORK, switchedOn.globalState(duringWork).duty)
     }
 
     @Test
@@ -184,17 +193,19 @@ class PolicyTest {
     }
 
     @Test
-    fun `an override needs Padla on and a schedule that changes`() {
-        val off = on.copy(enabled = false)
-        val never = on.copy(hours = Schedule(emptyMap()))
+    fun `an override needs a schedule that changes`() {
+        val never = on.copy(hours = schedule())
 
-        assertEquals(off, off.toggleAt(duringWork))
         assertEquals(never, never.toggleAt(duringWork))
     }
 
     @Test
     fun `configuration survives serialization`() {
         val config = on.copy(
+            hours = schedule(
+                block(MONDAY, WEDNESDAY, intervals = listOf(interval("08:00", "12:00"), interval("22:00", "02:00"))),
+                block(WEDNESDAY, intervals = listOf(interval("13:00", "13:00"))),
+            ),
             contacts = Availability(Mode.OWN_HOURS, saturdayMorning),
             numbers = listOf(NumberRule(boss, "Boss", Availability(Mode.ALWAYS_ALLOWED))),
         ).toggleAt(duringWork)

@@ -7,61 +7,88 @@
     <string name="duty_break" translatable="false">Pauzička</string>
     <string name="duty_off" translatable="false">Padla</string>
     <string name="duty_overtime" translatable="false">Přesčas</string>
+    <string name="state_name" translatable="false">%1$s.</string>
 
     <string name="status_inactive">Inactive</string>
     <string name="status_inactive_summary">Work calls are not rejected.</string>
-    <string name="duty_work_summary">Working hours. Work calls ring.</string>
-    <string name="duty_break_summary">Working hours, but work calls are rejected.</string>
-    <string name="duty_off_summary">Outside working hours. Work calls are rejected.</string>
-    <string name="duty_overtime_summary">Outside working hours, but work calls ring.</string>
+    <string name="duty_work_summary">Working hours</string>
+    <string name="duty_break_summary">Working hours, but you stopped work calls</string>
+    <string name="duty_off_summary">Outside working hours</string>
+    <string name="duty_overtime_summary">Outside working hours, but you allowed work calls</string>
+    <string name="tile_fixed">Working hours never change</string>
     <string name="status_until">Until %1$s</string>
     <string name="moment">%1$s %2$s</string>
     <string name="override_break">Stop work calls now</string>
     <string name="override_overtime">Allow work calls now</string>
     <string name="override_cancel">Back to schedule</string>
-    <string name="master_summary">Outside working hours, calls to the work SIM are rejected and removed from the call history.</string>
+    <string name="master_summary">Outside working hours, calls to the work SIM are rejected.</string>
+    <string name="inactive_setup">Finish setup to switch Padla on.</string>
+    <string name="inactive_no_sim">Choose the work SIM to switch Padla on.</string>
+    <string name="switch_on">Switch on</string>
+    <string name="back">Back</string>
 
     <string name="setup_title">Finish setup</string>
     <string name="setup_screening">Let Padla screen your calls</string>
     <string name="setup_permissions">Allow access to contacts and phone</string>
-    <string name="setup_call_log">Allow access to call history</string>
-    <string name="setup_call_log_denied">If no dialog appears, allow call history on Padla\'s page in Settings. If it can\'t be enabled there, reinstall Padla with adb install.</string>
     <string name="setup_app_settings">Open settings</string>
-    <string name="setup_background">Let Padla run in the background</string>
     <string name="setup_notifications">Allow notifications</string>
     <string name="setup_notifications_denied">If no dialog appears, allow notifications in Settings.</string>
     <string name="setup_allow">Allow</string>
+    <string name="setup_sim">Choose the work SIM</string>
+    <string name="setup_done">Done</string>
 
     <string name="work_sim_title">Work SIM</string>
     <string name="work_sim_none">No SIM cards available</string>
     <string name="sim_label">SIM %1$d · %2$s</string>
 
     <string name="hours_title">Working hours</string>
-    <string name="day_off">Not working</string>
-    <string name="day_working">Working</string>
     <string name="shift_range">%1$s – %2$s</string>
     <string name="shift_overnight">%1$s – %2$s (next day)</string>
-    <string name="shift_start">Start</string>
-    <string name="shift_end">End</string>
+    <string name="hours_never">No hours</string>
+    <string name="add_block">Add days and hours</string>
+    <string name="add_interval">Add interval</string>
+    <string name="add_block_custom">Other days</string>
+    <string name="day_free">Free</string>
+    <string name="interval_start">Start</string>
+    <string name="interval_end">End</string>
+    <string name="next_day">next day</string>
+    <string name="remove_interval">Remove interval</string>
+    <string name="block_no_days">Choose the days these hours apply to.</string>
+    <string name="block_no_intervals">Add an interval, or these days have no hours.</string>
+    <string name="copy_block">Copy hours to other days</string>
+    <string name="delete_block">Delete these days</string>
+    <string name="time_dial">Pick on the dial</string>
+    <string name="time_keyboard">Type the time</string>
 
     <string name="exceptions_title">Exceptions</string>
+    <string name="exceptions_groups">Groups</string>
+    <string name="exceptions_numbers">Numbers</string>
+    <string name="exceptions_numbers_empty">Add a number to give it its own rule.</string>
+    <string name="exceptions_summary">Contacts: %1$s. Unknown numbers: %2$s.</string>
+    <string name="effect_working_hours">working hours</string>
+    <string name="effect_always_allowed">always ring</string>
+    <string name="effect_own_hours">own hours</string>
     <string name="group_contacts">Contacts</string>
     <string name="group_unknown">Unknown and withheld numbers</string>
     <string name="mode_working_hours">Follow working hours</string>
     <string name="mode_always_allowed">Always allowed</string>
     <string name="mode_own_hours">Own hours</string>
-    <string name="own_hours_summary">Own hours · %1$s</string>
-    <string name="own_hours_never">Own hours · never</string>
+    <string name="mode_working_hours_summary">Ring during working hours, like other work calls.</string>
+    <string name="mode_always_allowed_summary">Always ring, also outside working hours.</string>
+    <string name="mode_own_hours_summary">Ring only during their own hours.</string>
+    <string name="edit_hours">Edit hours</string>
     <string name="add_from_contacts">From contacts</string>
     <string name="add_number">Enter number</string>
-    <string name="number_title">Number</string>
     <string name="number_label">Phone number</string>
+    <string name="edit_number">Edit number</string>
     <string name="delete">Delete</string>
 
     <string name="journal_title">Screened calls</string>
     <string name="journal_empty">No calls screened yet.</string>
+    <string name="journal_all">All calls</string>
+    <string name="call_details">Show details</string>
     <string name="number_withheld">Withheld number</string>
-    <string name="decision_padla_off">Allowed · Padla. inactive</string>
+    <string name="decision_padla_off">Allowed · Padla inactive</string>
     <string name="decision_sim_unknown">Allowed · SIM not identified</string>
     <string name="decision_not_work_sim">Allowed · not the work SIM</string>
     <string name="decision_work">Allowed · Práce</string>
@@ -91,6 +118,10 @@
     <string name="notification_ringing_until">Work calls ring until %1$s</string>
     <string name="notification_rejected">Work calls are rejected</string>
     <string name="notification_rejected_until">Work calls are rejected until %1$s</string>
+    <plurals name="numbers_count">
+        <item quantity="one">%d number with its own rule</item>
+        <item quantity="other">%d numbers with their own rules</item>
+    </plurals>
     <plurals name="summary_title">
         <item quantity="one">%d work call was rejected</item>
         <item quantity="other">%d work calls were rejected</item>

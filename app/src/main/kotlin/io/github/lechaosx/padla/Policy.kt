@@ -50,13 +50,13 @@ fun Config.globalState(now: LocalDateTime): GlobalState {
 }
 
 /**
- * Takes a break or starts overtime until the schedule's next transition, or cancels an active override.
- * Does nothing unless the global state is still [seen], so a stale control never acts on a newer state.
+ * Switches Padla on, takes a break or starts overtime until the schedule's next transition, or cancels an
+ * active override. Does nothing unless the global state is still [seen], so a stale control never acts on a newer state.
  */
-fun Config.toggleOverride(now: LocalDateTime, seen: Duty): Config {
+fun Config.toggle(now: LocalDateTime, seen: Duty): Config {
     if (globalState(now).duty != seen) return this
     return when (seen) {
-        Duty.INACTIVE -> this
+        Duty.INACTIVE -> copy(enabled = true, override = null)
         Duty.BREAK, Duty.OVERTIME -> copy(override = null)
         Duty.WORK, Duty.OFF -> {
             val until = hours.nextTransitionAfter(now) ?: return this

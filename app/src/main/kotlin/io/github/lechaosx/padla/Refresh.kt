@@ -67,7 +67,7 @@ class RefreshReceiver : BroadcastReceiver() {
             try {
                 if (intent.action == TOGGLE) {
                     val seen = Duty.valueOf(intent.getStringExtra(SEEN)!!)
-                    context.updateConfig { it.toggleOverride(LocalDateTime.now(), seen) }
+                    context.updateConfig { it.toggle(LocalDateTime.now(), seen) }
                 } else {
                     context.refresh()
                 }

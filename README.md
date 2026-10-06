@@ -1,27 +1,29 @@
 # Padla.
 
 An Android app that keeps a work SIM quiet outside working hours. Calls to the
-work SIM are rejected and removed from the call history, so nothing from work
-shows up on the phone after hours.
+work SIM are rejected without ringing or a missed-call notification, and stay in
+the call history as blocked calls.
 
 Padla rejects calls to the chosen work SIM outside the weekly working hours set
-in the app. Contacts, unknown numbers, and individual numbers can instead follow
-their own hours or always ring. The main screen, a status notification, and a
-Quick Settings tile show the current state (Práce, Pauzička, Padla, or Přesčas)
-and can stop or allow work calls until the working hours next change. When work
-calls ring again, a notification lists the calls rejected since the last one.
-The main screen also lists each screened call with the reason for its outcome
-and how Padla identified the SIM. The app is in English and Czech.
+in the app. Working hours are sets of days that share time intervals, so a day
+can have several intervals with pauses between them. Contacts, unknown numbers,
+and individual numbers can instead follow their own hours or always ring. The
+main screen, a status notification, and a Quick Settings tile show the current
+state (Práce, Pauzička, Padla, or Přesčas) and can stop or allow work calls
+until the working hours next change. The main screen also shows today's working
+time, and the working hours and the own hours of rules are edited on a screen
+that shows the resulting week. Tapping the tile while Padla is off
+switches it on, and a long press opens the app. When work calls ring again, a
+notification lists the calls rejected since the last one. Padla lists each
+screened call with the reason for its outcome, and tapping a call shows how
+Padla identified the SIM. The app is in English and Czech.
 
 ## Install
 
-Download the APK from the latest tagged GitHub release. Install it the first
-time with `adb install`, over a cable or wireless debugging, so that Android can
-grant call-history access. Later releases can be opened on the phone to update
-it. In Padla:
+Download the APK from the latest tagged GitHub release and open it on the phone
+to install or update Padla. In Padla:
 
-1. Allow call screening, the requested permissions, running in the
-   background, and notifications.
+1. Allow call screening, the requested permissions, and notifications.
 2. Pick the work SIM, set the working hours, and turn on **Padla.**
 
 ## Start here

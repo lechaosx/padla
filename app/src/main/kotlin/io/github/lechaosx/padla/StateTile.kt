@@ -11,12 +11,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
-/** Shows the global state in Quick Settings; a tap toggles the override, or opens Padla while it cannot. */
+/** Shows the global state in Quick Settings; a tap toggles it where it can change. */
 class StateTile : TileService() {
     private val scope = MainScope()
     private var showing: Job? = null
 
-    /** The duty a tap toggles, or null if a tap opens Padla. */
+    /** The duty a tap toggles, or null while a tap cannot change it. */
     private var shown: Duty? = null
 
     override fun onTileAdded() = requestListeningState(this, ComponentName(this, StateTile::class.java))
@@ -28,10 +28,8 @@ class StateTile : TileService() {
     override fun onClick() {
         scope.launch {
             showing?.join()
-            val seen = shown
-            if (seen == null) {
-                startActivityAndCollapse(openPadla())
-            } else if (isLocked) {
+            val seen = shown ?: return@launch
+            if (isLocked) {
                 unlockAndRun { toggle(seen) }
             } else {
                 toggle(seen)
@@ -41,7 +39,7 @@ class StateTile : TileService() {
 
     private fun toggle(seen: Duty) {
         scope.launch {
-            updateConfig { it.toggleOverride(LocalDateTime.now(), seen) }
+            updateConfig { it.toggle(LocalDateTime.now(), seen) }
             show()
         }
     }
@@ -55,17 +53,26 @@ class StateTile : TileService() {
         val tile = qsTile ?: return
         // The state the last refresh stored, so that a tap on a stale tile toggles nothing and that refresh corrects it.
         val state = observed.data.first().state ?: GlobalState(Duty.INACTIVE, null)
-        val setup = Setup.of(this)
-        shown = state.duty.takeIf { it != Duty.INACTIVE && setup.complete }
-        // SystemUI ignores taps on STATE_UNAVAILABLE, so a tile that opens Padla is only inactive.
-        tile.state = if (state.duty.ringing && shown != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        // Switched on without a work SIM, Padla would show a state but reject nothing.
+        val ready = Setup.of(this).complete && config.data.first().workSubId != null
+        // An override ends at the schedule's next transition, so a schedule that never changes allows none.
+        val togglable = ready && (state.duty == Duty.INACTIVE || state.until != null)
+        shown = state.duty.takeIf { togglable }
+        tile.state = when {
+            !togglable -> Tile.STATE_UNAVAILABLE
+            state.duty.ringing -> Tile.STATE_ACTIVE
+            else -> Tile.STATE_INACTIVE
+        }
         tile.icon = Icon.createWithResource(this, dutyIcon(state.duty))
-        if (shown == null) {
+        if (!ready) {
             tile.label = getString(R.string.app_name)
-            tile.subtitle = getString(if (setup.complete) R.string.status_inactive else R.string.setup_title)
+            tile.subtitle = getString(R.string.setup_title)
+        } else if (state.duty == Duty.INACTIVE) {
+            tile.label = getString(R.string.app_name)
+            tile.subtitle = getString(R.string.status_inactive)
         } else {
             tile.label = getString(dutyName(state.duty))
-            tile.subtitle = state.until?.let { getString(R.string.status_until, moment(it)) }
+            tile.subtitle = state.until?.let { getString(R.string.status_until, moment(it)) } ?: getString(R.string.tile_fixed)
         }
         tile.updateTile()
     }

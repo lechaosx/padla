@@ -1,432 +1,422 @@
 package io.github.lechaosx.padla.ui
 
-import android.Manifest.permission.POST_NOTIFICATIONS
-import android.Manifest.permission.WRITE_CALL_LOG
-import android.annotation.SuppressLint
-import android.app.role.RoleManager
-import android.content.Intent
-import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
-import android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
-import android.provider.Settings.EXTRA_APP_PACKAGE
-import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
-import android.telephony.TelephonyManager.CALL_STATE_OFFHOOK
-import android.telephony.TelephonyManager.CALL_STATE_RINGING
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
-import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
-import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
-import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LargeTopAppBar
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.navigation3.runtime.NavKey
 import io.github.lechaosx.padla.Config
-import io.github.lechaosx.padla.Decision
-import io.github.lechaosx.padla.Detection
 import io.github.lechaosx.padla.Duty
-import io.github.lechaosx.padla.Journal
+import io.github.lechaosx.padla.MINUTES_PER_DAY
+import io.github.lechaosx.padla.Mode
 import io.github.lechaosx.padla.R
-import io.github.lechaosx.padla.Schedule
 import io.github.lechaosx.padla.ScreenedCall
 import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.Sim
-import io.github.lechaosx.padla.config
+import io.github.lechaosx.padla.dutyName
 import io.github.lechaosx.padla.globalState
-import io.github.lechaosx.padla.journal
-import io.github.lechaosx.padla.refresh
-import io.github.lechaosx.padla.toggleOverride
-import io.github.lechaosx.padla.updateConfig
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import java.time.Instant
+import io.github.lechaosx.padla.ringing
+import java.time.Duration
 import java.time.LocalDateTime
-import java.time.ZoneId
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun HomeScreen() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val config by context.config.data.collectAsStateWithLifecycle(Config())
-    val journal by context.journal.data.collectAsStateWithLifecycle(Journal())
-    fun update(change: (Config) -> Config) {
-        scope.launch { context.updateConfig(change) }
-    }
-
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    // Schedule transitions fall on whole minutes.
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000 - System.currentTimeMillis() % 60_000)
-            now = LocalDateTime.now()
-        }
-    }
-
-    // Granting a role or permission pauses this activity, so resuming re-reads the setup and refreshes what depends on it.
-    var setup by remember { mutableStateOf(Setup.of(context)) }
-    LifecycleResumeEffect(Unit) {
-        setup = Setup.of(context)
-        now = LocalDateTime.now()
-        scope.launch { context.refresh() }
-        onPauseOrDispose {}
-    }
-    val roleRequest = rememberLauncherForActivityResult(StartActivityForResult()) {}
-    val permissionRequest = rememberLauncherForActivityResult(RequestMultiplePermissions()) {}
-    // WRITE_CALL_LOG is hard-restricted: unless the installer exempted it, Android denies it without a dialog.
-    var callLogDenied by rememberSaveable { mutableStateOf(false) }
-    val callLogRequest = rememberLauncherForActivityResult(RequestPermission()) { granted -> callLogDenied = !granted }
-    // After repeated denials, Android denies notifications without a dialog.
-    var notificationsDenied by rememberSaveable { mutableStateOf(false) }
-    val notificationRequest = rememberLauncherForActivityResult(RequestPermission()) { granted -> notificationsDenied = !granted }
-
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = { LargeTopAppBar(title = { Text(stringResource(R.string.app_name)) }, scrollBehavior = scrollBehavior) },
-    ) { padding ->
-        LazyColumn(
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = padding.calculateTopPadding(),
-                bottom = padding.calculateBottomPadding() + 16.dp,
-            ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            item {
-                StatusCard(
-                    config = config,
-                    now = now,
-                    canEnable = setup.complete && config.workSubId != null,
-                    onEnabled = { enabled -> update { it.copy(enabled = enabled, override = null) } },
-                    onToggleOverride = { seen ->
-                        now = LocalDateTime.now()
-                        update { it.toggleOverride(now, seen) }
-                    },
-                )
-            }
-            if (!setup.complete || !setup.notifications) {
-                item {
-                    SetupCard(
-                        setup = setup,
-                        onScreening = {
-                            roleRequest.launch(
-                                context.getSystemService(RoleManager::class.java)
-                                    .createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING),
-                            )
-                        },
-                        onPermissions = { permissionRequest.launch(Setup.PERMISSIONS) },
-                        callLogDenied = callLogDenied,
-                        onCallLog = { callLogRequest.launch(WRITE_CALL_LOG) },
-                        onAppSettings = {
-                            context.startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()))
-                        },
-                        onBackground = {
-                            // The Play policy behind this check does not bind a sideloaded app.
-                            @SuppressLint("BatteryLife")
-                            val request = Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri())
-                            context.startActivity(request)
-                        },
-                        notificationsDenied = notificationsDenied,
-                        onNotifications = { notificationRequest.launch(POST_NOTIFICATIONS) },
-                        onNotificationSettings = {
-                            context.startActivity(Intent(ACTION_APP_NOTIFICATION_SETTINGS).putExtra(EXTRA_APP_PACKAGE, context.packageName))
-                        },
-                    )
-                }
-            }
-            item {
-                WorkSimCard(setup.sims, config.workSubId) { subId -> update { it.copy(workSubId = subId) } }
-            }
-            item {
-                HoursCard(config.hours) { hours -> update { it.copy(hours = hours) } }
-            }
-            item {
-                ExceptionsCard(config, ::update)
-            }
-            item {
-                Text(
-                    stringResource(R.string.journal_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 12.dp, start = 4.dp),
-                )
-            }
-            if (journal.calls.isEmpty()) {
-                item {
-                    Text(
-                        stringResource(R.string.journal_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-                }
-            }
-            items(journal.calls) { ScreenedCallCard(it, setup.sims) }
-        }
-    }
-}
+private const val RECENT_CALLS = 3
 
 @Composable
-private fun SetupCard(
+fun HomeScreen(
+    config: Config,
+    calls: List<ScreenedCall>,
     setup: Setup,
+    now: LocalDateTime,
+    notificationsDenied: Boolean,
+    update: ((Config) -> Config) -> Unit,
+    onToggle: (seen: Duty) -> Unit,
     onScreening: () -> Unit,
     onPermissions: () -> Unit,
-    callLogDenied: Boolean,
-    onCallLog: () -> Unit,
-    onAppSettings: () -> Unit,
-    onBackground: () -> Unit,
-    notificationsDenied: Boolean,
     onNotifications: () -> Unit,
     onNotificationSettings: () -> Unit,
+    navigate: (NavKey) -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(vertical = 8.dp)) {
-            CardTitle(stringResource(R.string.setup_title))
-            if (!setup.screening) SetupStep(stringResource(R.string.setup_screening), onScreening)
-            if (!setup.permissions) SetupStep(stringResource(R.string.setup_permissions), onPermissions)
-            if (!setup.callLog) {
-                SetupStep(
-                    stringResource(R.string.setup_call_log),
-                    onCallLog,
-                    supporting = if (callLogDenied) {
-                        {
-                            Column {
-                                Text(stringResource(R.string.setup_call_log_denied))
-                                TextButton(onAppSettings) { Text(stringResource(R.string.setup_app_settings)) }
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                )
-            }
-            if (!setup.background) SetupStep(stringResource(R.string.setup_background), onBackground)
-            if (!setup.notifications) {
-                SetupStep(
-                    stringResource(R.string.setup_notifications),
-                    onNotifications,
-                    supporting = if (notificationsDenied) {
-                        {
-                            Column {
-                                Text(stringResource(R.string.setup_notifications_denied))
-                                TextButton(onNotificationSettings) { Text(stringResource(R.string.setup_app_settings)) }
-                            }
-                        }
-                    } else {
-                        null
-                    },
-                )
-            }
-        }
+    val canEnable = setup.complete && config.workSubId != null
+    val setupDone = setup.complete && setup.notifications && config.workSubId != null
+    val selectSim = { subId: Int -> update { it.copy(workSubId = subId) } }
+    val hero = LocalPadlaColors.current.of(config.globalState(now).duty).container
+    val window = LocalActivity.current?.window
+    val view = LocalView.current
+    DisposableEffect(window, hero) {
+        val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+        val light = bars?.isAppearanceLightStatusBars
+        bars?.isAppearanceLightStatusBars = hero.luminance() > 0.5f
+        onDispose { if (light != null) bars.isAppearanceLightStatusBars = light }
     }
-}
-
-@Composable
-private fun SetupStep(text: String, onClick: () -> Unit, supporting: (@Composable () -> Unit)? = null) {
-    ListItem(
-        headlineContent = { Text(text) },
-        supportingContent = supporting,
-        trailingContent = { FilledTonalButton(onClick) { Text(stringResource(R.string.setup_allow)) } },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-    )
-}
-
-@Composable
-private fun WorkSimCard(sims: List<Sim>, selected: Int?, onSelect: (Int) -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(vertical = 8.dp).selectableGroup()) {
-            CardTitle(stringResource(R.string.work_sim_title))
-            if (sims.isEmpty()) {
-                Text(
-                    stringResource(R.string.work_sim_none),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            sims.forEach { sim ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(selected = sim.subId == selected, role = Role.RadioButton) { onSelect(sim.subId) }
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                ) {
-                    RadioButton(selected = sim.subId == selected, onClick = null)
-                    Text(sim.label, modifier = Modifier.padding(start = 16.dp))
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        Box {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp),
+            ) {
+                item {
+                    Hero(
+                        config = config,
+                        now = now,
+                        canEnable = canEnable,
+                        setupComplete = setup.complete,
+                        onEnabled = { enabled -> update { it.copy(enabled = enabled, override = null) } },
+                        onToggle = onToggle,
+                    )
+                }
+                if (!setupDone) {
+                    item {
+                        SetupSteps(
+                            setup = setup,
+                            workSubId = config.workSubId,
+                            notificationsDenied = notificationsDenied,
+                            onScreening = onScreening,
+                            onPermissions = onPermissions,
+                            onNotifications = onNotifications,
+                            onNotificationSettings = onNotificationSettings,
+                            onSim = selectSim,
+                        )
+                    }
+                }
+                item {
+                    Entry(stringResource(R.string.hours_title), { navigate(Hours()) }) {
+                        WeekChart(config.hours, modifier = Modifier.padding(top = 10.dp))
+                    }
+                }
+                item { HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant) }
+                item {
+                    Entry(stringResource(R.string.exceptions_title), { navigate(Exceptions) }) {
+                        Text(exceptionsSummary(config), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                item {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 28.dp, bottom = 4.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.journal_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f).semantics { heading() },
+                        )
+                        if (calls.size > RECENT_CALLS) TextButton({ navigate(Calls) }) { Text(stringResource(R.string.journal_all)) }
+                    }
+                }
+                if (calls.isEmpty()) {
+                    item {
+                        Text(
+                            stringResource(R.string.journal_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                        )
+                    }
+                }
+                items(calls.take(RECENT_CALLS)) { CallRow(it, setup.sims, withDay = true) }
+                if (config.workSubId != null && setup.sims.size > 1) {
+                    item { HorizontalDivider(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp), color = MaterialTheme.colorScheme.outlineVariant) }
+                    item {
+                        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                            Text(stringResource(R.string.work_sim_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                            SimChoice(setup.sims, config.workSubId, selectSim)
+                        }
+                    }
                 }
             }
+            // The status bar keeps the state's color while the hero scrolls away under it.
+            Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(hero))
         }
     }
 }
 
 @Composable
-fun CardTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleMedium,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    )
-}
-
-@Composable
-private fun StatusCard(
+private fun Hero(
     config: Config,
     now: LocalDateTime,
     canEnable: Boolean,
+    setupComplete: Boolean,
     onEnabled: (Boolean) -> Unit,
-    onToggleOverride: (seen: Duty) -> Unit,
+    onToggle: (seen: Duty) -> Unit,
 ) {
     val state = config.globalState(now)
-    val (title, summary) = when (state.duty) {
-        Duty.INACTIVE -> R.string.status_inactive to R.string.status_inactive_summary
-        Duty.WORK -> R.string.duty_work to R.string.duty_work_summary
-        Duty.BREAK -> R.string.duty_break to R.string.duty_break_summary
-        Duty.OFF -> R.string.duty_off to R.string.duty_off_summary
-        Duty.OVERTIME -> R.string.duty_overtime to R.string.duty_overtime_summary
-    }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Text(stringResource(title), style = MaterialTheme.typography.headlineMedium)
-            Text(
-                stringResource(summary),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    val colors = LocalPadlaColors.current.of(state.duty)
+    val content = colors.content
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.container, RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+            .padding(WindowInsets.statusBars.asPaddingValues())
+            .padding(start = 24.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+    ) {
+        val switchEnabled = config.enabled || canEnable
+        val padla = stringResource(R.string.app_name)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.toggleable(config.enabled, enabled = switchEnabled, role = Role.Switch, onValueChange = onEnabled)
+                .semantics { contentDescription = padla },
+        ) {
+            Text(padla, style = MaterialTheme.typography.titleLarge, color = content, modifier = Modifier.weight(1f))
+            Switch(
+                checked = config.enabled,
+                onCheckedChange = null,
+                enabled = switchEnabled,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = colors.container,
+                    checkedTrackColor = content,
+                    checkedBorderColor = content,
+                    uncheckedThumbColor = content.copy(alpha = 0.7f),
+                    uncheckedTrackColor = Color.Transparent,
+                    uncheckedBorderColor = content.copy(alpha = 0.7f),
+                    disabledUncheckedThumbColor = content.copy(alpha = 0.3f),
+                    disabledUncheckedTrackColor = Color.Transparent,
+                    disabledUncheckedBorderColor = content.copy(alpha = 0.3f),
+                ),
+                modifier = Modifier.padding(vertical = 8.dp),
             )
-            val action = when (state.duty) {
-                Duty.INACTIVE -> null
-                Duty.WORK -> R.string.override_break
-                Duty.OFF -> R.string.override_overtime
-                Duty.BREAK, Duty.OVERTIME -> R.string.override_cancel
-            }
-            if (action != null && state.until != null) {
-                Text(stringResource(R.string.status_until, moment(state.until)), style = MaterialTheme.typography.bodyMedium)
-                FilledTonalButton({ onToggleOverride(state.duty) }, modifier = Modifier.padding(top = 12.dp)) {
-                    Text(stringResource(action))
-                }
-            }
         }
-        HorizontalDivider()
-        val enabled = config.enabled || canEnable
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.app_name)) },
-            supportingContent = { Text(stringResource(R.string.master_summary)) },
-            trailingContent = { Switch(checked = config.enabled, onCheckedChange = null, enabled = enabled) },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-            modifier = Modifier.toggleable(value = config.enabled, enabled = enabled, role = Role.Switch, onValueChange = onEnabled),
+        Text(
+            stringResource(R.string.state_name, stringResource(dutyName(state.duty))),
+            style = StateNameStyle,
+            color = content,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 40.sp, maxFontSize = StateNameStyle.fontSize),
+            modifier = Modifier.padding(top = 20.dp),
         )
-    }
-}
+        val fate = when {
+            state.duty == Duty.INACTIVE -> stringResource(R.string.status_inactive_summary)
+            state.until == null -> stringResource(if (state.duty.ringing) R.string.notification_ringing else R.string.notification_rejected)
+            else -> stringResource(
+                if (state.duty.ringing) R.string.notification_ringing_until else R.string.notification_rejected_until,
+                moment(state.until),
+            )
+        }
+        Text(fate, style = MaterialTheme.typography.titleMedium, color = content, modifier = Modifier.padding(top = 8.dp, end = 8.dp))
+        val context = when {
+            state.duty != Duty.INACTIVE -> stringResource(
+                when (state.duty) {
+                    Duty.WORK -> R.string.duty_work_summary
+                    Duty.BREAK -> R.string.duty_break_summary
+                    Duty.OFF -> R.string.duty_off_summary
+                    else -> R.string.duty_overtime_summary
+                },
+            )
+            !setupComplete -> stringResource(R.string.inactive_setup)
+            config.workSubId == null -> stringResource(R.string.inactive_no_sim)
+            else -> stringResource(R.string.master_summary)
+        }
+        Text(context, style = MaterialTheme.typography.bodyMedium, color = content.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp, end = 8.dp))
 
-@Composable
-private fun HoursCard(hours: Schedule, onChange: (Schedule) -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(vertical = 8.dp)) {
-            CardTitle(stringResource(R.string.hours_title))
-            ScheduleRows(hours, onChange)
+        val action = when (state.duty) {
+            Duty.INACTIVE -> R.string.switch_on.takeIf { canEnable }
+            Duty.WORK -> R.string.override_break
+            Duty.OFF -> R.string.override_overtime
+            Duty.BREAK, Duty.OVERTIME -> R.string.override_cancel
+        }?.takeIf { state.duty == Duty.INACTIVE || state.until != null }
+        if (action != null) {
+            Button(
+                onClick = { if (state.duty == Duty.INACTIVE) onEnabled(true) else onToggle(state.duty) },
+                colors = ButtonDefaults.buttonColors(containerColor = content, contentColor = colors.container),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+                modifier = Modifier.padding(top = 20.dp),
+            ) {
+                Text(stringResource(action), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        if (state.duty != Duty.INACTIVE) {
+            val minute = now.hour * 60 + now.minute
+            val override = state.takeIf { it.duty == Duty.BREAK || it.duty == Duty.OVERTIME }?.until?.let { until ->
+                minute to (minute + Duration.between(now, until).toMinutes().toInt()).coerceAtMost(MINUTES_PER_DAY)
+            }
+            DayBar(
+                spans = config.hours.workedMinutes(now.toLocalDate()),
+                color = content,
+                track = content.copy(alpha = 0.16f),
+                now = minute,
+                gap = colors.container,
+                description = dayLabel(config.hours, now.dayOfWeek),
+                override = override,
+                axis = content.copy(alpha = 0.75f),
+                modifier = Modifier.padding(top = 28.dp, end = 8.dp),
+            )
         }
     }
 }
 
 @Composable
-private fun ScreenedCallCard(call: ScreenedCall, sims: List<Sim>) {
-    val resources = LocalResources.current
-    val timeFormat = rememberTimeFormat("yMd")
-    fun simName(subId: Int) = sims.find { it.subId == subId }?.label ?: "#$subId"
+private fun Entry(title: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 18.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            content()
+        }
+        Icon(painterResource(R.drawable.ic_chevron), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp))
+    }
+}
 
-    val sim = call.subId?.let(::simName) ?: stringResource(R.string.sim_unknown)
-    val detection = stringResource(
-        when (call.detection) {
-            Detection.ACCOUNT_HANDLE -> R.string.detection_account_handle
-            Detection.CALL_STATE -> R.string.detection_call_state
-            Detection.UNKNOWN -> R.string.detection_unknown
-        },
+@Composable
+private fun exceptionsSummary(config: Config): String {
+    fun mode(mode: Mode) = when (mode) {
+        Mode.WORKING_HOURS -> R.string.effect_working_hours
+        Mode.ALWAYS_ALLOWED -> R.string.effect_always_allowed
+        Mode.OWN_HOURS -> R.string.effect_own_hours
+    }
+    val groups = stringResource(
+        R.string.exceptions_summary,
+        stringResource(mode(config.contacts.mode)),
+        stringResource(mode(config.unknownNumbers.mode)),
     )
-    val states = call.callStates.entries.joinToString { (subId, state) ->
-        val name = when (state) {
-            CALL_STATE_RINGING -> R.string.state_ringing
-            CALL_STATE_OFFHOOK -> R.string.state_offhook
-            else -> R.string.state_idle
-        }
-        "${simName(subId)}: ${resources.getString(name)}"
-    }
-    Card(Modifier.fillMaxWidth()) {
-        ListItem(
-            overlineContent = { Text(timeFormat.format(Instant.ofEpochMilli(call.at).atZone(ZoneId.systemDefault()))) },
-            headlineContent = { Text(call.name ?: call.number.ifEmpty { stringResource(R.string.number_withheld) }) },
-            supportingContent = {
-                Column {
-                    if (call.name != null) Text(call.number)
-                    Text(
-                        stringResource(decisionLabel(call.decision)),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (call.decision.reject) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        "$sim · $detection\n$states",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+    if (config.numbers.isEmpty()) return groups
+    return groups + "\n" + LocalResources.current.getQuantityString(R.plurals.numbers_count, config.numbers.size, config.numbers.size)
+}
+
+@Composable
+private fun SetupSteps(
+    setup: Setup,
+    workSubId: Int?,
+    notificationsDenied: Boolean,
+    onScreening: () -> Unit,
+    onPermissions: () -> Unit,
+    onNotifications: () -> Unit,
+    onNotificationSettings: () -> Unit,
+    onSim: (Int) -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+    ) {
+        Column(Modifier.padding(vertical = 16.dp)) {
+            Text(
+                stringResource(R.string.setup_title),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 4.dp).semantics { heading() },
+            )
+            SetupStep(1, stringResource(R.string.setup_screening), setup.screening, onScreening)
+            SetupStep(2, stringResource(R.string.setup_permissions), setup.permissions, onPermissions)
+            SetupStep(3, stringResource(R.string.setup_notifications), setup.notifications, onNotifications) {
+                if (notificationsDenied) {
+                    Text(stringResource(R.string.setup_notifications_denied), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onNotificationSettings, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.setup_app_settings)) }
                 }
-            },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-        )
+            }
+            SetupStep(4, stringResource(R.string.setup_sim), workSubId != null, null) {
+                if (workSubId == null) {
+                    if (setup.permissions && setup.sims.isEmpty()) {
+                        Text(stringResource(R.string.work_sim_none), style = MaterialTheme.typography.bodySmall)
+                    }
+                    SimChoice(setup.sims, workSubId, onSim)
+                }
+            }
+        }
     }
 }
 
-private fun decisionLabel(decision: Decision) = when (decision) {
-    Decision.PADLA_OFF -> R.string.decision_padla_off
-    Decision.SIM_UNKNOWN -> R.string.decision_sim_unknown
-    Decision.NOT_WORK_SIM -> R.string.decision_not_work_sim
-    Decision.WORK -> R.string.decision_work
-    Decision.BREAK -> R.string.decision_break
-    Decision.OFF_DUTY -> R.string.decision_off_duty
-    Decision.OVERTIME -> R.string.decision_overtime
-    Decision.NUMBER_ALWAYS_ALLOWED -> R.string.decision_number_always_allowed
-    Decision.NUMBER_OWN_HOURS -> R.string.decision_number_own_hours
-    Decision.NUMBER_OUTSIDE_OWN_HOURS -> R.string.decision_number_outside_own_hours
-    Decision.CONTACT_ALWAYS_ALLOWED -> R.string.decision_contact_always_allowed
-    Decision.CONTACT_OWN_HOURS -> R.string.decision_contact_own_hours
-    Decision.CONTACT_OUTSIDE_OWN_HOURS -> R.string.decision_contact_outside_own_hours
-    Decision.UNKNOWN_ALWAYS_ALLOWED -> R.string.decision_unknown_always_allowed
-    Decision.UNKNOWN_OWN_HOURS -> R.string.decision_unknown_own_hours
-    Decision.UNKNOWN_OUTSIDE_OWN_HOURS -> R.string.decision_unknown_outside_own_hours
+@Composable
+private fun SetupStep(number: Int, text: String, done: Boolean, onClick: (() -> Unit)?, details: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .padding(vertical = 10.dp)
+                .size(28.dp)
+                .background(if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+        ) {
+            if (done) {
+                Icon(painterResource(R.drawable.ic_check), stringResource(R.string.setup_done), tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+            } else {
+                Text("$number", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                if (!done && onClick != null) {
+                    FilledTonalButton(onClick, modifier = Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.setup_allow)) }
+                }
+            }
+            if (!done) details()
+        }
+    }
+}
+
+@Composable
+private fun SimChoice(sims: List<Sim>, selected: Int?, onSelect: (Int) -> Unit) {
+    Column(Modifier.selectableGroup()) {
+        sims.forEach { sim ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .selectable(selected = sim.subId == selected, role = Role.RadioButton) { onSelect(sim.subId) },
+            ) {
+                RadioButton(selected = sim.subId == selected, onClick = null)
+                Text(sim.label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
+            }
+        }
+    }
+    Spacer(Modifier.height(4.dp))
 }

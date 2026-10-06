@@ -9,7 +9,11 @@ to find implementation and verification details.
 
 ## Stack
 
-- **[Explicit]** Kotlin with Jetpack Compose and Material 3 dynamic color.
+- **[Explicit]** Kotlin with Jetpack Compose and Material 3.
+- **[Explicit]** Padla has its own light and dark color schemes, so each state
+  keeps its signature color.
+- **[Implicit]** Navigation 3 holds the screens as a back stack of keys, which
+  gives system and predictive back.
 - **[Explicit]** One Gradle module using the Kotlin DSL and a version catalog,
   wired by hand without a DI framework.
 - **[Explicit]** DataStore with kotlinx.serialization stores the configuration
@@ -36,17 +40,9 @@ to find implementation and verification details.
   the SIM. Otherwise the SIM is the only one whose telephony stack reports
   ringing, because AOSP withholds the account from screening apps. A call whose
   SIM cannot be identified is allowed.
-- **[Implicit]** Telecom still writes call-history entries for calls that a
-  screening app rejects. A job triggered by the next changes to the call log
-  deletes every blocked-call entry that records Padla's screening service. The
-  call type matters because Telecom also records Padla on calls it allowed.
-- **[Implicit]** Deleting the entries needs only `WRITE_CALL_LOG`. It is
-  hard-restricted, so Android grants it only if the installer exempts it.
-  `adb install` exempts hard-restricted permissions and AOSP's package installer
-  does not, so Padla is first installed with `adb`.
-- **[Implicit]** Setup asks for Padla to be exempt from battery optimisation.
-  Doze otherwise holds back the cleanup job while the phone is idle, leaving
-  rejected calls in the call history.
+- **[Implicit]** A rejected call asks Telecom to skip only its notification.
+  Telecom logs every call that a screening app rejects as a blocked call that
+  records Padla's screening service, even when asked to skip the entry.
 
 ## Availability policy
 
@@ -82,6 +78,10 @@ to find implementation and verification details.
 - **[Implicit]** The tile shows the state the last refresh stored, and a tap
   toggles that state. A tap on a stale tile then changes nothing, and its
   refresh corrects the tile.
+- **[Implicit]** A tile that a tap cannot change is unavailable, so SystemUI
+  ignores taps on it.
+- **[Implicit]** Padla's activity handles the tile-preferences action, so a long
+  press on the tile opens it.
 - **[Implicit]** A summary is due when the refresh sees work calls ring after
   it last saw them rejected, ignoring the time Padla was off. Padla stores that
   last duty and the time up to which rejected calls of the journal are already
@@ -91,8 +91,8 @@ to find implementation and verification details.
 
 - During screening on HyperOS 3, does the work SIM already report that it is
   ringing?
-- After Padla deletes a rejected call's history entry, does HyperOS still show
-  any trace of the call, such as its own blocked-call notice?
+- Does HyperOS show its own notice for a call Padla rejects, such as a
+  blocked-call notification?
 - Until the first unlock after a reboot, Telecom cannot bind the screening
   service: it is not direct-boot aware and the configuration lives in
   credential-protected storage. Work calls ring until the phone is unlocked.
@@ -101,7 +101,4 @@ to find implementation and verification details.
   `BOOT_COMPLETED` or the refresh alarm from reaching Padla?
 - Does HyperOS show a status-bar icon for Padla's low-importance status
   notification, or does its own status-bar icon setting hide it?
-- Does the HyperOS package installer exempt `WRITE_CALL_LOG`, and does an update
-  through it keep the exemption from `adb install`? `adb shell dumpsys package
-  io.github.lechaosx.padla` shows `RESTRICTION_INSTALLER_EXEMPT` on the
-  permission when it is exempt.
+- Does a long press on the tile in HyperOS's control center open Padla?

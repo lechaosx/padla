@@ -51,8 +51,6 @@ class ScreeningService : CallScreeningService() {
                     known = name != null,
                     now = LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault()),
                 ) { a, b -> PhoneNumberUtils.areSamePhoneNumber(a, b, countryIso) }
-                // The cleanup job must observe the call log before Telecom writes the rejected call to it.
-                if (decision.reject) CallLogCleanupJob.schedule(this@ScreeningService)
                 name to decision
             } catch (e: Exception) {
                 respondToCall(details, ALLOW)
@@ -118,7 +116,6 @@ class ScreeningService : CallScreeningService() {
         val REJECT: CallResponse = CallResponse.Builder()
             .setDisallowCall(true)
             .setRejectCall(true)
-            .setSkipCallLog(true)
             .setSkipNotification(true)
             .build()
     }

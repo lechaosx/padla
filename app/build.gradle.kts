@@ -46,6 +46,10 @@ android {
         compose = true
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     lint {
         warningsAsErrors = true
         // These fire whenever a newer version is published, so they would fail unchanged commits.
@@ -60,14 +64,31 @@ kotlin {
     }
 }
 
+// The screen renders are images to look at, not assertions, so they run only when asked with -Prender.
+val render = providers.gradleProperty("render").isPresent
+tasks.withType<Test>().configureEach {
+    if (render) {
+        systemProperty("roborazzi.test.record", "true")
+        filter.includeTestsMatching("*.ScreenRenders")
+    } else {
+        exclude("**/ScreenRenders*")
+    }
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.datastore)
     implementation(libs.kotlinx.serialization.json)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
 }
