@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -110,25 +109,19 @@ fun SimRow(sim: Sim?, card: SimCard?, onClick: () -> Unit) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp)) {
-            SimMark(card?.role)
-            Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text(LocalContext.current.simName(sim, card), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                listOfNotNull(labeledNumber(sim, card), simPlace(sim, card)).forEach {
-                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Text(
-                    stringResource(roleName(card?.role)),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (card == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
+        MarkRow(
+            leading = { SimMark(card?.role) },
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+        ) {
+            Text(LocalContext.current.simName(sim, card), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            listOfNotNull(labeledNumber(sim, card), simPlace(sim, card)).forEach {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Icon(
-                painterResource(R.drawable.ic_chevron),
-                null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp, top = 8.dp),
+            Text(
+                stringResource(roleName(card?.role)),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (card == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
     }
@@ -193,27 +186,29 @@ fun SimScreen(config: Config, sims: List<Sim>, subId: Int, update: ((Config) -> 
                             update { it.withRole(subId, role, sim) }
                         },
                     ) {
-                        Row(Modifier.padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
-                            RadioButton(selected, onClick = null, modifier = Modifier.padding(horizontal = 8.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(stringResource(roleName(role)), style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    stringResource(
-                                        when (role) {
-                                            SimRole.PERSONAL -> R.string.role_personal_summary
-                                            SimRole.WORK -> R.string.role_work_summary
-                                            SimRole.MIXED -> R.string.role_mixed_summary
-                                        },
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        MarkRow(
+                            leading = { RadioButton(selected, onClick = null, modifier = Modifier.padding(start = 8.dp)) },
+                            trailing = {
+                                Icon(
+                                    painterResource(simIcon(role)),
+                                    null,
+                                    tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(28.dp),
                                 )
-                            }
-                            Icon(
-                                painterResource(simIcon(role)),
-                                null,
-                                tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(start = 12.dp, top = 4.dp).size(28.dp),
+                            },
+                            modifier = Modifier.padding(start = 8.dp, end = 16.dp, top = 13.dp, bottom = 13.dp),
+                        ) {
+                            Text(stringResource(roleName(role)), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(
+                                    when (role) {
+                                        SimRole.PERSONAL -> R.string.role_personal_summary
+                                        SimRole.WORK -> R.string.role_work_summary
+                                        SimRole.MIXED -> R.string.role_mixed_summary
+                                    },
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }

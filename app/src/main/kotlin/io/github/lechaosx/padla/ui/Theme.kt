@@ -14,6 +14,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.lechaosx.padla.Duty
 import io.github.lechaosx.padla.R
@@ -36,8 +37,6 @@ data class PadlaColors(
     val inactive: StateColors,
     /** Worked time in charts; dark enough on the light background to read as a shape. */
     val worked: Color,
-    /** The mark of personal callers, in a hue no state has, so that it never reads as a state. */
-    val personalCaller: StateColors,
 ) {
     fun of(duty: Duty) = when (duty) {
         Duty.INACTIVE -> inactive
@@ -60,7 +59,6 @@ private val lightPadla = PadlaColors(
     overtime,
     StateColors(Color(0xFFDDE0E6), Color(0xFF1A1D24)),
     Color(0xFFB37400),
-    StateColors(Color(0xFFEADCF4), Color(0xFF3B1D50)),
 )
 private val darkPadla = PadlaColors(
     work,
@@ -69,7 +67,6 @@ private val darkPadla = PadlaColors(
     overtime,
     StateColors(Color(0xFF2A2F3A), Color(0xFFE3E6EC)),
     Color(0xFFF2B33A),
-    StateColors(Color(0xFF4A2E5E), Color(0xFFEEDDF8)),
 )
 
 val LocalPadlaColors = staticCompositionLocalOf { lightPadla }
@@ -193,8 +190,8 @@ private val typography = Typography().run {
     )
 }
 
-/** The current state's name, the one oversized element of the main screen. */
-val StateNameStyle = TextStyle(fontFamily = BigShoulders, fontWeight = FontWeight.ExtraBold, fontSize = 84.sp, lineHeight = 80.sp)
+/** The current state's name, the one oversized element of the main screen; its line height follows the size it shrinks to. */
+val StateNameStyle = TextStyle(fontFamily = BigShoulders, fontWeight = FontWeight.ExtraBold, fontSize = 84.sp, lineHeight = 0.95.em)
 
 @Composable
 fun PadlaTheme(content: @Composable () -> Unit) {

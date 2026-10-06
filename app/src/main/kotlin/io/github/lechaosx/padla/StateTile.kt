@@ -54,7 +54,8 @@ class StateTile : TileService() {
         // The state the last refresh stored, so that a tap on a stale tile toggles nothing and that refresh corrects it.
         val state = observed.data.first().state ?: GlobalState(Duty.INACTIVE, null)
         // Without a SIM to screen, Padla would show a state but reject nothing.
-        val readiness = Setup.of(this).readiness(config.data.first().sims)
+        val current = config.data.first()
+        val readiness = Setup.of(this).readiness(current.sims)
         val ready = readiness == Readiness.READY
         // An override ends at the schedule's next transition, so a schedule that never changes allows none.
         val togglable = ready && (state.duty == Duty.INACTIVE || state.until != null)
@@ -73,7 +74,8 @@ class StateTile : TileService() {
             tile.subtitle = getString(R.string.status_inactive)
         } else {
             tile.label = getString(dutyName(state.duty))
-            tile.subtitle = state.until?.let { getString(R.string.status_until, moment(it)) } ?: getString(R.string.tile_fixed)
+            val fateUntil = current.fateChange(LocalDateTime.now())
+            tile.subtitle = fateUntil?.let { getString(R.string.status_until, moment(it)) } ?: getString(R.string.tile_fixed)
         }
         tile.updateTile()
     }

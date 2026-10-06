@@ -42,8 +42,11 @@ fun dutyIcon(duty: Duty) = when {
 fun Context.openPadla(): PendingIntent =
     PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
 
-/** Shows the global state as an ongoing notification while Padla is active, or what keeps it from screening calls. */
-fun Context.showStatus(state: GlobalState, readiness: Readiness) {
+/**
+ * Shows the global state, and until when work calls keep ringing or being rejected, as an ongoing notification while
+ * Padla is active, or what keeps it from screening calls.
+ */
+fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, readiness: Readiness) {
     val ready = readiness == Readiness.READY
     val notifications = getSystemService(NotificationManager::class.java)
     if (state.duty == Duty.INACTIVE) {
@@ -69,10 +72,10 @@ fun Context.showStatus(state: GlobalState, readiness: Readiness) {
             .setSmallIcon(dutyIcon(state.duty))
             .setContentTitle(getString(dutyName(state.duty)))
             .setContentText(
-                if (state.until == null) {
+                if (fateUntil == null) {
                     getString(if (ringing) R.string.notification_ringing else R.string.notification_rejected)
                 } else {
-                    getString(if (ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(state.until))
+                    getString(if (ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil))
                 },
             )
     }

@@ -2,11 +2,14 @@ package io.github.lechaosx.padla
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek.FRIDAY
 import java.time.DayOfWeek.MONDAY
+import java.time.DayOfWeek
 import java.time.DayOfWeek.SATURDAY
+import java.time.DayOfWeek.SUNDAY
 import java.time.DayOfWeek.THURSDAY
 import java.time.DayOfWeek.WEDNESDAY
 import java.time.LocalDateTime
@@ -35,7 +38,7 @@ class PolicyTest {
     private fun Config.toggleAt(now: LocalDateTime) = toggle(now, seen = globalState(now).duty)
 
     private fun Config.verdictFor(number: String, now: LocalDateTime, known: Boolean = false, subId: Int? = work, labels: Set<String> = emptySet()) =
-        decide(this, subId, number, Caller(known, labels), now, digitsMatch)
+        decide(this, subId, number, Caller(known, labels = labels), now, digitsMatch)
 
     private fun Config.decideFor(number: String, now: LocalDateTime, known: Boolean = false, subId: Int? = work, labels: Set<String> = emptySet()) =
         verdictFor(number, now, known, subId, labels).decision
@@ -116,6 +119,16 @@ class PolicyTest {
 
         assertEquals(Decision.BLOCKED, config.decideFor(boss, duringWork, subId = work))
         assertEquals(Decision.BLOCKED, config.decideFor(boss, duringWork, subId = mixed))
+    }
+
+    @Test
+    fun `a contact rule decides for every number of its contact`() {
+        val config = on.copy(rules = listOf(rule(Callers.Contact("jana", "Jana"), CallerKind.PERSONAL)))
+        val jana = Caller(known = true, contacts = setOf("jana"))
+
+        assertEquals(Verdict(Decision.PERSONAL, Callers.Contact("jana", "Jana")), decide(config, work, boss, jana, weekend, digitsMatch))
+        assertEquals(Verdict(Decision.PERSONAL, Callers.Contact("jana", "Jana")), decide(config, work, stranger, jana, weekend, digitsMatch))
+        assertEquals(Verdict(Decision.OFF_DUTY), config.verdictFor(boss, weekend, known = true))
     }
 
     @Test
@@ -211,6 +224,40 @@ class PolicyTest {
         assertEquals(GlobalState(Duty.OVERTIME, until = at(THURSDAY, "09:00")), overtime.globalState(evening))
         assertEquals(Decision.OVERTIME, overtime.decideFor(stranger, evening))
         assertEquals(GlobalState(Duty.WORK, until = at(THURSDAY, "17:00")), overtime.globalState(at(THURSDAY, "09:00")))
+    }
+
+    @Test
+    fun `work calls keep ringing from overtime through the next working hours`() {
+        assertEquals(at(THURSDAY, "17:00"), on.toggleAt(evening).fateChange(evening))
+    }
+
+    @Test
+    fun `work calls stay rejected from a break through the time outside working hours`() {
+        assertEquals(at(THURSDAY, "09:00"), on.toggleAt(duringWork).fateChange(duringWork))
+    }
+
+    @Test
+    fun `a pause between intervals changes the fate of work calls`() {
+        val split = on.copy(hours = schedule(block(WEDNESDAY, intervals = listOf(interval("08:00", "12:00"), interval("12:30", "16:30")))))
+
+        assertEquals(at(WEDNESDAY, "12:00"), split.fateChange(duringWork))
+        assertEquals(at(WEDNESDAY, "12:30"), split.fateChange(at(WEDNESDAY, "12:10")))
+    }
+
+    @Test
+    fun `the fate of work calls follows working hours over midnight`() {
+        val night = on.copy(hours = schedule(block(SATURDAY, intervals = listOf(interval("22:00", "02:00")))))
+
+        assertEquals(at(SUNDAY, "02:00"), night.fateChange(at(SATURDAY, "23:00")))
+        assertEquals(at(SUNDAY, "02:00"), night.toggleAt(at(SATURDAY, "20:00")).fateChange(at(SATURDAY, "20:00")))
+    }
+
+    @Test
+    fun `work calls that always ring, or while Padla is off, never change their fate`() {
+        val always = on.copy(hours = schedule(block(*DayOfWeek.entries.toTypedArray(), intervals = listOf(interval("00:00", "00:00")))))
+
+        assertNull(always.fateChange(duringWork))
+        assertNull(on.copy(enabled = false).fateChange(duringWork))
     }
 
     @Test

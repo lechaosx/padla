@@ -55,7 +55,14 @@ for technical contracts.
 - **[Explicit]** Every block of working hours keeps at least one interval. Days
   leave the schedule by deselecting them or deleting their block.
 - **[Explicit]** A section that opens an editor looks the same on every screen:
-  its heading and a preview with a chevron, and the whole section opens it.
+  its heading and a preview, and the whole section opens it.
+- **[Explicit]** Rows and sections that open another screen show no chevron.
+- **[Explicit]** Rows share one alignment on every screen: a leading mark or
+  control, the text, and a trailing mark or control are centered on one line
+  through the middle of the row.
+- **[Implicit]** The numbered rows of the list of rules align their number,
+  mark, name, and handle on the first line instead, where the line through the
+  numbers runs, as warnings make some rows tall.
 - **[Implicit]** Working hours and rules are edited in place, without a save
   step, on screens that show the resulting week.
 - **[Implicit]** Working hours are a weekly schedule in local wall-clock time.
@@ -69,9 +76,19 @@ for technical contracts.
   working hours.
 - **[Explicit]** One ordered list of caller rules applies on all Work and Mixed
   SIMs. Rules never apply on a Personal SIM and are never kept per SIM.
-- **[Explicit]** A rule applies to a number, to the contacts with a contact
-  label, to all contacts, or to unknown numbers. Withheld numbers count as
-  unknown.
+- **[Explicit]** A rule applies to a contact, to a number the user types, to
+  everyone with a contact label, to all contacts, or to unknown numbers.
+  Withheld numbers count as unknown.
+- **[Explicit]** A contact's rule applies to every number of the contact,
+  including numbers added later, and shows the contact's current name.
+- **[Explicit]** Contact labels are the labels the user keeps in their Contacts
+  app. Padla never changes them or who has them. A rule gives everyone with a
+  label one kind of caller.
+- **[Explicit]** A label is always a label of the Contacts app. Padla never
+  calls its kinds of callers, such as Work or Personal, labels.
+- **[Implicit]** The rules screen lists the Contacts app's labels in a section
+  of their own, each with the first rule for it, and adds a rule for a label
+  from there. A tag marks a label wherever a rule names one.
 - **[Explicit]** A rule says who its callers are. Work callers follow the
   working hours and a break or overtime. Work callers with own hours ring only
   during their own hours, whatever the state. Personal callers always ring.
@@ -92,33 +109,44 @@ for technical contracts.
   rule up or down with TalkBack or a keyboard.
 - **[Implicit]** A rule's drag handle opens a menu that moves it up or down.
   Dragging near the edge of the screen scrolls the list.
-- **[Explicit]** A new number rule goes to the top of the list. Any other new
-  rule goes just above the row for everyone else.
-- **[Implicit]** A new number rule starts as Personal, and any other new rule as
-  Work.
+- **[Explicit]** A new number rule goes to the top of the list. A new rule for
+  a label, all contacts, or unknown numbers goes just above the row for
+  everyone else.
+- **[Implicit]** A new contact rule goes just below the number rules at the top
+  of the list, as only a number is narrower than a contact.
+- **[Implicit]** A new number or contact rule starts as Personal, and any other
+  new rule as Work.
 - **[Explicit]** A rule that earlier rules keep from ever deciding shows a
   warning that names them.
 - **[Implicit]** The row for everyone else shows the same warning while rules
   for all contacts and for unknown numbers leave no one else. A rule's own
   screen shows its position and its warning.
 - **[Implicit]** Padla warns only where the rules and the current contacts
-  decide it: a rule for the same callers as an earlier one, a label or a
-  contact's number below all contacts, a number below a label its contact has,
-  a number no contact has below unknown numbers, and everyone else below both
-  all contacts and unknown numbers. Several earlier rules that together cover a
-  label or a number, such as two labels, do not count.
+  decide it: a rule for the same callers as an earlier one, a label, a contact,
+  or a contact's number below all contacts, a contact or its number below a
+  label the contact has, a number below its contact, a contact below a rule that
+  matches every one of its numbers, a number no contact has below unknown
+  numbers, and everyone else below both all contacts and unknown numbers.
+  Several earlier rules that together cover a label, a contact, or a number,
+  such as two labels, do not count.
 - **[Implicit]** A caller kind's mark is a rounded square, so that it never
-  reads as a round state mark. Work kinds are outlined; personal and blocked
-  callers, whom no hours decide, are filled in colors no state has.
+  reads as a round state mark.
+- **[Explicit]** The kind marks are one family in Padla's ink and error red.
+  Work kinds are outlined in ink; personal callers are filled in ink and blocked
+  callers in red, as no hours decide them.
+- **[Implicit]** The row for everyone else shows its glyph without a container,
+  so that it reads as neither a kind of caller nor a state.
 - **[Implicit]** A label rule applies to every contact label with its title, in
   any account. The list of rules marks a label rule whose title no contact label
   has.
+- **[Implicit]** The list of rules marks a contact rule whose contact is no
+  longer in the contacts.
 - **[Implicit]** All contacts and unknown numbers have at most one rule each, so
   the list offers to add them only while they have none.
 - **[Explicit]** The journal gives each call's outcome, why, and which rule
   decided, or for everyone else which SIM role did.
-- **[Implicit]** The journal calls a number's rule its own rule, as the call
-  already names the caller.
+- **[Implicit]** The journal calls the rule of a number or a contact its own
+  rule, as the call already names the caller.
 - **[Explicit]** The user can stop work calls during working hours or allow them
   outside, until the working hours next start or end. Only work callers without
   own hours follow it.
@@ -129,8 +157,11 @@ for technical contracts.
   Settings tile.
 - **[Implicit]** Each state has its own color, warm while work calls ring and
   cool while they are rejected.
-- **[Explicit]** The main screen has one on/off control, the switch at its top.
-  While Padla is off, the switch calls for attention.
+- **[Explicit]** The main screen has one on/off control, the switch beside the
+  state's name. While Padla is off, the switch calls for attention.
+- **[Implicit]** The state's name heads the main screen, without the app's name
+  above it. A long name shrinks to fit one line beside the switch, down to a
+  limit, and only then wraps between words into the same box.
 - **[Explicit]** Padla's mark is a desk-phone handset resting on its rest: the
   work phone at rest.
 - **[Explicit]** In the status-bar and tile icons, the handset rests while work
@@ -158,6 +189,15 @@ for technical contracts.
 - **[Implicit]** A long press on the tile opens Padla.
 - **[Implicit]** The status notification is silent and says what happens to
   work calls and until when.
+- **[Explicit]** "Until when" is the next moment work calls switch between
+  ringing and being rejected, across changes of state: overtime runs on into
+  the working hours after it, and a break into the time outside them. The main
+  screen, the notification, and the tile say the same.
+- **[Implicit]** When the current state ends before work calls switch, the
+  main screen also names the state, when it ends, and what follows it.
+- **[Explicit]** The main screen keeps its layout in every state: the state's
+  name has a box of one line at its largest size, so the controls below never
+  move when the state changes.
 - **[Implicit]** Dismissing the status notification hides the status-bar icon
   only until Padla next refreshes it: when the state changes, a call is
   screened, a SIM card is added or removed, or Padla is opened.

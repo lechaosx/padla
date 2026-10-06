@@ -28,7 +28,8 @@ class StorageTest {
             hours = schedule(block(SATURDAY, intervals = listOf(interval("22:00", "02:00")))),
             override = Override(Duty.OVERTIME, LocalDateTime.of(2026, 10, 6, 17, 0)),
             rules = listOf(
-                CallerRule(Callers.Number("+420 777 000 111", "Boss"), CallerKind.PERSONAL),
+                CallerRule(Callers.Number("+420 777 000 111"), CallerKind.PERSONAL),
+                CallerRule(Callers.Contact("3791r12-2C4A", "Boss"), CallerKind.BLOCKED),
                 CallerRule(Callers.Label("Work"), CallerKind.WORK_OWN_HOURS, saturdayMorning),
                 CallerRule(Callers.Contacts, CallerKind.WORK),
                 CallerRule(Callers.Unknown, CallerKind.BLOCKED),

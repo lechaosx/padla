@@ -17,15 +17,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -77,12 +76,42 @@ import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.insertionIndex
 import io.github.lechaosx.padla.moved
 
+/** A contact rule's contact as the phone has it now. */
+class RuleContact(val name: String, val numbers: List<String>)
+
+/**
+ * What the phone's contacts say about a list of rules: the contact of each contact rule by its key, missing while the
+ * contact is gone, and for each rule, and last for everyone else, the rules that keep it from ever deciding.
+ */
+class RulesCheck(val contacts: Map<String, RuleContact>, val shadows: List<List<Int>>)
+
+/** Names the [callers], with a contact's current name from [check] once it is known. */
 @Composable
-fun ruleName(callers: Callers): String = when (callers) {
+fun ruleName(callers: Callers, check: RulesCheck? = null): String = when (callers) {
     Callers.Contacts -> stringResource(R.string.group_contacts)
     Callers.Unknown -> stringResource(R.string.group_unknown)
     is Callers.Label -> stringResource(R.string.rule_label, callers.title)
-    is Callers.Number -> callers.name ?: callers.number
+    is Callers.Number -> callers.number
+    is Callers.Contact -> check?.contacts[callers.key]?.name ?: callers.name
+}
+
+/** Names the [callers] within a sentence. */
+@Composable
+private fun ruleMention(callers: Callers, check: RulesCheck): String = when (callers) {
+    Callers.Contacts -> stringResource(R.string.by_contacts)
+    Callers.Unknown -> stringResource(R.string.by_unknown)
+    is Callers.Label -> stringResource(R.string.by_label, callers.title)
+    else -> ruleName(callers, check)
+}
+
+/** Why a rule for [callers] matches no one by itself: its contact is gone or has no number, or no label has its title. */
+@Composable
+private fun missing(callers: Callers, contactLabels: List<String>?, check: RulesCheck?): String? = when {
+    callers is Callers.Label && contactLabels != null && callers.title !in contactLabels -> stringResource(R.string.label_missing)
+    callers !is Callers.Contact || check == null -> null
+    callers.key !in check.contacts -> stringResource(R.string.contact_missing)
+    check.contacts.getValue(callers.key).numbers.isEmpty() -> stringResource(R.string.contact_no_numbers)
+    else -> null
 }
 
 fun kindName(kind: CallerKind) = when (kind) {
@@ -94,7 +123,8 @@ fun kindName(kind: CallerKind) = when (kind) {
 
 /**
  * Who a caller is, as a rounded square so that it never reads as a state, which is round. Work callers, whom the
- * hours decide, are outlined; personal and blocked callers, whom no hours decide, are filled.
+ * hours decide, are outlined in ink; personal and blocked callers, whom no hours decide, are filled, in ink and in the
+ * error red.
  */
 @Composable
 fun KindMark(kind: CallerKind, size: Dp = 40.dp) {
@@ -102,7 +132,7 @@ fun KindMark(kind: CallerKind, size: Dp = 40.dp) {
     val shape = RoundedCornerShape(size * 0.3f)
     val (container, content) = when (kind) {
         CallerKind.WORK, CallerKind.WORK_OWN_HOURS -> scheme.background to scheme.onSurface
-        CallerKind.PERSONAL -> LocalPadlaColors.current.personalCaller.let { it.container to it.content }
+        CallerKind.PERSONAL -> scheme.inverseSurface to scheme.inverseOnSurface
         CallerKind.BLOCKED -> scheme.errorContainer to scheme.onErrorContainer
     }
     val icon = when (kind) {
@@ -138,18 +168,18 @@ private fun ruleEffect(rule: CallerRule): String = stringResource(
 /** The rail's center from the start of a row; the numbers sit on it and it ends in the final row's mark. */
 private val RAIL = 36.dp
 
-/** The rules that keep each rule, and last everyone else, from ever deciding, or null until they are known for [rules]. */
+/** What the contacts say about [rules], or null until it is known for them or without access to contacts. */
 @Composable
-private fun rememberShadows(rules: List<CallerRule>, contactsRead: Int, shadowsOf: suspend (List<CallerRule>) -> List<List<Int>>): List<List<Int>>? {
-    val shadows by produceState<Pair<Any, List<List<Int>>>?>(null, rules, contactsRead) { value = (rules to contactsRead) to shadowsOf(rules) }
-    return shadows?.takeIf { it.first == (rules to contactsRead) }?.second
+private fun rememberCheck(rules: List<CallerRule>, contactsRead: Int, checkOf: suspend (List<CallerRule>) -> RulesCheck?): RulesCheck? {
+    val check by produceState<Pair<Any, RulesCheck?>?>(null, rules, contactsRead) { value = (rules to contactsRead) to checkOf(rules) }
+    return check?.takeIf { it.first == (rules to contactsRead) }?.second
 }
 
 /** Says which of the [rules] keep a rule from ever deciding, or null if [by] is none. */
 @Composable
-private fun shadowText(by: List<Int>, rules: List<CallerRule>): String? = when (by.size) {
+private fun shadowText(by: List<Int>, rules: List<CallerRule>, check: RulesCheck): String? = when (by.size) {
     0 -> null
-    1 -> stringResource(R.string.shadowed_one, by[0] + 1, ruleName(rules[by[0]].callers))
+    1 -> stringResource(R.string.shadowed_one, by[0] + 1, ruleMention(rules[by[0]].callers, check))
     else -> stringResource(R.string.shadowed_two, by[0] + 1, by[1] + 1)
 }
 
@@ -160,15 +190,16 @@ private fun ruleKey(rules: List<CallerRule>, index: Int): String {
 }
 
 /**
- * The rules in the order Padla checks them, ending in everyone else, whom the SIM decides. A rule that earlier rules
- * always pre-empt shows which ones, as [shadowsOf] finds them with the contacts as read [contactsRead].
+ * The rules in the order Padla checks them, ending in everyone else, whom the SIM decides, and then the [contactLabels]
+ * of the Contacts app with their rules. A rule that earlier rules always pre-empt shows which ones, as [checkOf] finds
+ * them with the contacts as read [contactsRead].
  */
 @Composable
 fun RulesScreen(
     config: Config,
-    contactLabels: List<String>,
+    contactLabels: List<String>?,
     contactsRead: Int,
-    shadowsOf: suspend (List<CallerRule>) -> List<List<Int>>,
+    checkOf: suspend (List<CallerRule>) -> RulesCheck?,
     update: ((Config) -> Config) -> Unit,
     onRule: (Int) -> Unit,
     onAdd: (CallerRule) -> Unit,
@@ -176,13 +207,12 @@ fun RulesScreen(
     onBack: () -> Unit,
 ) {
     var adding by remember { mutableStateOf(false) }
-    var choosingLabel by remember { mutableStateOf(false) }
     // While a rule is dragged, the list shows the order it would get, and the stored rules change on the drop.
     var shown by remember(config.rules) { mutableStateOf(config.rules) }
     var dragged by remember { mutableStateOf<String?>(null) }
     var draggedFrom by remember { mutableIntStateOf(0) }
     var offset by remember { mutableFloatStateOf(0f) }
-    val shadows = rememberShadows(shown, contactsRead, shadowsOf)
+    val check = rememberCheck(shown, contactsRead, checkOf)
     val list = rememberLazyListState()
 
     fun drag(delta: Float) {
@@ -250,10 +280,11 @@ fun RulesScreen(
             RuleRow(
                 number = index + 1,
                 rule = rule,
+                name = ruleName(rule.callers, check),
                 first = index == 0,
                 lifted = lifted,
-                missing = (rule.callers as? Callers.Label)?.title?.let { it !in contactLabels } == true,
-                shadow = shadows?.let { shadowText(it[index], shown) },
+                missing = missing(rule.callers, contactLabels, check),
+                shadow = check?.let { shadowText(it.shadows[index], shown, it) },
                 onClick = { onRule(index) },
                 onMove = if (shown.size > 1) {
                     { to -> update { it.copy(rules = it.rules.moved(index, to)) } }
@@ -274,16 +305,15 @@ fun RulesScreen(
         item(key = "everyone") {
             EveryoneElse(
                 connected = shown.isNotEmpty(),
-                shadow = shadows?.let { shadowText(it.last(), shown) },
+                shadow = check?.let { shadowText(it.shadows.last(), shown, it) },
             )
         }
         item(key = "add") {
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp)) {
                 Text(stringResource(R.string.add_rule), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    AddButton(R.drawable.ic_person, stringResource(R.string.add_from_contacts), onPickContact)
+                    AddButton(R.drawable.ic_person, stringResource(R.string.add_contact), onPickContact)
                     AddButton(R.drawable.ic_keyboard, stringResource(R.string.add_number)) { adding = true }
-                    AddButton(R.drawable.ic_add, stringResource(R.string.add_label)) { choosingLabel = true }
                     if (shown.none { it.callers == Callers.Contacts }) {
                         AddButton(R.drawable.ic_add, stringResource(R.string.group_contacts)) { onAdd(CallerRule(Callers.Contacts, CallerKind.WORK)) }
                     }
@@ -293,6 +323,9 @@ fun RulesScreen(
                 }
             }
         }
+        item(key = "labels") {
+            ContactLabels(contactLabels, shown, onRule = onRule) { onAdd(CallerRule(Callers.Label(it), CallerKind.WORK)) }
+        }
     }
     if (adding) {
         NumberDialog(stringResource(R.string.add_number), "", onDismiss = { adding = false }) {
@@ -300,11 +333,55 @@ fun RulesScreen(
             adding = false
         }
     }
-    if (choosingLabel) {
-        val taken = shown.mapNotNull { (it.callers as? Callers.Label)?.title }
-        LabelDialog(contactLabels.filter { it !in taken }, onDismiss = { choosingLabel = false }) {
-            onAdd(CallerRule(Callers.Label(it), CallerKind.WORK))
-            choosingLabel = false
+}
+
+/**
+ * The labels of the Contacts app, which the user keeps there and Padla only reads, each with the first rule for it or a
+ * way to add one.
+ */
+@Composable
+private fun ContactLabels(labels: List<String>?, rules: List<CallerRule>, onRule: (Int) -> Unit, onAdd: (String) -> Unit) {
+    Column(Modifier.padding(top = 16.dp)) {
+        HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        Text(
+            stringResource(R.string.labels_title),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp).semantics { heading() },
+        )
+        Text(
+            stringResource(if (labels?.isEmpty() == true) R.string.labels_none else R.string.labels_intro),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 8.dp),
+        )
+        labels?.forEach { title ->
+            val index = rules.indexOfFirst { it.callers == Callers.Label(title) }
+            val rule = rules.getOrNull(index)
+            MarkRow(
+                leading = {
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(R.drawable.ic_label), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                    }
+                },
+                trailing = {
+                    if (rule != null) {
+                        KindMark(rule.kind, 24.dp)
+                    } else {
+                        Icon(painterResource(R.drawable.ic_add), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { if (rule != null) onRule(index) else onAdd(title) }
+                    .padding(start = 16.dp, end = 24.dp, top = 6.dp, bottom = 6.dp),
+            ) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (rule != null) stringResource(R.string.label_rule, index + 1, stringResource(kindName(rule.kind))) else stringResource(R.string.label_no_rule),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -325,16 +402,18 @@ private fun Modifier.rail(color: Color, first: Boolean): Modifier = drawBehind {
 }
 
 /**
- * A rule at its [number] in the order with its callers, its kind and effect, and why it may never decide: a [missing]
- * label or the [shadow] of earlier rules. The handle reorders it by dragging, or by a menu that moves it within [count].
+ * A rule at its [number] in the order with the [name] of its callers, its kind and effect, and why it may never decide:
+ * its [missing] label or contact, or the [shadow] of earlier rules. The handle reorders it by dragging, or by a menu that
+ * moves it within [count].
  */
 @Composable
 private fun RuleRow(
     number: Int,
     rule: CallerRule,
+    name: String,
     first: Boolean,
     lifted: Boolean,
-    missing: Boolean,
+    missing: String?,
     shadow: String?,
     count: Int,
     onClick: () -> Unit,
@@ -344,7 +423,6 @@ private fun RuleRow(
     onDragEnd: () -> Unit,
     modifier: Modifier,
 ) {
-    val name = ruleName(rule.callers)
     val dim = if (shadow != null) 0.55f else 1f
     Row(
         modifier
@@ -380,9 +458,18 @@ private fun RuleRow(
         Box(Modifier.padding(start = 8.dp).alpha(dim)) { KindMark(rule.kind) }
         Column(Modifier.weight(1f).padding(start = 14.dp, top = 2.dp)) {
             Column(Modifier.alpha(dim)) {
-                Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                (rule.callers as? Callers.Number)?.takeIf { it.name != null }?.let {
-                    Text(it.number, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val label = rule.callers as? Callers.Label
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (label != null) {
+                        Icon(painterResource(R.drawable.ic_label), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 6.dp).size(18.dp))
+                    }
+                    Text(
+                        label?.title ?: name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { contentDescription = name },
+                    )
                 }
                 Text(
                     ruleEffect(rule),
@@ -391,7 +478,7 @@ private fun RuleRow(
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
-            if (missing) Warning(stringResource(R.string.label_missing))
+            if (missing != null) Warning(missing)
             if (shadow != null) Warning(shadow)
         }
         if (onMove != null) {
@@ -468,12 +555,8 @@ private fun EveryoneElse(connected: Boolean, shadow: String?) {
         ) {
             Column(Modifier.padding(start = 16.dp, end = 28.dp, top = 14.dp, bottom = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(32.dp).background(MaterialTheme.colorScheme.onSurfaceVariant, RoundedCornerShape(10.dp)),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_everyone), null, tint = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.size(20.dp))
-                    }
+                    // A bare glyph, as a container would read as a fifth kind of caller or, round, as a state.
+                    Icon(painterResource(R.drawable.ic_everyone), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(32.dp))
                     Column(Modifier.padding(start = 20.dp)) {
                         Text(stringResource(R.string.everyone_else), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                         Text(stringResource(R.string.everyone_else_summary), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -495,8 +578,11 @@ private fun SimDefault(icon: Int, sim: String, kind: CallerKind) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
         Icon(painterResource(icon), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
         Text(sim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(start = 8.dp))
-        KindMark(kind, 24.dp)
-        Text(stringResource(kindName(kind)), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp))
+        // Equal halves put the kind marks of both rows on one column, whatever the length of the names.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).padding(start = 8.dp)) {
+            KindMark(kind, 24.dp)
+            Text(stringResource(kindName(kind)), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp))
+        }
     }
 }
 
@@ -515,24 +601,25 @@ fun RuleScreen(
     config: Config,
     index: Int,
     contactsRead: Int,
-    shadowsOf: suspend (List<CallerRule>) -> List<List<Int>>,
+    checkOf: suspend (List<CallerRule>) -> RulesCheck?,
     update: ((Config) -> Config) -> Unit,
     onHours: (Int) -> Unit,
     onBack: () -> Unit,
 ) {
     val rule = config.rules.getOrNull(index) ?: return
-    val shadow = rememberShadows(config.rules, contactsRead, shadowsOf)?.let { shadowText(it[index], config.rules) }
-    val position = stringResource(R.string.rule_position, index + 1, config.rules.size)
+    val check = rememberCheck(config.rules, contactsRead, checkOf)
+    val shadow = check?.let { shadowText(it.shadows[index], config.rules, it) }
     val number = rule.callers as? Callers.Number
     var editing by remember { mutableStateOf(false) }
-    val source = when (rule.callers) {
-        is Callers.Number -> number?.number?.takeIf { number.name != null }
-        is Callers.Label -> stringResource(R.string.source_label)
-        Callers.Contacts -> stringResource(R.string.source_contacts)
-        Callers.Unknown -> stringResource(R.string.source_unknown)
+    val (glyph, source) = when (val callers = rule.callers) {
+        is Callers.Number -> null to null
+        is Callers.Contact -> R.drawable.ic_person to stringResource(R.string.source_contact)
+        is Callers.Label -> R.drawable.ic_label to stringResource(R.string.source_label)
+        Callers.Contacts -> null to stringResource(R.string.source_contacts)
+        Callers.Unknown -> null to stringResource(R.string.source_unknown)
     }
     ScreenScaffold(
-        ruleName(rule.callers),
+        (rule.callers as? Callers.Label)?.title ?: ruleName(rule.callers, check),
         onBack,
         actions = {
             if (number != null) {
@@ -547,10 +634,30 @@ fun RuleScreen(
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Text(
-                    listOfNotNull(position, source).joinToString("\n"),
+                    stringResource(R.string.rule_position, index + 1, config.rules.size),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (source != null) {
+                    Row(Modifier.padding(top = 4.dp)) {
+                        if (glyph != null) {
+                            Icon(painterResource(glyph), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 1.dp, end = 8.dp).size(20.dp))
+                        }
+                        Column {
+                            Text(source, style = MaterialTheme.typography.bodyLarge)
+                            val contact = (rule.callers as? Callers.Contact)?.let { check?.contacts[it.key] }
+                            if (contact != null && contact.numbers.isNotEmpty()) {
+                                Text(
+                                    contact.numbers.joinToString("\n"),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 2.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                missing(rule.callers, null, check)?.let { Warning(it) }
                 if (shadow != null) Warning(shadow)
             }
         }
@@ -566,24 +673,24 @@ fun RuleScreen(
                             update { it.withRule(index) { rule -> rule.copy(kind = kind) } }
                         },
                     ) {
-                        Row(Modifier.padding(start = 8.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
-                            RadioButton(selected, onClick = null, modifier = Modifier.padding(horizontal = 8.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(stringResource(kindName(kind)), style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    stringResource(
-                                        when (kind) {
-                                            CallerKind.WORK -> R.string.kind_work_summary
-                                            CallerKind.WORK_OWN_HOURS -> R.string.kind_work_own_hours_summary
-                                            CallerKind.PERSONAL -> R.string.kind_personal_summary
-                                            CallerKind.BLOCKED -> R.string.kind_blocked_summary
-                                        },
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Box(Modifier.padding(start = 12.dp)) { KindMark(kind, 32.dp) }
+                        MarkRow(
+                            leading = { RadioButton(selected, onClick = null, modifier = Modifier.padding(start = 8.dp)) },
+                            trailing = { KindMark(kind, 32.dp) },
+                            modifier = Modifier.padding(start = 8.dp, end = 16.dp, top = 13.dp, bottom = 13.dp),
+                        ) {
+                            Text(stringResource(kindName(kind)), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(
+                                    when (kind) {
+                                        CallerKind.WORK -> R.string.kind_work_summary
+                                        CallerKind.WORK_OWN_HOURS -> R.string.kind_work_own_hours_summary
+                                        CallerKind.PERSONAL -> R.string.kind_personal_summary
+                                        CallerKind.BLOCKED -> R.string.kind_blocked_summary
+                                    },
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
@@ -624,31 +731,6 @@ fun NumberDialog(title: String, initial: String, onDismiss: () -> Unit, allowEmp
         confirmButton = {
             TextButton({ onConfirm(number.trim()) }, enabled = allowEmpty || number.isNotBlank()) { Text(stringResource(android.R.string.ok)) }
         },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },
-    )
-}
-
-@Composable
-private fun LabelDialog(labels: List<String>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_label)) },
-        text = {
-            if (labels.isEmpty()) {
-                Text(stringResource(R.string.labels_none))
-            } else {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    labels.forEach { label ->
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.fillMaxWidth().clickable { onPick(label) }.padding(vertical = 14.dp),
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {},
         dismissButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     )
 }

@@ -40,6 +40,22 @@ fun Config.globalState(now: LocalDateTime): GlobalState {
 }
 
 /**
+ * The next moment at which work calls switch between ringing and being rejected, or null if they never do. An override
+ * ends in a state of the schedule, and those alternate, so this passes at most two changes of state.
+ */
+fun Config.fateChange(now: LocalDateTime): LocalDateTime? {
+    val state = globalState(now)
+    if (state.duty == Duty.INACTIVE) return null
+    var until = state.until
+    while (until != null) {
+        val next = globalState(until)
+        if (next.duty.ringing != state.duty.ringing) return until
+        until = next.until
+    }
+    return null
+}
+
+/**
  * Switches Padla on, takes a break or starts overtime until the schedule's next transition, or cancels an
  * active override. Does nothing unless the global state is still [seen], so a stale control never acts on a newer state.
  */

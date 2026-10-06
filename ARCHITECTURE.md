@@ -64,11 +64,16 @@ to find implementation and verification details.
 
 - **[Implicit]** The schedule, the global state, and the screening decision are
   pure Kotlin without Android types, so JVM unit tests cover them. Callers pass
-  in the current time, whether the caller is a contact, the caller's contact
-  labels, and the number matcher.
+  in the current time, whether the caller is a contact, which contact rules'
+  contacts have the caller's number, the caller's contact labels, and the number
+  matcher.
 - **[Implicit]** The global state and when it next changes are one computation
   from the configuration and the current time. Every surface that shows the
   state reads it and re-reads it at that change.
+- **[Implicit]** Until when work calls keep ringing or being rejected follows
+  the global state through its changes until one flips that, so it needs no
+  stored data. The tile computes it when it updates, beside the state the last
+  refresh stored.
 - **[Implicit]** Times are local wall-clock values, including an override's end,
   so the schedule follows the phone's time zone and daylight saving time.
 - **[Explicit]** SIM roles are stored by subscription ID. Telephony keeps one
@@ -86,14 +91,24 @@ to find implementation and verification details.
 - **[Implicit]** Numbers match with `PhoneNumberUtils.areSamePhoneNumber`, using
   the country of the SIM the call arrives on and falling back to the network's
   country.
+- **[Implicit]** A contact rule stores the contact's lookup key, and its name
+  for when the contact cannot be read. The Contacts provider resolves the key to
+  the contact as it is now, also after the contact is joined with another or
+  split, when its ID and its own lookup key change.
 - **[Implicit]** During screening, a contacts lookup of the caller's number
-  decides whether the caller is a contact and supplies the name for the journal.
-  The caller's contact labels are looked up only while a label rule exists.
+  finds every contact with it: whether the caller is a contact, the name for the
+  journal, and which contact rules match. A rule matches a contact with its
+  stored lookup key, and the provider resolves only the keys that none of these
+  contacts has, as after a join or split. The labels of those contacts are
+  looked up only while a label rule exists.
 - **[Implicit]** Finding rules that never decide uses the rule matching of
-  screening and looks up each number rule's contact and labels as a call from
-  that number would. Without a call there is no SIM, so it compares numbers in
-  the network's country, where screening uses the country of the SIM the call
-  arrives on.
+  screening. It looks up each number rule's contacts and labels as a call from
+  that number would, and checks a contact rule as calls from each of the
+  contact's current numbers. Without a call there is no SIM, so it compares
+  numbers in the network's country, where screening uses the country of the SIM
+  the call arrives on.
+- **[Implicit]** Without access to contacts, the rules screen marks no rule as
+  never deciding and no label or contact as missing, as it cannot tell.
 - **[Implicit]** Finding rules that never decide runs off the main thread, as
   it queries contacts, and runs again when the rules change or the app returns
   to the foreground, as contacts may have changed.

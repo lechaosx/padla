@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -30,10 +32,10 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -49,7 +51,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -65,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -75,7 +81,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -93,6 +102,7 @@ import io.github.lechaosx.padla.Sim
 import io.github.lechaosx.padla.SimCard
 import io.github.lechaosx.padla.SimCards
 import io.github.lechaosx.padla.dutyName
+import io.github.lechaosx.padla.fateChange
 import io.github.lechaosx.padla.globalState
 import io.github.lechaosx.padla.ringing
 import io.github.lechaosx.padla.simCards
@@ -101,6 +111,8 @@ import io.github.lechaosx.padla.slotName
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDateTime
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 private const val RECENT_CALLS = 3
 
@@ -265,7 +277,7 @@ private fun SimCards(cards: SimCards, removedShown: Boolean, onRemovedShown: (Bo
                     modifier = Modifier.weight(1f),
                 )
                 Icon(
-                    painterResource(R.drawable.ic_chevron),
+                    painterResource(R.drawable.ic_expand),
                     null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.rotate(if (removedShown) 270f else 90f),
@@ -305,15 +317,23 @@ private fun Hero(
         val accent = LocalPadlaColors.current.work
         val glow = if (attention) pulse() else null
         val padla = stringResource(R.string.app_name)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.toggleable(config.enabled, enabled = switchEnabled, role = Role.Switch, onValueChange = onEnabled)
-                .semantics { contentDescription = padla },
-        ) {
-            Text(padla, style = MaterialTheme.typography.titleLarge, color = content, modifier = Modifier.weight(1f))
+        var nameSize by remember { mutableFloatStateOf(0f) }
+        // One line at the largest size, so that whatever the name, everything below it stays in place.
+        val nameHeight = with(LocalDensity.current) { (StateNameStyle.fontSize * StateNameStyle.lineHeight.value).toDp() }
+        Row(Modifier.padding(top = 16.dp)) {
+            Box(Modifier.weight(1f).height(nameHeight).alignBy(FirstBaseline), contentAlignment = Alignment.BottomStart) {
+                Text(
+                    stringResource(R.string.state_name, stringResource(if (config.enabled && readiness != Readiness.READY) R.string.status_not_screening else dutyName(state.duty))),
+                    style = StateNameStyle,
+                    color = content,
+                    maxLines = 2,
+                    autoSize = StateNameSize(min = 24.sp, wrap = 48.sp, max = StateNameStyle.fontSize),
+                    onTextLayout = { nameSize = with(it.layoutInput.density) { it.layoutInput.style.fontSize.toPx() } },
+                )
+            }
             Switch(
                 checked = config.enabled,
-                onCheckedChange = null,
+                onCheckedChange = onEnabled,
                 enabled = switchEnabled,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = colors.container,
@@ -326,52 +346,57 @@ private fun Hero(
                     disabledUncheckedTrackColor = Color.Transparent,
                     disabledUncheckedBorderColor = content.copy(alpha = 0.3f),
                 ),
-                modifier = Modifier.padding(vertical = 8.dp).drawBehind {
-                    if (glow != null) {
-                        val spread = 4.dp.toPx()
-                        drawRoundRect(
-                            accent.container.copy(alpha = glow.value),
-                            topLeft = Offset(-spread, -spread),
-                            size = Size(size.width + 2 * spread, size.height + 2 * spread),
-                            cornerRadius = CornerRadius(size.height / 2 + spread),
-                            style = Stroke(3.dp.toPx()),
-                        )
-                    }
-                },
+                modifier = Modifier
+                    .padding(start = 12.dp)
+                    // Centers the switch on the capitals of the name's first line, which reach 0.8 em above its baseline.
+                    .alignBy { it.measuredHeight / 2 + (nameSize * 0.4f).roundToInt() }
+                    .semantics { contentDescription = padla }
+                    .drawBehind {
+                        if (glow != null) {
+                            val spread = 4.dp.toPx()
+                            // The switch's touch target is taller than its track, which the ring follows.
+                            val track = 32.dp.toPx()
+                            drawRoundRect(
+                                accent.container.copy(alpha = glow.value),
+                                topLeft = Offset(-spread, (size.height - track) / 2 - spread),
+                                size = Size(size.width + 2 * spread, track + 2 * spread),
+                                cornerRadius = CornerRadius(track / 2 + spread),
+                                style = Stroke(3.dp.toPx()),
+                            )
+                        }
+                    },
             )
         }
-        Text(
-            stringResource(R.string.state_name, stringResource(if (config.enabled && readiness != Readiness.READY) R.string.status_not_screening else dutyName(state.duty))),
-            style = StateNameStyle,
-            color = content,
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 40.sp, maxFontSize = StateNameStyle.fontSize),
-            modifier = Modifier.padding(top = 20.dp),
-        )
+        val fateUntil = config.fateChange(now)
         val fate = when {
             state.duty == Duty.INACTIVE -> stringResource(R.string.status_inactive_summary)
-            state.until == null -> stringResource(if (state.duty.ringing) R.string.notification_ringing else R.string.notification_rejected)
-            else -> stringResource(
-                if (state.duty.ringing) R.string.notification_ringing_until else R.string.notification_rejected_until,
-                moment(state.until),
-            )
+            fateUntil == null -> stringResource(if (state.duty.ringing) R.string.notification_ringing else R.string.notification_rejected)
+            else -> stringResource(if (state.duty.ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil))
         }
-        Text(fate, style = MaterialTheme.typography.titleMedium, color = content, modifier = Modifier.padding(top = 8.dp, end = 8.dp))
         val context = when {
-            state.duty != Duty.INACTIVE -> stringResource(
-                when (state.duty) {
-                    Duty.WORK -> R.string.duty_work_summary
-                    Duty.BREAK -> R.string.duty_break_summary
-                    Duty.OFF -> R.string.duty_off_summary
-                    else -> R.string.duty_overtime_summary
-                },
+            state.duty != Duty.INACTIVE && state.until != null && state.until != fateUntil -> stringResource(
+                R.string.state_until_then,
+                stringResource(dutyName(state.duty)),
+                moment(state.until),
+                stringResource(if (config.globalState(state.until).duty == Duty.WORK) R.string.then_work else R.string.then_off),
             )
+            state.duty == Duty.WORK || state.duty == Duty.BREAK -> stringResource(R.string.duty_work_summary)
+            state.duty == Duty.OFF || state.duty == Duty.OVERTIME -> stringResource(R.string.duty_off_summary)
             readiness == Readiness.SETUP -> stringResource(R.string.inactive_setup)
             readiness == Readiness.NO_SIM -> stringResource(R.string.inactive_no_sim)
             readiness == Readiness.NO_WORK_SIM -> stringResource(R.string.inactive_no_work_sim)
             else -> stringResource(R.string.master_summary)
         }
-        Text(context, style = MaterialTheme.typography.bodyMedium, color = content.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp, end = 8.dp))
+        val type = MaterialTheme.typography
+        // Room for two lines of each text, the most any state takes, keeps the button and the day in place across states.
+        // Text scales a line's height with its font size, which nonlinear font scaling enlarges less than the line height.
+        val textHeight = with(LocalDensity.current) {
+            listOf(type.titleMedium, type.bodyMedium).sumOf { ceil(it.fontSize.toPx() * it.lineHeight.value / it.fontSize.value * 2.0) }.toFloat().toDp()
+        } + 10.dp
+        Column(Modifier.heightIn(min = textHeight).padding(end = 8.dp)) {
+            Text(fate, style = type.titleMedium, color = content, modifier = Modifier.padding(top = 8.dp))
+            Text(context, style = type.bodyMedium, color = content.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp))
+        }
 
         val action = when (state.duty) {
             Duty.INACTIVE -> null
@@ -419,6 +444,23 @@ private fun Hero(
     }
 }
 
+/**
+ * The largest size from [max] down to [wrap] at which the text fits its box on one line, or else the largest size from
+ * [wrap] down to [min] at which it fits the box and wraps only between words.
+ */
+private data class StateNameSize(val min: TextUnit, val wrap: TextUnit, val max: TextUnit) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        var size = max.value
+        while (size > min.value) {
+            val layout = performLayout(constraints, text, size.sp)
+            val fits = if (size > wrap.value) layout.lineCount == 1 else (0 until layout.lineCount - 1).all { text[layout.getLineEnd(it) - 1].isWhitespace() }
+            if (fits && !layout.hasVisualOverflow) return size.sp
+            size -= 2
+        }
+        return min
+    }
+}
+
 /** A slow glow for an element that waits for the user, steady when the system turns animations off; read it while drawing. */
 @Composable
 private fun pulse(): State<Float> {
@@ -428,15 +470,22 @@ private fun pulse(): State<Float> {
 
 @Composable
 fun Entry(title: String, onClick: () -> Unit, content: @Composable () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 20.dp, end = 12.dp, top = 18.dp, bottom = 18.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            content()
-        }
-        Icon(painterResource(R.drawable.ic_chevron), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 12.dp))
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 18.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        content()
+    }
+}
+
+/**
+ * A [leading] mark or control, a block of [text], and a [trailing] one, centered on one line through the middle of the
+ * row, so that rows of any number of text lines line up with each other.
+ */
+@Composable
+fun MarkRow(leading: @Composable () -> Unit, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}, text: @Composable ColumnScope.() -> Unit) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        leading()
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp), content = text)
+        trailing()
     }
 }
 
@@ -499,18 +548,14 @@ private fun SetupSteps(
                     val context = LocalContext.current
                     newSims.forEach { sim ->
                         val card = stored.find { it.subId == sim.subId }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        MarkRow(
+                            leading = { SimMark(null) },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onSim(sim.subId) },
                         ) {
-                            SimMark(null)
-                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                Text(context.simName(sim, card), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if ((sim.number ?: card?.number) != null) {
-                                    Text(context.slotName(sim), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                            Text(context.simName(sim, card), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if ((sim.number ?: card?.number) != null) {
+                                Text(context.slotName(sim), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Icon(painterResource(R.drawable.ic_chevron), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                 }

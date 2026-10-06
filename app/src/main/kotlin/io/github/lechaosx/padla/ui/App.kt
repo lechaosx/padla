@@ -6,7 +6,7 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
-import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.Groups
 import android.net.Uri
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
@@ -37,7 +37,6 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
-import io.github.lechaosx.padla.Caller
 import io.github.lechaosx.padla.CallerKind
 import io.github.lechaosx.padla.CallerRule
 import io.github.lechaosx.padla.Callers
@@ -46,9 +45,12 @@ import io.github.lechaosx.padla.Journal
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.config
+import io.github.lechaosx.padla.caller
 import io.github.lechaosx.padla.contact
+import io.github.lechaosx.padla.contactsWith
 import io.github.lechaosx.padla.journal
 import io.github.lechaosx.padla.labels
+import io.github.lechaosx.padla.numbers
 import io.github.lechaosx.padla.toggle
 import io.github.lechaosx.padla.unreachable
 import io.github.lechaosx.padla.updateConfig
@@ -81,9 +83,9 @@ data class SimDetail(val subId: Int) : NavKey
 @Serializable
 data object Calls : NavKey
 
-/** The titles of the contact labels (groups) on the phone. */
-private fun Context.contactLabels(): List<String> {
-    if (checkSelfPermission(READ_CONTACTS) != PERMISSION_GRANTED) return emptyList()
+/** The titles of the contact labels (groups) on the phone, or null without access to contacts. */
+private fun Context.contactLabels(): List<String>? {
+    if (checkSelfPermission(READ_CONTACTS) != PERMISSION_GRANTED) return null
     return contentResolver.query(Groups.CONTENT_URI, arrayOf(Groups.TITLE), "${Groups.DELETED} = 0 AND ${Groups.AUTO_ADD} = 0", null, null)
         ?.use { buildList { while (it.moveToNext()) it.getString(0)?.let(::add) } }.orEmpty()
         .distinct()
@@ -142,16 +144,24 @@ fun PadlaApp() {
     var notificationsDenied by rememberSaveable { mutableStateOf(false) }
     val notificationRequest = rememberLauncherForActivityResult(RequestPermission()) { granted -> notificationsDenied = !granted }
 
-    // Contact lookups would block the main thread, so the rules that never decide are found on the IO dispatcher.
-    val callers = remember(contactsRead) { ConcurrentHashMap<String, Caller>() }
+    // Contact lookups would block the main thread, so the rules are checked on the IO dispatcher.
+    val byNumber = remember(contactsRead) { ConcurrentHashMap<String, Pair<Set<Long>, Set<String>>>() }
     val country = remember { context.getSystemService(TelephonyManager::class.java).networkCountryIso }
-    val shadowsOf: suspend (List<CallerRule>) -> List<List<Int>> = { rules ->
-        withContext(Dispatchers.IO) {
-            unreachable(
+    val checkOf: suspend (List<CallerRule>) -> RulesCheck? = { rules ->
+        if (context.checkSelfPermission(READ_CONTACTS) != PERMISSION_GRANTED) null else withContext(Dispatchers.IO) {
+            val found = rules.mapNotNull { (it.callers as? Callers.Contact)?.key }.distinct().mapNotNull { key -> context.contact(key)?.let { key to it } }.toMap()
+            val contacts = found.mapValues { (_, contact) -> RuleContact(contact.name, context.numbers(contact.id)) }
+            val ruleIds = found.mapValues { it.value.id }
+            val shadows = unreachable(
                 rules,
-                { number -> callers.getOrPut(number) { context.contact(number)?.let { Caller(true, context.labels(it.id)) } ?: Caller(false) } },
+                { number ->
+                    val (ids, labels) = byNumber.getOrPut(number) { context.contactsWith(number).map { it.id }.toSet().let { it to context.labels(it) } }
+                    caller(ids, labels, ruleIds)
+                },
+                { key -> contacts[key]?.numbers.orEmpty() },
                 { a, b -> PhoneNumberUtils.areSamePhoneNumber(a, b, country) },
             )
+            RulesCheck(contacts, shadows)
         }
     }
 
@@ -169,8 +179,8 @@ fun PadlaApp() {
     }
     val pickContact = rememberLauncherForActivityResult(StartActivityForResult()) { result ->
         val uri = result.data?.data ?: return@rememberLauncherForActivityResult
-        context.contentResolver.query(uri, arrayOf(Phone.NUMBER, Phone.DISPLAY_NAME), null, null, null)?.use {
-            if (it.moveToFirst()) addRule(CallerRule(Callers.Number(it.getString(0), it.getString(1)), CallerKind.PERSONAL))
+        context.contentResolver.query(uri, arrayOf(Contacts.LOOKUP_KEY, Contacts.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) addRule(CallerRule(Callers.Contact(it.getString(0), it.getString(1).orEmpty()), CallerKind.PERSONAL))
         }
     }
 
@@ -227,16 +237,16 @@ fun PadlaApp() {
                     config = loaded,
                     contactLabels = contactLabels,
                     contactsRead = contactsRead,
-                    shadowsOf = shadowsOf,
+                    checkOf = checkOf,
                     update = ::update,
                     onRule = { backStack.add(RuleDetail(it)) },
                     onAdd = ::addRule,
-                    onPickContact = { pickContact.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI)) },
+                    onPickContact = { pickContact.launch(Intent(Intent.ACTION_PICK, Contacts.CONTENT_URI)) },
                     onBack = { backStack.remove(key) },
                 )
             }
             entry<RuleDetail> { key ->
-                RuleScreen(loaded, key.index, contactsRead, shadowsOf, ::update, onHours = { backStack.add(Hours(it)) }, onBack = { backStack.remove(key) })
+                RuleScreen(loaded, key.index, contactsRead, checkOf, ::update, onHours = { backStack.add(Hours(it)) }, onBack = { backStack.remove(key) })
             }
             entry<SimDetail> { key ->
                 SimScreen(loaded, setup.sims, key.subId, ::update, onBack = { backStack.remove(key) })

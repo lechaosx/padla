@@ -134,26 +134,34 @@ class ScreenRenders(private val variant: String) {
         HomeScreen(CONFIG.copy(sims = CONFIG.sims + REMOVED), CALLS, SETUP, TUESDAY_MORNING, false, false, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
-    @Test fun rules() = render("rules", full = true) { RulesScreen(CONFIG, LABELS, 0, SHADOWS, {}, {}, {}, {}, {}) }
+    @Test fun rules() = render("rules", full = true) { RulesScreen(CONFIG, LABELS, 0, CHECK, {}, {}, {}, {}, {}) }
 
     @Test fun rulesMany() = render("rules-many", full = true) {
         val more = (1..5).map { CallerRule(Callers.Number("+420 777 000 10$it"), CallerKind.PERSONAL) }
-        RulesScreen(CONFIG.copy(rules = more + CONFIG.rules), LABELS, 0, SHADOWS, {}, {}, {}, {}, {})
+        RulesScreen(CONFIG.copy(rules = more + CONFIG.rules + CallerRule(Callers.Contact("gone", "Pavel Malý"), CallerKind.BLOCKED) + CallerRule(Callers.Contact("eva", "Eva Malá"), CallerKind.WORK)), LABELS, 0, CHECK, {}, {}, {}, {}, {})
     }
 
-    @Test fun rulesNone() = render("rules-none") { RulesScreen(CONFIG.copy(rules = emptyList()), emptyList(), 0, SHADOWS, {}, {}, {}, {}, {}) }
+    @Test fun rulesNone() = render("rules-none") { RulesScreen(CONFIG.copy(rules = emptyList()), emptyList(), 0, CHECK, {}, {}, {}, {}, {}) }
 
-    @Test fun rulePersonal() = render("rule-1-personal") { RuleScreen(CONFIG, 0, 0, SHADOWS, {}, {}, {}) }
+    @Test fun ruleContact() = render("rule-1-contact") { RuleScreen(CONFIG, 0, 0, CHECK, {}, {}, {}) }
 
-    @Test fun ruleOwnHours() = render("rule-2-own-hours") { RuleScreen(CONFIG, 1, 0, SHADOWS, {}, {}, {}) }
+    @Test fun ruleNumber() = render("rule-2-number-own-hours") { RuleScreen(CONFIG, 1, 0, CHECK, {}, {}, {}) }
 
-    @Test fun ruleBlocked() = render("rule-3-blocked") { RuleScreen(CONFIG, 2, 0, SHADOWS, {}, {}, {}) }
+    @Test fun ruleBlocked() = render("rule-3-number-blocked") { RuleScreen(CONFIG, 2, 0, CHECK, {}, {}, {}) }
 
-    @Test fun ruleWork() = render("rule-4-work") { RuleScreen(CONFIG, 3, 0, SHADOWS, {}, {}, {}) }
+    @Test fun ruleLabel() = render("rule-4-label") { RuleScreen(CONFIG, 3, 0, CHECK, {}, {}, {}) }
 
-    @Test fun ruleShadowed() = render("rule-6-shadowed") { RuleScreen(CONFIG, 5, 0, SHADOWS, {}, {}, {}) }
+    @Test fun ruleContactShadowed() = render("rule-5-contact-shadowed") { RuleScreen(CONFIG, 4, 0, CHECK, {}, {}, {}) }
 
-    @Test fun ruleUnknown() = render("rule-7-unknown") { RuleScreen(CONFIG, 6, 0, SHADOWS, {}, {}, {}) }
+    @Test fun ruleContacts() = render("rule-6-all-contacts") { RuleScreen(CONFIG, 5, 0, CHECK, {}, {}, {}) }
+
+    @Test fun ruleLabelShadowed() = render("rule-7-label-shadowed") { RuleScreen(CONFIG, 6, 0, CHECK, {}, {}, {}) }
+
+    @Test fun ruleUnknown() = render("rule-8-unknown") { RuleScreen(CONFIG, 7, 0, CHECK, {}, {}, {}) }
+
+    @Test fun ruleContactGone() = render("rule-9-contact-gone") {
+        RuleScreen(CONFIG.copy(rules = CONFIG.rules + CallerRule(Callers.Contact("gone", "Pavel Malý"), CallerKind.BLOCKED)), 8, 0, CHECK, {}, {}, {})
+    }
 
     @Test fun sim() = render("sim") { SimScreen(CONFIG, SETUP.sims, 2, {}, {}) }
 
@@ -267,19 +275,34 @@ class ScreenRenders(private val variant: String) {
                 ),
             ),
             rules = listOf(
-                CallerRule(Callers.Number("+420 777 123 456", "Jana Nováková"), CallerKind.PERSONAL),
+                CallerRule(Callers.Contact("jana", "Jana Nováková"), CallerKind.PERSONAL),
                 CallerRule(Callers.Number("+420 603 555 010"), CallerKind.WORK_OWN_HOURS, Schedule(listOf(Block(setOf(SATURDAY), listOf(interval(10, 0, 12, 0)))))),
-                CallerRule(Callers.Number("+420 800 100 200", "Telemarketing"), CallerKind.BLOCKED),
+                CallerRule(Callers.Number("+420 800 100 200"), CallerKind.BLOCKED),
                 CallerRule(Callers.Label("Clients"), CallerKind.WORK),
+                CallerRule(Callers.Contact("petr", "Petr Dvořák"), CallerKind.WORK_OWN_HOURS),
                 CallerRule(Callers.Contacts, CallerKind.PERSONAL),
                 CallerRule(Callers.Label("Former clients"), CallerKind.BLOCKED),
                 CallerRule(Callers.Unknown, CallerKind.WORK_OWN_HOURS, Schedule(listOf(Block(WEEKDAYS + FRIDAY, listOf(interval(9, 0, 15, 0)))))),
             ),
         )
         val DIGITS_MATCH = { a: String, b: String -> a.filter(Char::isDigit) == b.filter(Char::isDigit) }
-        val CALLER = { number: String -> if (DIGITS_MATCH(number, "+420 777 123 456")) Caller(known = true, labels = setOf("Family")) else Caller(known = false) }
-        val SHADOWS: suspend (List<CallerRule>) -> List<List<Int>> = { unreachable(it, CALLER, DIGITS_MATCH) }
-        val LABELS = listOf("Clients", "Former clients", "Family")
+        /** Jana has two numbers and is labeled Family; Petr, labeled Clients, is saved as Petr Dvořák (Acme) by now; Eva has no number. */
+        val CONTACTS = mapOf(
+            "jana" to RuleContact("Jana Nováková", listOf("+420 777 123 456", "+420 233 444 555")),
+            "petr" to RuleContact("Petr Dvořák (Acme)", listOf("+420 731 222 333")),
+            "eva" to RuleContact("Eva Malá", emptyList()),
+        )
+        val CALLER = { number: String ->
+            when {
+                CONTACTS.getValue("jana").numbers.any { DIGITS_MATCH(it, number) } -> Caller(known = true, contacts = setOf("jana"), labels = setOf("Family"))
+                CONTACTS.getValue("petr").numbers.any { DIGITS_MATCH(it, number) } -> Caller(known = true, contacts = setOf("petr"), labels = setOf("Clients"))
+                else -> Caller(known = false)
+            }
+        }
+        val CHECK: suspend (List<CallerRule>) -> RulesCheck = { rules ->
+            RulesCheck(CONTACTS, unreachable(rules, CALLER, { CONTACTS[it]?.numbers.orEmpty() }, DIGITS_MATCH))
+        }
+        val LABELS = listOf("Clients", "Family", "Former clients", "Suppliers")
         val NEW_SIM = Sim(5, slot = 1, carrier = "O2 CZ", number = null)
         val REMOVED = SimCard(3, SimRole.WORK, number = "+420 605 000 333", carrier = "O2 CZ")
         val SETUP = Setup(
@@ -305,12 +328,12 @@ class ScreenRenders(private val variant: String) {
 
         val CALLS = listOf(
             call(TUESDAY_EVENING.minusMinutes(25), "+420 731 222 333", "Petr Dvořák", Decision.OFF_DUTY, rule = Callers.Label("Clients")),
-            call(TUESDAY_EVENING.minusHours(1), "+420 777 123 456", "Jana Nováková", Decision.PERSONAL, subId = 1, rule = Callers.Number("+420 777 123 456", "Jana Nováková")),
+            call(TUESDAY_EVENING.minusHours(1), "+420 777 123 456", "Jana Nováková", Decision.PERSONAL, subId = 1, rule = Callers.Contact("jana", "Jana Nováková")),
             call(TUESDAY_MORNING.minusMinutes(5), "+420 724 600 700", "Martin Král", Decision.PERSONAL, subId = 1, rule = Callers.Contacts),
             call(TUESDAY_MORNING.minusHours(2), "", null, Decision.OUTSIDE_OWN_HOURS, rule = Callers.Unknown),
             call(TUESDAY_MORNING.minusDays(1), "+420 731 222 333", "Petr Dvořák", Decision.WORK),
             call(TUESDAY_MORNING.minusDays(1).minusMinutes(30), "+420 777 888 999", "Klára Veselá", Decision.PERSONAL, subId = 1),
-            call(TUESDAY_MORNING.minusDays(1).minusHours(1), "+420 800 100 200", "Telemarketing", Decision.BLOCKED, rule = Callers.Number("+420 800 100 200", "Telemarketing")),
+            call(TUESDAY_MORNING.minusDays(1).minusHours(1), "+420 800 100 200", "Telemarketing", Decision.BLOCKED, rule = Callers.Number("+420 800 100 200")),
         )
     }
 }

@@ -40,17 +40,19 @@ class ScreeningService : CallScreeningService() {
             // Telecom waits for a response, so a call that cannot be decided is allowed.
             val (contact, verdict) = try {
                 val config = config.data.first()
-                val contact = contact(number)
-                val labels = if (contact != null && config.rules.any { it.callers is Callers.Label }) labels(contact.id) else emptySet()
+                val contacts = contactsWith(number)
+                val ids = contacts.map { it.id }.toSet()
+                val labels = if (config.rules.any { it.callers is Callers.Label }) labels(ids) else emptySet()
+                val ruleContacts = if (ids.isEmpty()) emptyMap() else ruleContacts(config.rules, contacts)
                 val countryIso = countryIso(sim.subId)
                 val verdict = decide(
                     config = config,
                     subId = sim.subId,
                     number = number,
-                    caller = Caller(known = contact != null, labels = labels),
+                    caller = caller(ids, labels, ruleContacts),
                     now = LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault()),
                 ) { a, b -> PhoneNumberUtils.areSamePhoneNumber(a, b, countryIso) }
-                contact to verdict
+                contacts.firstOrNull() to verdict
             } catch (e: Exception) {
                 respondToCall(details, ALLOW)
                 throw e

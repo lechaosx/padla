@@ -17,6 +17,7 @@ fun Context.moment(time: LocalDateTime): String {
     return getString(
         R.string.moment,
         time.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
-        timeFormat(locale, DateFormat.is24HourFormat(this)).format(time),
+        // A line never breaks between the time and its AM or PM.
+        timeFormat(locale, DateFormat.is24HourFormat(this)).format(time).replace(' ', '\u00A0').replace('\u202F', '\u00A0'),
     )
 }

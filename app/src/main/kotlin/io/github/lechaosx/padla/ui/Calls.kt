@@ -169,7 +169,7 @@ private fun reason(call: ScreenedCall): String {
     )
     val rule = when (val callers = call.rule) {
         null -> null
-        is Callers.Number -> stringResource(R.string.by_number)
+        is Callers.Number, is Callers.Contact -> stringResource(R.string.by_number)
         is Callers.Label -> stringResource(R.string.by_label, callers.title)
         Callers.Contacts -> stringResource(R.string.by_contacts)
         Callers.Unknown -> stringResource(R.string.by_unknown)

@@ -12,19 +12,24 @@ user can enter when Android does not know it, and the user can name a card.
 
 Padla rejects work calls outside the weekly working hours set in the app.
 Working hours are sets of days that share time intervals, so a day can have
-several intervals with pauses between them. One ordered list of rules for
-numbers, contact labels, all contacts, and unknown numbers says who a caller
-is: a work caller who follows the working hours or their own hours, a personal
-caller who always rings, or a blocked work caller who is always rejected. The
-first rule that matches decides; everyone else is a work caller on a Work SIM
-and a personal caller on a Mixed SIM. The rules are reordered by dragging, and
-a rule that earlier rules keep from ever deciding is marked.
+several intervals with pauses between them.
+
+One ordered list of rules says who a caller is: a work caller who follows the
+working hours or their own hours, a personal caller who always rings, or a
+blocked work caller who is always rejected. A rule applies to a contact with all
+of its numbers, to a typed number, to a label from the Contacts app, to all
+contacts, or to unknown numbers. The first rule that matches decides; everyone
+else is a work caller on a Work SIM and a personal caller on a Mixed SIM. The
+rules are reordered by dragging, and a rule that earlier rules keep from ever
+deciding is marked. The rules screen also lists the Contacts app's labels with
+their rules.
 
 The main screen, a status notification, and a Quick Settings tile show the
 current state (Work, Break, Clocked out, or Overtime; in Czech Práce, Pauzička,
 Padla, or Přesčas) and can stop or allow work calls until the working hours next
-change. The tile is lit while work calls are rejected. The main screen also
-shows today's working time, and the working hours and the own hours of rules are
+change. The switch beside the state on the main screen turns Padla on and off.
+The tile is lit while work calls are rejected. The main screen also shows
+today's working time, and the working hours and the own hours of rules are
 edited on a screen that shows the resulting week. Tapping the tile while Padla
 is off switches it on, and a long press opens the app. When work calls ring
 again, a notification lists the calls rejected since the last one. Padla lists
