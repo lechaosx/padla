@@ -2,12 +2,14 @@ package io.github.lechaosx.padla.ui
 
 import android.telephony.TelephonyManager.CALL_STATE_IDLE
 import android.telephony.TelephonyManager.CALL_STATE_RINGING
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,12 +20,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.lechaosx.padla.Availability
@@ -146,27 +154,79 @@ class ScreenRenders(private val variant: String) {
 
     @Test fun calls() = render("calls") { CallsScreen(CALLS, simNamer(SETUP.sims, CONFIG.sims), showSim = true, {}) }
 
-    @Test fun icons() = render("icons") {
-        Column(Modifier.background(MaterialTheme.colorScheme.background).padding(24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                listOf(CircleShape, RoundedCornerShape(28.dp)).forEach { shape ->
-                    Box(Modifier.size(108.dp).clip(shape).background(colorResource(R.color.ic_launcher_background))) {
-                        Icon(painterResource(R.drawable.ic_launcher_foreground), null, tint = Color.Unspecified, modifier = Modifier.size(108.dp))
+    @Test fun icons() = render("icons", full = true) {
+        val glyphs = listOf(R.drawable.ic_rejecting, R.drawable.ic_ringing, R.drawable.ic_not_screening)
+        Column(Modifier.background(MaterialTheme.colorScheme.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // Launchers clip the 108 dp layers to their middle 72 dp, so an icon of size s shows the layers at 1.5 s.
+            val masks = listOf(CircleShape, RoundedCornerShape(30), RoundedCornerShape(50, 50, 15, 50))
+            listOf(
+                Brush.linearGradient(listOf(Color(0xFFEDE6D8), Color(0xFFD9DEE4))),
+                Brush.linearGradient(listOf(Color(0xFF15181C), Color(0xFF2C3238))),
+                Brush.linearGradient(listOf(Color(0xFF3B7A57), Color(0xFFE9A23B), Color(0xFF2F5D8A), Color(0xFFF2F0E6), Color(0xFF8A3B5D))),
+            ).forEach { wallpaper ->
+                Column(Modifier.background(wallpaper).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf(72.dp, 48.dp).forEach { size ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            masks.forEach { shape ->
+                                Box(Modifier.size(size).clip(shape).background(colorResource(R.color.ic_launcher_background)), contentAlignment = Alignment.Center) {
+                                    Icon(painterResource(R.drawable.ic_launcher_foreground), null, tint = Color.Unspecified, modifier = Modifier.requiredSize(size * 1.5f))
+                                }
+                            }
+                            Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                                Icon(
+                                    painterResource(R.drawable.ic_launcher_foreground),
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.requiredSize(size * 1.5f),
+                                )
+                            }
+                        }
                     }
                 }
-                Box(Modifier.size(108.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer)) {
-                    Icon(painterResource(R.drawable.ic_launcher_foreground), null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(108.dp))
-                }
             }
-            listOf(24.dp, 18.dp, 48.dp).forEach { size ->
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    listOf(R.drawable.ic_ringing, R.drawable.ic_rejecting, R.drawable.ic_not_screening).forEach {
-                        Box(Modifier.background(Color.Black).padding(6.dp)) { Icon(painterResource(it), null, tint = Color.White, modifier = Modifier.size(size)) }
-                        Box(Modifier.background(Color.White).padding(6.dp)) { Icon(painterResource(it), null, tint = Color.Black, modifier = Modifier.size(size)) }
+            listOf(48.dp, 24.dp, 18.dp).forEach { size ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf(Color.Black to Color.White, Color.White to Color.Black).forEach { (back, front) ->
+                        Row(Modifier.background(back).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            glyphs.forEach { Icon(painterResource(it), null, tint = front, modifier = Modifier.size(size)) }
+                        }
                     }
-                    Text("$size", color = MaterialTheme.colorScheme.onBackground)
                 }
             }
+            Row(Modifier.background(Color(0xFF101114)).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                glyphs.forEach {
+                    val lit = it == R.drawable.ic_rejecting
+                    Box(Modifier.size(56.dp).background(if (lit) Color(0xFFADC6FF) else Color(0xFF2E3036), CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(it), null, tint = if (lit) Color(0xFF102F60) else Color(0xFFE3E2E6), modifier = Modifier.size(24.dp))
+                    }
+                }
+            }
+            listOf(Color.Black to Color.White, Color(0xFFF2F2F2) to Color.Black).forEach { (back, front) ->
+                Column(Modifier.background(back)) {
+                    glyphs.forEach { StatusBar(it, front) }
+                }
+            }
+        }
+    }
+
+    /** A status bar with [icon] among the clock and mocked system icons, at their real size. */
+    @Composable
+    private fun StatusBar(icon: Int, color: Color) = Row(
+        Modifier.size(379.dp, 28.dp).padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("19:40", color = color, fontSize = 14.sp)
+        Icon(painterResource(icon), null, tint = color, modifier = Modifier.size(18.dp))
+        Box(Modifier.weight(1f))
+        Canvas(Modifier.size(16.dp)) {
+            drawPath(Path().apply { moveTo(size.width, 0f); lineTo(size.width, size.height); lineTo(0f, size.height); close() }, color)
+        }
+        Canvas(Modifier.size(18.dp)) {
+            drawArc(color, 225f, 90f, useCenter = true, topLeft = Offset(0f, size.height * 0.15f), size = Size(size.width, size.width))
+        }
+        Canvas(Modifier.size(10.dp, 17.dp)) {
+            drawRoundRect(color, Offset(0f, size.height * 0.1f), Size(size.width, size.height * 0.9f), CornerRadius(2.dp.toPx()))
         }
     }
 

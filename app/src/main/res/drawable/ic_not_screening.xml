@@ -1,32 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The handset on its rest, struck through: Padla screens no calls. -->
+<!-- The work phone at rest, struck through: Padla screens no calls. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <group>
-        <!-- Everything but a band around the stroke, so the stroke stays legible at status-bar size. -->
-        <clip-path android:pathData="M-0.53,-6.26L28.35,28.04L40,-10ZM-4.35,-3.04L24.53,31.26L-10,40Z" />
-        <group android:translateY="2">
-            <path
-                android:strokeColor="#FFFFFFFF"
-                android:strokeWidth="3"
-                android:strokeLineCap="round"
-                android:pathData="M5.2,13C6.5,7.6 17.5,7.6 18.8,13" />
-            <path
-                android:fillColor="#FFFFFFFF"
-                android:pathData="M4.1,11h3.3a1.6,1.6 0,0 1,1.6 1.6v1.3a1.6,1.6 0,0 1,-1.6 1.6h-3.3a1.6,1.6 0,0 1,-1.6 -1.6v-1.3a1.6,1.6 0,0 1,1.6 -1.6zM16.6,11h3.3a1.6,1.6 0,0 1,1.6 1.6v1.3a1.6,1.6 0,0 1,-1.6 1.6h-3.3a1.6,1.6 0,0 1,-1.6 -1.6v-1.3a1.6,1.6 0,0 1,1.6 -1.6z" />
-        </group>
+        <!-- Everything but the stroke and a gap above it, so the stroke stays legible at status-bar size. -->
+        <clip-path android:pathData="M-20,-21L44,43L-20,43Z M-20,-24.54L44,39.46L44,-24.54Z" />
         <path
-            android:strokeColor="#FFFFFFFF"
-            android:strokeWidth="2.2"
-            android:strokeLineCap="round"
-            android:pathData="M3.5,19.5H20.5" />
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M4,10Q3,10 3,9V8C3,5.5 6,4 12,4C18,4 21,5.5 21,8V9Q21,10 20,10H17Q16,10 16,9V8.9C16,7.6 15,7 13.5,7H10.5C9,7 8,7.6 8,8.9V9Q8,10 7,10Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M9,12H15Q16.5,12 17.1,13.37L19.4,18.63Q20,20 18.5,20H5.5Q4,20 4.6,18.63L6.9,13.37Q7.5,12 9,12Z M12,14A2,2 0,1 0,12 18A2,2 0,1 0,12 14Z" />
     </group>
     <path
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2.2"
+        android:strokeWidth="2"
         android:strokeLineCap="round"
-        android:pathData="M4,3L20,22" />
+        android:pathData="M4,3L21,20" />
 </vector>

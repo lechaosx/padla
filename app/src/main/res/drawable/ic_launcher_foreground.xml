@@ -1,29 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The handset of ic_rejecting on its amber rest, centered in the safe zone. -->
+<!-- The phone of ic_rejecting, scaled to fit the safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:scaleX="2.4"
-        android:scaleY="2.4"
-        android:translateX="25.2"
-        android:translateY="25.2">
-        <group android:translateY="2">
-            <path
-                android:strokeColor="@color/ic_launcher_mark"
-                android:strokeWidth="3"
-                android:strokeLineCap="round"
-                android:pathData="M5.2,13C6.5,7.6 17.5,7.6 18.8,13" />
-            <path
-                android:fillColor="@color/ic_launcher_mark"
-                android:pathData="M4.1,11h3.3a1.6,1.6 0,0 1,1.6 1.6v1.3a1.6,1.6 0,0 1,-1.6 1.6h-3.3a1.6,1.6 0,0 1,-1.6 -1.6v-1.3a1.6,1.6 0,0 1,1.6 -1.6zM16.6,11h3.3a1.6,1.6 0,0 1,1.6 1.6v1.3a1.6,1.6 0,0 1,-1.6 1.6h-3.3a1.6,1.6 0,0 1,-1.6 -1.6v-1.3a1.6,1.6 0,0 1,1.6 -1.6z" />
-        </group>
+        android:scaleX="2.6"
+        android:scaleY="2.6"
+        android:translateX="22.8"
+        android:translateY="22.8">
         <path
-            android:strokeColor="@color/ic_launcher_rest"
-            android:strokeWidth="2.2"
-            android:strokeLineCap="round"
-            android:pathData="M3.5,19.5H20.5" />
+            android:fillColor="@color/ic_launcher_handset"
+            android:pathData="M4,10Q3,10 3,9V8C3,5.5 6,4 12,4C18,4 21,5.5 21,8V9Q21,10 20,10H17Q16,10 16,9V8.9C16,7.6 15,7 13.5,7H10.5C9,7 8,7.6 8,8.9V9Q8,10 7,10Z" />
+        <path
+            android:fillColor="@color/ic_launcher_rest"
+            android:fillType="evenOdd"
+            android:pathData="M9,12H15Q16.5,12 17.1,13.37L19.4,18.63Q20,20 18.5,20H5.5Q4,20 4.6,18.63L6.9,13.37Q7.5,12 9,12Z M12,14A2,2 0,1 0,12 18A2,2 0,1 0,12 14Z" />
     </group>
 </vector>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#233158</color>
-    <color name="ic_launcher_mark">#F3EEDF</color>
-    <color name="ic_launcher_rest">#F2B33A</color>
+    <color name="ic_launcher_handset">#F2B33A</color>
+    <color name="ic_launcher_rest">#F3EEDF</color>
 </resources>

@@ -96,7 +96,8 @@ for technical contracts.
 - **[Explicit]** Padla's mark is a desk-phone handset resting on its rest: the
   work phone at rest.
 - **[Explicit]** In the status-bar and tile icons, the handset rests while work
-  calls are rejected and is lifted and shaking while they ring.
+  calls are rejected and is lifted, with ring marks beside the phone, while
+  they ring.
 - **[Implicit]** While Padla screens no calls, because it is off or cannot
   screen them, the status-bar and tile icons show the resting handset struck
   through.
