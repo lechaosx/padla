@@ -53,9 +53,9 @@ fun Context.openPadla(): PendingIntent =
 
 /**
  * Shows the global state, and until when work calls keep ringing or being rejected as of [now], as an ongoing
- * notification while Padla is active, or what keeps it from screening calls.
+ * notification while Padla is active, or what keeps it from screening calls. It offers the toggle while [togglable].
  */
-fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, now: LocalDateTime, readiness: Readiness, cards: SimCards) {
+fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, now: LocalDateTime, togglable: Boolean, readiness: Readiness, cards: SimCards) {
     val ready = readiness == Readiness.READY
     val notifications = getSystemService(NotificationManager::class.java)
     if (state.duty == Duty.INACTIVE) {
@@ -93,7 +93,7 @@ fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, now: Local
                 },
             )
     }
-    if (ready && state.until != null) {
+    if (ready && togglable) {
         val action = when (state.duty) {
             Duty.WORK -> R.string.override_break
             Duty.OFF -> R.string.override_overtime

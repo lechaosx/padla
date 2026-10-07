@@ -1,7 +1,9 @@
 package io.github.lechaosx.padla
 
+import kotlinx.serialization.Required
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.LocalDateTime
 
 /**
  * Who a caller is: a work caller by the working hours or by their own, a personal caller who always rings, or a blocked
@@ -40,9 +42,24 @@ sealed interface Callers {
     data object Unknown : Callers
 }
 
-/** The [callers] are of [kind]; [hours] are their own hours, kept while another kind is chosen. */
+/**
+ * The [callers] are of [kind]; [hours] are their own hours, kept while another kind is chosen. The rule applies from
+ * [from] until [until], either open if null.
+ */
 @Serializable
-data class CallerRule(val callers: Callers, val kind: CallerKind, val hours: Schedule = Schedule.DEFAULT)
+data class CallerRule(
+    val callers: Callers,
+    val kind: CallerKind,
+    val hours: Schedule = Schedule.DEFAULT,
+    @Serializable(with = LocalDateTimeSerializer::class) val from: LocalDateTime? = null,
+    @Serializable(with = LocalDateTimeSerializer::class) val until: LocalDateTime? = null,
+    @Required val id: Long = 0,
+)
+
+/** Whether the rule applies at any time, as it has no span or its span started and has no end. */
+val CallerRule.permanent get() = from == null && until == null
+
+fun CallerRule.appliesAt(time: LocalDateTime) = (from == null || time >= from) && (until == null || time < until)
 
 /**
  * Who calls from a number: whether a contact has it ([known]), the [Callers.Contact.key]s of the contact rules whose
@@ -60,25 +77,39 @@ fun Callers.matches(number: String, caller: Caller, sameNumber: (String, String)
 }
 
 /**
- * Where a new rule for [callers] goes: a number first, as no other source is narrower, a contact below the numbers at the
- * top, and any other source last.
+ * Where a new [rule] goes: a number first, as no other source is narrower, a contact below the numbers at the top, and
+ * any other source last. A rule with a span goes no lower than just above the first rule without one for the same
+ * callers, which would otherwise keep it from ever deciding.
  */
-fun List<CallerRule>.insertionIndex(callers: Callers): Int = when (callers) {
-    is Callers.Number -> 0
-    is Callers.Contact -> indexOfFirst { it.callers !is Callers.Number }.takeIf { it >= 0 } ?: size
-    else -> size
+fun List<CallerRule>.insertionIndex(rule: CallerRule): Int {
+    val index = when (rule.callers) {
+        is Callers.Number -> 0
+        is Callers.Contact -> indexOfFirst { it.callers !is Callers.Number }.takeIf { it >= 0 } ?: size
+        else -> size
+    }
+    if (rule.permanent) return index
+    return indexOfFirst { it.callers == rule.callers && it.permanent }.takeIf { it in 0 until index } ?: index
+}
+
+/** The rules with the one with [id] moved before the one with [before], or last if null or no longer there. */
+fun List<CallerRule>.movedBefore(id: Long, before: Long?): List<CallerRule> {
+    val rule = find { it.id == id } ?: return this
+    val rest = filter { it.id != id }
+    val index = rest.indexOfFirst { it.id == before }.takeIf { before != null && it >= 0 } ?: rest.size
+    return rest.toMutableList().apply { add(index, rule) }
 }
 
 fun List<CallerRule>.moved(from: Int, to: Int): List<CallerRule> = toMutableList().apply { add(to, removeAt(from)) }
 
 /**
  * For each rule, the earlier rule that matches every caller it could match, so that it never decides; null while it
- * can. A contact rule's callers are the current [numbers] of its contact.
+ * can. A contact rule's callers are the current [numbers] of its contact. A rule with a span lets calls outside it go
+ * on, so it keeps no rule from deciding.
  */
 fun unreachable(rules: List<CallerRule>, caller: (String) -> Caller, numbers: (String) -> List<String>, sameNumber: (String, String) -> Boolean): List<Int?> =
     rules.indices.map { index ->
-        val earlier = rules.take(index).map { it.callers }
-        fun first(covers: (Callers) -> Boolean) = earlier.indexOfFirst(covers).takeIf { it >= 0 }
+        val earlier = rules.take(index)
+        fun first(covers: (Callers) -> Boolean) = earlier.indexOfFirst { it.permanent && covers(it.callers) }.takeIf { it >= 0 }
         when (val callers = rules[index].callers) {
             // A number has one caller, so any earlier rule that matches that caller covers it.
             is Callers.Number -> first { it.matches(callers.number, caller(callers.number), sameNumber) }

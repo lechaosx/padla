@@ -69,8 +69,8 @@ for technical contracts.
   close button, a title, and Save, or Add for a new rule. Nothing is stored
   until the user confirms.
 - **[Explicit]** Closing a rule's dialog, also with the back gesture, asks
-  whether to discard changes only when it would lose edited own hours. Any other
-  unsaved change is discarded at once.
+  whether to discard changes only when it would lose edited own hours or an
+  edited span. Any other unsaved change is discarded at once.
 - **[Explicit]** Choosing a contact, a number, or a label opens a new rule in
   its dialog. The rule exists only once added.
 - **[Explicit]** A rule's own hours are part of the rule: their editor changes
@@ -119,6 +119,13 @@ for technical contracts.
 - **[Implicit]** Changing what an existing rule applies to keeps its place in
   the list, and the usual warning shows if earlier rules then keep it from
   deciding.
+- **[Explicit]** A rule can have a span from one moment until another, either
+  end optional. Without a span it always applies. Outside its span a call
+  passes the rule as if it were not there and goes on to the next rule.
+- **[Explicit]** The list of rules dims a rule that waits for the start of its
+  span and says when it starts. A rule within its span says until when.
+- **[Explicit]** A rule with a span never keeps a later rule from deciding, as
+  calls outside its span go on.
 - **[Explicit]** A rule says who its callers are. Work callers follow the
   working hours and a break or overtime. Work callers with own hours ring only
   during their own hours, whatever the state. Personal callers always ring.
@@ -190,8 +197,14 @@ for technical contracts.
   has.
 - **[Implicit]** The list of rules marks a contact rule whose contact is no
   longer in the contacts.
-- **[Implicit]** All contacts and unknown numbers have at most one rule each, so
-  the list offers to add them only while they have none.
+- **[Implicit]** All contacts and unknown numbers have at most one rule without
+  a span each, and any number of rules with one. The list offers to add them
+  only while they have no rule without a span. A rule whose span started and
+  has no end counts as one without a span.
+- **[Implicit]** A new rule with a span goes no lower than just above the first
+  rule without a span for the same callers, so that it can decide.
+- **[Implicit]** Saving a rule whose span ended while its dialog was open adds
+  it again, as long as its span has not ended by then.
 - **[Explicit]** Padla keeps and shows only rejected calls, including those of
   blocked callers. Their list is named Rejected calls (Odmítnuté hovory).
 - **[Explicit]** Rejected calls are kept for 30 days, by time alone and without
@@ -239,7 +252,7 @@ for technical contracts.
   20:00", and a time on another day names its weekday, such as "until Wed
   20:00".
 - **[Implicit]** A time names its date instead of its weekday once it is a week
-  old.
+  away, before or after.
 - **[Explicit]** Tapping a rejected call shows its details: why it was
   rejected, the caller's number, the SIM card it arrived on, and the rule that
   decided, including the row for everyone else.
@@ -254,11 +267,58 @@ for technical contracts.
   rejected meanwhile.
 - **[Implicit]** Only the latest deletion of calls can be undone, and only until
   the user leaves the screen of rejected calls.
-- **[Explicit]** The user can stop work calls during working hours or allow them
-  outside, until the working hours next start or end. Only work callers without
-  own hours follow it.
-- **[Implicit]** Switching Padla off or on cancels such an override.
-- **[Implicit]** Editing the working hours keeps an override and its end time.
+- **[Explicit]** An override makes the user available or unavailable for work
+  calls from one moment until another. It changes only when the user can be
+  reached for work calls and never applies to one caller. Only work callers
+  without own hours follow it.
+- **[Explicit]** An override brings no state of its own: unavailable during
+  working hours is Break, and available outside them is Overtime.
+- **[Explicit]** Overrides may overlap. The shortest override covering a moment
+  decides, and of equally long ones the newer. An override inside a longer one
+  thus decides for its span, and the longer one goes on after it.
+- **[Explicit]** The main screen's button, the tile, and the notification stop
+  work calls during working hours or allow them outside with one tap, by an
+  override from now until the working hours next start or end. Tapping again
+  while it is in force ends it.
+- **[Implicit]** One tap removes the override that decides now if it ends by the
+  next start or end of the working hours, and again while work calls keep their
+  fate. If they still keep it, it adds an override from that minute until then,
+  which is shorter than the one deciding and so decides. Other overrides stay.
+- **[Explicit]** Plan… beside the main screen's button opens an editor for a
+  new override: available or unavailable, and when, by a preset or a custom
+  range of dates and times.
+- **[Implicit]** A new override starts as the opposite of what work calls do
+  now, for 30 minutes.
+- **[Implicit]** An override is added but not edited; a different one replaces
+  it after deleting it.
+- **[Implicit]** Closing the editor of an override discards it without asking.
+- **[Explicit]** The editor of an override and the dialog of a rule share one
+  control for when they apply, with the same presets and a custom range. A rule
+  can also apply always or have no end.
+- **[Implicit]** The preset until the end of the shift shows only during working
+  hours.
+- **[Implicit]** A preset fixes its times when it is chosen, so what the control
+  shows is what is stored.
+- **[Implicit]** A span must end after it starts and after now; until it does,
+  Add and Save stay disabled and the control says why.
+- **[Explicit]** Below the state, the main screen lists the overrides that have
+  not ended, while there are any, on a timeline of the next two weeks that shows
+  how they nest. Each row says its span and its effect.
+- **[Implicit]** An override's mark is round in the colors of the state it
+  brings: Overtime's for available and Break's for unavailable.
+- **[Explicit]** An override is deleted by swiping its row either way, or with
+  the Delete action of TalkBack, and a snackbar offers to undo it.
+- **[Implicit]** Undo puts an override back with its age, so that it wins and
+  loses the same ties as before.
+- **[Explicit]** An override that other overrides leave no moment shows a
+  warning that names them. One they leave part of shows only a quiet note.
+- **[Implicit]** The quiet note names only the overrides with the other effect,
+  as one with the same effect changes nothing the user notices.
+- **[Implicit]** The timeline fades an override that never applies.
+- **[Explicit]** Overrides and rules whose span has ended are removed
+  automatically.
+- **[Implicit]** Switching Padla off or on keeps the overrides.
+- **[Implicit]** Editing the working hours keeps the overrides and their times.
 - **[Explicit]** The current state is always visible.
 - **[Explicit]** The current state shows as a status-bar icon and in a Quick
   Settings tile.
@@ -298,15 +358,15 @@ for technical contracts.
   as the app does.
 - **[Implicit]** When the working hours never change, the tile shows the state
   but cannot be tapped, because work calls cannot be stopped or allowed until a
-  change.
+  change. An override in force can still be ended with a tap.
 - **[Explicit]** The tile follows the working hours by itself.
 - **[Implicit]** A long press on the tile opens Padla.
 - **[Implicit]** The status notification is silent and says what happens to
   work calls and until when.
 - **[Explicit]** "Until when" is the next moment work calls switch between
-  ringing and being rejected, across changes of state: overtime runs on into
-  the working hours after it, and a break into the time outside them. The main
-  screen, the notification, and the tile say the same.
+  ringing and being rejected, across changes of state and overrides: overtime
+  runs on into the working hours after it, and a break into the time outside
+  them. The main screen, the notification, and the tile say the same.
 - **[Explicit]** Below that, the main screen only says where the schedule is:
   in working hours during Work and Break, and outside them during Clocked out
   and Overtime.
@@ -348,8 +408,8 @@ for technical contracts.
   they are work callers.
 - **[Implicit]** When work calls start ringing again after being rejected, a
   notification lists the calls rejected since the last summary: when working
-  hours start, a break ends, or overtime starts, also if Padla was switched off
-  and on in between.
+  hours start, a break ends, or overtime starts, also by an override and also if
+  Padla was switched off and on in between.
 - **[Implicit]** Each rejected call is in one summary, and there is none if no
   call was rejected.
 - **[Implicit]** A summary shows when it was posted, which dates its calls'

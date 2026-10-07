@@ -41,6 +41,13 @@ class TimeFormatTest {
     }
 
     @Test
+    fun `a moment a week or more ahead names its date, as its weekday would name a nearer day`() {
+        clock("24")
+        assertEquals("Mon 20:00", context.moment(tuesdayMorning.plusDays(6).withHour(20), tuesdayMorning))
+        assertEquals("Oct\u00A013,\u00A020:00", context.moment(tuesdayMorning.plusDays(7).withHour(20), tuesdayMorning))
+    }
+
+    @Test
     fun `the day changes at midnight`() {
         clock("24")
         val midnight = LocalDateTime.of(2026, 10, 7, 0, 0)

@@ -24,8 +24,7 @@ to find implementation and verification details.
   the corruption handlers, and unknown fields are ignored. A field whose absence
   would change a meaning, such as a rule's kind, has no default, so data without
   it resets instead of reading as something else. A configuration from before
-  SIM roles keeps its switch, working hours, and override, and has no SIM roles
-  or rules.
+  SIM roles keeps its switch and working hours, and has no SIM roles or rules.
 - **[Explicit]** minSdk 34; target and compile SDK 37.
 - **[Explicit]** The development shell of a Nix flake provides the whole
   toolchain: the JDK, Gradle itself, and the Android SDK.
@@ -77,8 +76,18 @@ to find implementation and verification details.
   the global state through its changes until one flips that, so it needs no
   stored data. The tile computes it when it updates, beside the state the last
   refresh stored.
-- **[Implicit]** Times are local wall-clock values, including an override's end,
-  so the schedule follows the phone's time zone and daylight saving time.
+- **[Implicit]** Times are local wall-clock values, including the ends of
+  overrides and of rules' spans, so they follow the phone's time zone and
+  daylight saving time.
+- **[Implicit]** Rules and overrides have a stored id, given when they are
+  stored from a counter in the configuration that never gives one twice. Every
+  edit, deletion, move, and undo finds them by it, as the refresh removes ended
+  ones meanwhile, and stored data without ids resets.
+- **[Implicit]** Of equally long overrides, the one with the higher id is the
+  newer. The global state at a moment needs only the overrides, the working
+  hours, and the moment.
+- **[Implicit]** Stored times of overrides and spans fall on whole minutes, as
+  the app shows them.
 - **[Explicit]** SIM roles are stored by subscription ID. Telephony keeps one
   subscription record per ICCID, for a physical card and an eSIM profile alike,
   and reuses its ID when the card returns. The ID thus identifies a card on this
@@ -126,13 +135,23 @@ to find implementation and verification details.
 ## State surfaces
 
 - **[Implicit]** One refresh updates the status notification and the Quick
-  Settings tile, posts a due summary, and schedules the next refresh for when
-  the global state changes, or for midnight before that while the status names
-  a time on another day. It runs after every configuration write and every
+  Settings tile, posts a due summary, removes the overrides and rules whose span
+  ended, clears the starts of rules that passed, and schedules the next refresh
+  for when the global state changes or a span starts or ends, or for midnight
+  before that while the status names a time on another day.
+- **[Implicit]** The refresh runs after every configuration write and every
   screened call, when the app returns to the foreground or sees the SIM cards
   change, and after boot, an app update, a SIM card change, and changes of
   time, time zone, or locale. A screened call thus re-arms an alarm that was
   lost.
+- **[Implicit]** The refresh removes ended overrides only after it records the
+  periods of rejected calls, as the changes of state it missed follow them.
+- **[Implicit]** A rule whose start passed keeps no start, so finding rules that
+  never decide treats a started rule without an end as one that always
+  applies, without reading the clock.
+- **[Implicit]** The alarm for a local time in the hour that repeats when
+  daylight saving time ends keeps the current offset, so it never falls before
+  now and refreshes again at once.
 - **[Implicit]** SIM card changes reach Padla as `CARRIER_CONFIG_CHANGED`.
   Android delivers it to manifest receivers despite the limits on implicit
   broadcasts, and telephony sends it whenever a SIM loads or is removed,

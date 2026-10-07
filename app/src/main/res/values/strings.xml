@@ -152,6 +152,39 @@
     <string name="rule_deleted">Rule deleted</string>
     <string name="undo">Undo</string>
 
+    <string name="overrides_title">Overrides</string>
+    <string name="override_plan">Plan…</string>
+    <string name="override_new">New override</string>
+    <string name="override_available">Available</string>
+    <string name="override_unavailable">Unavailable</string>
+    <string name="override_available_summary">Work calls ring, also outside working hours.</string>
+    <string name="override_unavailable_summary">Work calls are rejected, also during working hours.</string>
+    <string name="override_overlap">Where overrides overlap, the shortest one decides.</string>
+    <plurals name="override_shadowed">
+        <item quantity="one">Never applies: covered by %1$s</item>
+        <item quantity="other">Never applies: covered by %1$s</item>
+    </plurals>
+    <string name="override_available_mention">Available</string>
+    <string name="override_unavailable_mention">Unavailable</string>
+    <string name="override_named" translatable="false">%1$s %2$s</string>
+    <string name="override_except">Except %1$s</string>
+    <string name="override_deleted">Override deleted</string>
+    <string name="when_title">When</string>
+    <string name="span_always">Always</string>
+    <string name="preset_half_hour">30 min</string>
+    <string name="preset_hour">1 h</string>
+    <string name="preset_shift">Until end of shift</string>
+    <string name="preset_day">Rest of the day</string>
+    <string name="preset_tomorrow">Tomorrow</string>
+    <string name="span_start">From</string>
+    <string name="span_end">Until</string>
+    <string name="span_now">Now</string>
+    <string name="span_open">No end</string>
+    <string name="span_start_clear">Start now</string>
+    <string name="span_end_clear">Remove the end</string>
+    <string name="span_invalid">The end must come after the start and after now.</string>
+    <string name="span_from">From %1$s</string>
+
     <string name="journal_title">Rejected calls</string>
     <string name="journal_empty">No rejected calls.</string>
     <string name="journal_all">Show all</string>

@@ -12,8 +12,8 @@ fun timeFormat(locale: Locale, is24Hour: Boolean, date: String = ""): DateTimeFo
     DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, date + if (is24Hour) "Hm" else "hm"), locale)
 
 /**
- * [time] as briefly as it reads unambiguously at [now]: the time alone on the current day, after its weekday from a
- * week ago on, and with its date before that. It reads mid-sentence, so a weekday keeps its locale's casing.
+ * [time] as briefly as it reads unambiguously at [now]: the time alone on the current day, after its weekday within a
+ * week either way, and with its date beyond that. It reads mid-sentence, so a weekday keeps its locale's casing.
  */
 fun Context.moment(time: LocalDateTime, now: LocalDateTime): String {
     val locale = resources.configuration.locales[0]
@@ -23,7 +23,7 @@ fun Context.moment(time: LocalDateTime, now: LocalDateTime): String {
     val clock = timeFormat(locale, is24Hour).unbroken()
     return when {
         time.toLocalDate() == now.toLocalDate() -> clock
-        time.toLocalDate() > now.toLocalDate().minusDays(7) -> getString(R.string.moment, time.dayOfWeek.getDisplayName(TextStyle.SHORT, locale), clock)
+        time.toLocalDate() in now.toLocalDate().minusDays(6)..now.toLocalDate().plusDays(6) -> getString(R.string.moment, time.dayOfWeek.getDisplayName(TextStyle.SHORT, locale), clock)
         else -> timeFormat(locale, is24Hour, "MMMd").unbroken()
     }
 }

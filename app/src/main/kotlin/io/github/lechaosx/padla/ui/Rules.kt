@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +40,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,7 +47,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.withFrameNanos
@@ -90,7 +87,10 @@ import io.github.lechaosx.padla.ContactNumber
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.insertionIndex
 import io.github.lechaosx.padla.moved
+import io.github.lechaosx.padla.movedBefore
+import io.github.lechaosx.padla.permanent
 import kotlinx.serialization.Serializable
+import java.time.LocalDateTime
 
 /** A contact as the phone has it now, by the lookup [key] of a rule for it. */
 class RuleContact(val key: String, val name: String, val numbers: List<ContactNumber>)
@@ -219,29 +219,25 @@ private fun rememberCheck(rules: List<CallerRule>, contactsRead: Int, checkOf: s
 private fun shadowText(by: Int?, rules: List<CallerRule>, check: RulesCheck): String? =
     by?.let { stringResource(R.string.shadowed_one, it + 1, ruleMention(rules[it].callers, check)) }
 
-/** A key for the rule at [index] that follows the rule while the list is reordered. */
-private fun ruleKey(rules: List<CallerRule>, index: Int): String {
-    val callers = rules[index].callers
-    return "$callers#${rules.take(index).count { it.callers == callers }}"
-}
 
 /**
  * The rules in the order Padla checks them, ending in everyone else, whom the SIM decides. A rule that earlier rules
- * always pre-empt shows which ones, as [checkOf] finds them with the contacts as read [contactsRead]. A swipe either way
- * deletes a rule, and [snackbar] offers to undo it.
+ * always pre-empt shows which ones, as [checkOf] finds them with the contacts as read [contactsRead], and a rule with a
+ * span shows it as of [now]. A swipe either way deletes a rule, and [snackbar] offers to undo it.
  */
 @Composable
 fun RulesScreen(
     config: Config,
+    now: LocalDateTime,
     contactLabels: List<String>?,
     contactsRead: Int,
     checkOf: suspend (List<CallerRule>) -> RulesCheck?,
     update: ((Config) -> Config) -> Unit,
     contactOf: suspend (Callers) -> RuleContact?,
     snackbar: SnackbarHostState,
-    onRule: (Int) -> Unit,
+    onRule: (id: Long) -> Unit,
     onAdd: (CallerRule) -> Unit,
-    onDelete: (Int) -> Unit,
+    onDelete: (id: Long) -> Unit,
     onPickContact: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -251,8 +247,7 @@ fun RulesScreen(
     DisposableEffect(snackbar) { onDispose { snackbar.currentSnackbarData?.dismiss() } }
     // While a rule is dragged, the list shows the order it would get, and the stored rules change on the drop.
     var shown by remember(config.rules) { mutableStateOf(config.rules) }
-    var dragged by remember { mutableStateOf<String?>(null) }
-    var draggedFrom by remember { mutableIntStateOf(0) }
+    var dragged by remember { mutableStateOf<Long?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
     val check = rememberCheck(shown, contactsRead, checkOf)
     // Keyed by the numbers alone, so that reordering the rules keeps the names of their contacts in place.
@@ -265,7 +260,7 @@ fun RulesScreen(
 
     fun drag(delta: Float) {
         val key = dragged ?: return
-        val position = shown.indices.firstOrNull { ruleKey(shown, it) == key } ?: return
+        val position = shown.indexOfFirst { it.id == key }.takeIf { it >= 0 } ?: return
         offset += delta
         val items = list.layoutInfo.visibleItemsInfo
         val current = items.find { it.key == key } ?: return
@@ -273,7 +268,7 @@ fun RulesScreen(
         if (current.index != position + 1) return
         val neighbor = if (offset > 0) position + 1 else position - 1
         if (neighbor !in shown.indices) return
-        val other = items.find { it.key == ruleKey(shown, neighbor) } ?: return
+        val other = items.find { it.key == shown[neighbor].id } ?: return
         val top = current.offset + offset
         if (offset > 0 && top + current.size > other.offset + other.size / 2) {
             shown = shown.moved(position, neighbor)
@@ -306,9 +301,8 @@ fun RulesScreen(
 
     fun drop() {
         val key = dragged ?: return
-        val to = shown.indices.firstOrNull { ruleKey(shown, it) == key }
-        val from = draggedFrom
-        if (to != null && to != from) update { it.copy(rules = it.rules.moved(from, to)) }
+        val to = shown.indexOfFirst { it.id == key }
+        if (to >= 0 && shown != config.rules) update { it.copy(rules = it.rules.movedBefore(key, shown.getOrNull(to + 1)?.id)) }
         dragged = null
         offset = 0f
     }
@@ -322,14 +316,9 @@ fun RulesScreen(
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
         }
-        itemsIndexed(shown, key = { index, _ -> ruleKey(shown, index) }) { index, rule ->
-            val key = ruleKey(shown, index)
-            val lifted = dragged == key
+        itemsIndexed(shown, key = { _, rule -> rule.id }) { index, rule ->
+            val lifted = dragged == rule.id
             val swipe = rememberSwipe()
-            // Rules for the same callers take their keys by order, so the next one would inherit a deleted one's swipe.
-            LaunchedEffect(shown.size) {
-                if (swipe.state.currentValue != SwipeToDismissBoxValue.Settled) swipe.state.snapTo(SwipeToDismissBoxValue.Settled)
-            }
             val ruleNumber = (rule.callers as? Callers.Number)?.number
             val owner = ruleNumber?.let { owners[it] }
             val name = owner?.name ?: ruleName(rule.callers, check)
@@ -343,18 +332,22 @@ fun RulesScreen(
                 lifted = lifted,
                 missing = missing(rule.callers, contactLabels, check),
                 shadow = check?.let { shadowText(it.shadows[index], shown, it) },
+                now = now,
                 swipe = swipe,
-                onSwiped = { onDelete(index) },
-                onClick = { onRule(index) },
+                onSwiped = { onDelete(rule.id) },
+                onClick = { onRule(rule.id) },
                 onMove = if (shown.size > 1) {
-                    { to -> update { it.copy(rules = it.rules.moved(index, to)) } }
+                    { to ->
+                        // Before the rule that will follow it: the one now at its target, or the one after that downwards.
+                        val before = shown.getOrNull(if (to > index) to + 1 else to)?.id
+                        update { it.copy(rules = it.rules.movedBefore(rule.id, before)) }
+                    }
                 } else {
                     null
                 },
                 count = shown.size,
                 onDragStart = {
-                    dragged = key
-                    draggedFrom = shown.indices.first { ruleKey(shown, it) == key }
+                    dragged = rule.id
                     offset = 0f
                 },
                 onDrag = ::drag,
@@ -365,7 +358,7 @@ fun RulesScreen(
                 } else {
                     Modifier.animateItem(fadeOutSpec = null).rail(MaterialTheme.colorScheme.outlineVariant, first = index == 0)
                 })
-                    .semantics { customActions = listOf(CustomAccessibilityAction(delete) { onDelete(index); true }) },
+                    .semantics { customActions = listOf(CustomAccessibilityAction(delete) { onDelete(rule.id); true }) },
             )
         }
         item(key = "everyone") {
@@ -378,10 +371,11 @@ fun RulesScreen(
                     AddButton(R.drawable.ic_person, stringResource(R.string.add_contact), onPickContact)
                     AddButton(R.drawable.ic_number, stringResource(R.string.add_number)) { adding = true }
                     if (contactLabels != null) AddButton(R.drawable.ic_label, stringResource(R.string.add_label)) { choosingLabel = true }
-                    if (shown.none { it.callers == Callers.Contacts }) {
+                    // Rules with a span may share their callers with one rule without, which these add.
+                    if (shown.none { it.callers == Callers.Contacts && it.permanent }) {
                         AddButton(R.drawable.ic_contacts, stringResource(R.string.group_contacts)) { onAdd(CallerRule(Callers.Contacts, CallerKind.WORK)) }
                     }
-                    if (shown.none { it.callers == Callers.Unknown }) {
+                    if (shown.none { it.callers == Callers.Unknown && it.permanent }) {
                         AddButton(R.drawable.ic_unknown, stringResource(R.string.add_unknown)) { onAdd(CallerRule(Callers.Unknown, CallerKind.WORK)) }
                     }
                 }
@@ -396,8 +390,8 @@ fun RulesScreen(
     }
     if (choosingLabel && contactLabels != null) {
         LabelDialog(contactLabels, shown, onDismiss = { choosingLabel = false }) { title ->
-            val index = shown.indexOfFirst { it.callers == Callers.Label(title) }
-            if (index >= 0) onRule(index) else onAdd(CallerRule(Callers.Label(title), CallerKind.WORK))
+            val rule = shown.find { it.callers == Callers.Label(title) && it.permanent }
+            if (rule != null) onRule(rule.id) else onAdd(CallerRule(Callers.Label(title), CallerKind.WORK))
             choosingLabel = false
         }
     }
@@ -461,7 +455,7 @@ private fun Modifier.rail(color: Color, first: Boolean): Modifier = drawBehind {
 
 /**
  * A rule at its [number] in the order with the [name] of its callers and a [detail] such as which number of a contact it
- * applies to, its kind and effect, and why it may never decide:
+ * applies to, its kind and effect, its span as of [now], dimmed until it starts, and why it may never decide:
  * its [missing] label or contact, or the [shadow] of earlier rules. The handle reorders it by dragging, or by a menu that
  * moves it within [count]. A [swipe] slides it away beside its number, which stays on the rail, and calls [onSwiped].
  */
@@ -474,6 +468,7 @@ private fun RuleRow(
     lifted: Boolean,
     missing: String?,
     shadow: String?,
+    now: LocalDateTime,
     swipe: Swipe,
     onSwiped: () -> Unit,
     count: Int,
@@ -484,7 +479,8 @@ private fun RuleRow(
     onDragEnd: () -> Unit,
     modifier: Modifier,
 ) {
-    val dim = if (shadow != null) 0.55f else 1f
+    val pending = rule.from != null && rule.from > now
+    val dim = if (shadow != null || pending) 0.55f else 1f
     Row(
         modifier
             .fillMaxWidth()
@@ -545,6 +541,13 @@ private fun RuleRow(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 2.dp),
                         )
+                        val span = when {
+                            pending && rule.until != null -> spanText(rule.from, rule.until, now)
+                            pending -> stringResource(R.string.span_from, moment(rule.from, now))
+                            rule.until != null -> stringResource(R.string.status_until, moment(rule.until, now))
+                            else -> null
+                        }
+                        if (span != null) Text(span, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (missing != null) Warning(missing)
                     if (shadow != null) Warning(shadow)
@@ -604,7 +607,7 @@ private fun RuleRow(
 }
 
 @Composable
-private fun Warning(text: String) {
+fun Warning(text: String) {
     Row(Modifier.padding(top = 6.dp)) {
         Icon(painterResource(R.drawable.ic_warning), null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 1.dp).size(16.dp))
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 6.dp))
@@ -653,54 +656,64 @@ private fun SimDefault(icon: Int, sim: String, kind: CallerKind) {
     }
 }
 
-fun Config.withRule(index: Int, change: (CallerRule) -> CallerRule): Config =
-    copy(rules = rules.mapIndexed { i, it -> if (i == index) change(it) else it })
-
-/** Adds [rule] where a rule for its callers goes, and returns where that is. */
+/** Adds [rule] where a rule like it goes, with a new id unless it has one, and returns where that is. */
 fun Config.withNewRule(rule: CallerRule): Pair<Config, Int> {
-    val index = rules.insertionIndex(rule.callers)
-    return copy(rules = rules.toMutableList().apply { add(index, rule) }) to index
+    val index = rules.insertionIndex(rule)
+    val stored = if (rule.id == 0L) rule.copy(id = nextId) else rule
+    return copy(rules = rules.toMutableList().apply { add(index, stored) }, nextId = if (rule.id == 0L) nextId + 1 else nextId) to index
+}
+
+/** A [rule] being edited before it is stored, which was [initial] when editing began: a new rule while its id is 0. */
+@Serializable
+data class RuleDraft(val initial: CallerRule, val rule: CallerRule) {
+    val new: Boolean get() = initial.id == 0L
+
+    val changed: Boolean get() = rule != initial
+
+    /**
+     * Whether closing would lose edited times: own hours, also while another kind is chosen, as the rule keeps them, or
+     * the span.
+     */
+    val losesTimes: Boolean get() = rule.hours != initial.hours || rule.from != initial.from || rule.until != initial.until
 }
 
 /**
- * A [rule] being edited before it is stored: a new rule while [index] is null, else the rule at [index] in
- * [Config.rules], which was [initial] when editing began.
+ * Stores [draft] in the rule with its id, or as a new rule if it has none any more, as when its span ended while it was
+ * edited, and returns where its rule is.
  */
-@Serializable
-data class RuleDraft(val index: Int?, val initial: CallerRule, val rule: CallerRule) {
-    val changed: Boolean get() = rule != initial
-
-    /** Whether closing would lose edited own hours, also while another kind is chosen, as the rule keeps them. */
-    val losesHours: Boolean get() = rule.hours != initial.hours
+fun Config.withDraft(draft: RuleDraft): Pair<Config, Int> {
+    val index = rules.indexOfFirst { it.id == draft.initial.id }
+    if (draft.new || index < 0) return withNewRule(draft.rule)
+    return copy(rules = rules.toMutableList().apply { set(index, draft.rule) }) to index
 }
 
-/** Stores [draft], and returns where its rule is. */
-fun Config.withDraft(draft: RuleDraft): Pair<Config, Int> =
-    if (draft.index == null) withNewRule(draft.rule) else withRule(draft.index) { draft.rule } to draft.index
+/** A deleted [rule] with the ids of the rules [next] to it and [previous] to it, which place it back. */
+data class DeletedRule(val rule: CallerRule, val next: Long?, val previous: Long?)
 
-/** A deleted [rule] with the rules [next] to it and [previous] to it, which place it back. */
-data class DeletedRule(val rule: CallerRule, val next: CallerRule?, val previous: CallerRule?)
-
-/** Removes the rule at [index], and returns what restores it. */
-fun Config.withoutRule(index: Int): Pair<Config, DeletedRule?> =
-    copy(rules = rules.filterIndexed { i, _ -> i != index }) to rules.getOrNull(index)?.let { DeletedRule(it, rules.getOrNull(index + 1), rules.getOrNull(index - 1)) }
+/** Removes the rule with [id], and returns what restores it. */
+fun Config.withoutRule(id: Long): Pair<Config, DeletedRule?> {
+    val index = rules.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return this to null
+    return copy(rules = rules.filter { it.id != id }) to DeletedRule(rules[index], rules.getOrNull(index + 1)?.id, rules.getOrNull(index - 1)?.id)
+}
 
 /** Puts a deleted rule back before the rule that followed it, else after the one before it, else last. */
 fun Config.withRestoredRule(deleted: DeletedRule): Config {
-    val index = deleted.next?.let(rules::indexOf)?.takeIf { it >= 0 }
-        ?: deleted.previous?.let(rules::indexOf)?.takeIf { it >= 0 }?.plus(1)
+    val index = rules.indexOfFirst { it.id == deleted.next }.takeIf { deleted.next != null && it >= 0 }
+        ?: rules.indexOfFirst { it.id == deleted.previous }.takeIf { deleted.previous != null && it >= 0 }?.plus(1)
         ?: rules.size
     return copy(rules = rules.toMutableList().apply { add(index, deleted.rule) })
 }
 
 /**
- * Edits [draft]: who its callers are, and their own hours. Nothing is stored before [onSave], and closing asks first
- * only when it would lose edited own hours. It shows where the rule goes and what pre-empts it there.
+ * Edits [draft]: who its callers are, their own hours, and when the rule applies as of [now]. Nothing is stored before
+ * [onSave], and closing asks first only when it would lose edited own hours or span. It shows where the rule goes and
+ * what pre-empts it there.
  */
 @Composable
 fun RuleScreen(
     config: Config,
     draft: RuleDraft,
+    now: LocalDateTime,
     contactsRead: Int,
     checkOf: suspend (List<CallerRule>) -> RulesCheck?,
     contactOf: suspend (Callers) -> RuleContact?,
@@ -726,8 +739,8 @@ fun RuleScreen(
     val contact = subject?.takeIf { rule.callers is Callers.Contact || own != null }
     var editing by remember { mutableStateOf(false) }
     var discarding by rememberSaveable { mutableStateOf(false) }
-    fun close() = if (draft.losesHours) discarding = true else onClose()
-    BackHandler(draft.losesHours) { discarding = true }
+    fun close() = if (draft.losesTimes) discarding = true else onClose()
+    BackHandler(draft.losesTimes) { discarding = true }
     val source = when (rule.callers) {
         is Callers.Number -> if (contact == null) null else stringResource(R.string.source_number)
         is Callers.Contact -> stringResource(R.string.source_contact)
@@ -749,12 +762,12 @@ fun RuleScreen(
                     closing = config
                     onSave()
                 },
-                enabled = draft.index == null || draft.changed,
-                modifier = Modifier.padding(start = 4.dp, end = if (draft.index == null) 12.dp else 0.dp),
+                enabled = (draft.new || draft.changed) && validSpan(rule.from, rule.until, now),
+                modifier = Modifier.padding(start = 4.dp, end = if (draft.new) 12.dp else 0.dp),
             ) {
-                Text(stringResource(if (draft.index == null) R.string.add else R.string.save))
+                Text(stringResource(if (draft.new) R.string.add else R.string.save))
             }
-            if (draft.index != null) {
+            if (!draft.new) {
                 var menu by remember { mutableStateOf(false) }
                 Box {
                     IconButton({ menu = true }) { Icon(painterResource(R.drawable.ic_more), stringResource(R.string.more)) }
@@ -776,7 +789,7 @@ fun RuleScreen(
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Text(
-                    stringResource(if (draft.index == null) R.string.rule_new_position else R.string.rule_position, index + 1, rules.size),
+                    stringResource(if (draft.new) R.string.rule_new_position else R.string.rule_position, index + 1, rules.size),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -872,6 +885,9 @@ fun RuleScreen(
                     WeekChart(rule.hours, modifier = Modifier.padding(top = 10.dp))
                 }
             }
+        }
+        item {
+            WhenSection(rule.from, rule.until, now, config.hours, open = true) { from, until -> onChange(rule.copy(from = from, until = until)) }
         }
     }
     if (number != null && editing) {

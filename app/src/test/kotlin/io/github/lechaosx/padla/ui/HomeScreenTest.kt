@@ -1,5 +1,7 @@
 package io.github.lechaosx.padla.ui
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -33,7 +35,7 @@ class HomeScreenTest {
     private val navigated = mutableListOf<NavKey>()
 
     private fun home(config: Config, setup: Setup) = compose.setContent {
-        PadlaTheme { HomeScreen(config, journalAt(TUESDAY_EVENING), setup, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, navigated::add) }
+        PadlaTheme { HomeScreen(config, journalAt(TUESDAY_EVENING), setup, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, {}, navigated::add) }
     }
 
     @Test

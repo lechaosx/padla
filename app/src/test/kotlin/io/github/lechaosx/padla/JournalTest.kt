@@ -94,6 +94,28 @@ class JournalTest {
     }
 
     @Test
+    fun `a planned override starts and ends its period when it says, also when no refresh saw it`() {
+        val planned = config.copy(
+            overrides = listOf(
+                Override(available = false, at(MONDAY, "12:00"), at(MONDAY, "14:00")),
+                Override(available = true, at(MONDAY, "17:00"), at(MONDAY, "19:00")),
+            ),
+        )
+
+        val journal = Journal().refreshes(at(MONDAY, "09:00") to planned, at(MONDAY, "20:00") to planned).first
+
+        assertEquals(
+            listOf(
+                period(at(MONDAY, "09:00"), Duty.WORK),
+                period(at(MONDAY, "12:00"), Duty.BREAK),
+                period(at(MONDAY, "14:00"), Duty.WORK, Duty.OVERTIME),
+                period(at(MONDAY, "19:00"), Duty.OFF),
+            ),
+            journal.periods,
+        )
+    }
+
+    @Test
     fun `a call that a rule rejects during work belongs to the work period`() {
         val blocked = call(at(MONDAY, "10:00"), Decision.BLOCKED)
         val outside = call(at(MONDAY, "11:00"), Decision.OUTSIDE_OWN_HOURS)

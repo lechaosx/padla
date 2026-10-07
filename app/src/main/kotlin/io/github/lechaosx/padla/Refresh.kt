@@ -20,6 +20,7 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
 /** Changes the configuration; every write goes through here so that the surfaces follow it. */
 suspend fun Context.updateConfig(change: (Config) -> Config) = withContext(NonCancellable) {
@@ -32,8 +33,9 @@ suspend fun Context.updateConfig(change: (Config) -> Config) = withContext(NonCa
 private val refreshLock = Mutex()
 
 /**
- * Shows the current state, records its period in the journal, posts a summary that is due, and schedules the next refresh
- * for when the state changes, or for midnight while the status names another day.
+ * Shows the current state, records its period in the journal, posts a summary that is due, removes the overrides and
+ * rules whose spans ended, and schedules the next refresh for when the state changes or one of those ends, or for
+ * midnight while the status names another day.
  */
 suspend fun Context.refresh() = withContext(NonCancellable) {
     // Once the watermark moves, the summary must be posted.
@@ -46,6 +48,8 @@ suspend fun Context.refresh() = withContext(NonCancellable) {
         val state = current.globalState(local)
         val previous = observed.data.first()
         val calls = journal.updateData { it.refreshed(current, previous.state, now, zone) }.calls
+        // Only after the journal, which follows the overrides through the changes of state that no refresh saw.
+        config.updateData { it.withoutPast(local) }
         val (observing, summary) = previous.observe(state.duty, now.toEpochMilli(), calls)
         val cards = simCards(current.sims, setup.sims)
         val newSims = cards.new
@@ -53,21 +57,21 @@ suspend fun Context.refresh() = withContext(NonCancellable) {
         val asked = if (observing.unannounced(newIds).isNotEmpty() && showNewSims(newSims)) newIds else emptySet()
         observed.updateData { observing.announced(asked, current.sims.filter { it.role != null }.map { it.subId }.toSet()).copy(state = state) }
         val fateUntil = current.fateChange(local)
-        showStatus(state, fateUntil, local, setup.readiness(current.sims), cards)
+        showStatus(state, fateUntil, local, current.canToggle(state.duty, local), setup.readiness(current.sims), cards)
         TileService.requestListeningState(this@refresh, ComponentName(this@refresh, StateTile::class.java))
         if (summary.isNotEmpty()) showSummary(summary, local)
         if (newSims.isEmpty()) cancelNewSims()
 
         val alarms = getSystemService(AlarmManager::class.java)
         val alarm = PendingIntent.getBroadcast(this@refresh, 0, Intent(this@refresh, RefreshReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val next = nextRefresh(local, state.until, fateUntil)
+        val next = current.nextRefresh(local)
         if (next == null) {
             alarms.cancel(alarm)
         } else {
             // The notification, the tile, and the summary must change with the state, also in Doze.
             // USE_EXACT_ALARM allows this as well as SCHEDULE_EXACT_ALARM does, but lint knows only the latter.
             @SuppressLint("MissingPermission")
-            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.atZone(zone).toInstant().toEpochMilli(), alarm)
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarmTime(next, now, zone).toEpochMilli(), alarm)
         }
     }
 }
@@ -123,10 +127,19 @@ class SimReceiver : BroadcastReceiver() {
 }
 
 /**
- * When to refresh after [now]: when the global state changes [until], or before that at midnight while the time the
- * status shows, [fateUntil], is on another day, so that it drops its weekday on that day.
+ * When the alarm for the local time [next] goes off as of [now]. In the hour repeated when daylight saving time ends,
+ * the current offset keeps it from falling before now, which would refresh again at once.
  */
-fun nextRefresh(now: LocalDateTime, until: LocalDateTime?, fateUntil: LocalDateTime?): LocalDateTime? {
+fun alarmTime(next: LocalDateTime, now: Instant, zone: ZoneId): Instant = ZonedDateTime.ofLocal(next, zone, now.atZone(zone).offset).toInstant()
+
+/**
+ * When to refresh after [now]: when the global state changes, when a rule's span starts so that it counts as permanent,
+ * when an override or a rule's span ends so that it is removed, or before those at midnight while the time the status
+ * shows is on another day, so that it drops its weekday on that day.
+ */
+fun Config.nextRefresh(now: LocalDateTime): LocalDateTime? {
+    val fateUntil = fateChange(now)
     val midnight = now.toLocalDate().plusDays(1).atStartOfDay().takeIf { fateUntil != null && fateUntil.toLocalDate() > now.toLocalDate() }
-    return listOfNotNull(until, midnight).minOrNull()
+    val ends = overrides.map { it.until } + rules.flatMap { listOfNotNull(it.from, it.until) }
+    return (listOfNotNull(globalState(now).until, midnight) + ends.filter { it > now }).minOrNull()
 }

@@ -21,16 +21,22 @@ of its numbers, to a typed number, to a label from the Contacts app, to all
 contacts, or to unknown numbers. A rule for a contact with several numbers can
 apply to all of them or to one, such as its work number. The first rule that
 matches decides; everyone else is a work caller on a Work SIM and a personal
-caller on a Mixed SIM. A rule is added and edited in a dialog that stores it
-only on Save, the rules are reordered by dragging, and a swipe deletes a rule
-with a chance to undo. A rule that earlier rules keep from ever deciding is
-marked.
+caller on a Mixed SIM. A rule can apply only from one moment until another,
+and calls outside that span go on to the next rule. A rule is added and edited
+in a dialog that stores it only on Save, the rules are reordered by dragging,
+and a swipe deletes a rule with a chance to undo. A rule that earlier rules
+keep from ever deciding is marked.
 
 The main screen, a status notification, and a Quick Settings tile show the
 current state (Work, Break, Clocked out, or Overtime; in Czech Práce, Pauzička,
 Padla, or Přesčas) and can stop or allow work calls until the working hours next
-change. The switch beside the state on the main screen turns Padla on and off.
-The tile is lit while work calls are rejected. The main screen also shows
+change. The main screen also plans overrides: available or unavailable from one
+moment until another, such as for half an hour or a vacation. Overrides may
+nest, and the shortest one covering a moment decides. The main screen lists
+them on a two-week timeline, warns about one that never applies, and a swipe
+deletes one with a chance to undo. Ended overrides and rules disappear by
+themselves. The switch beside the state on the main screen turns Padla on and
+off. The tile is lit while work calls are rejected. The main screen also shows
 today's working time, and the working hours and the own hours of rules are
 edited on a screen that shows the resulting week. Tapping the tile while Padla
 is off switches it on, and a long press opens the app. When work calls ring

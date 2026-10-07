@@ -2,6 +2,7 @@ package io.github.lechaosx.padla
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.DayOfWeek.SATURDAY
 
 class CallerRulesTest {
     private val bossNumber = "+420 777 000 111"
@@ -35,6 +36,8 @@ class CallerRulesTest {
     private fun rules(vararg callers: Callers) = callers.map { CallerRule(it, CallerKind.WORK) }
 
     private fun unreachable(vararg callers: Callers) = unreachable(rules(*callers), this.callers, numbers, digitsMatch)
+
+    private fun List<CallerRule>.insertionIndex(callers: Callers) = insertionIndex(CallerRule(callers, CallerKind.WORK))
 
     @Test
     fun `a new number rule goes first, a contact below the numbers at the top, and any other rule last`() {
@@ -116,5 +119,32 @@ class CallerRulesTest {
     @Test
     fun `unknown numbers above a number that no contact has shadow it`() {
         assertEquals(listOf(null, 0, null), unreachable(Callers.Unknown, stranger, boss))
+    }
+
+    @Test
+    fun `a rule with a span shadows no rule below it, as calls outside the span go on`() {
+        val tonight = CallerRule(Callers.Contacts, CallerKind.PERSONAL, from = at(SATURDAY, "18:00"), until = at(SATURDAY, "23:00"))
+        val untilTonight = CallerRule(boss, CallerKind.PERSONAL, until = at(SATURDAY, "23:00"))
+
+        assertEquals(List(3) { null }, unreachable(listOf(tonight, untilTonight) + rules(jana), callers, numbers, digitsMatch))
+    }
+
+    @Test
+    fun `a rule with a span is shadowed by an earlier rule without one`() {
+        val tonight = CallerRule(jana, CallerKind.PERSONAL, from = at(SATURDAY, "18:00"))
+
+        assertEquals(listOf(null, 0), unreachable(rules(Callers.Contacts) + tonight, callers, numbers, digitsMatch))
+    }
+
+    @Test
+    fun `a new rule with a span goes just above the first rule without one for the same callers`() {
+        val tonight = { callers: Callers -> CallerRule(callers, CallerKind.PERSONAL, from = at(SATURDAY, "18:00")) }
+        val rules = rules(boss, clients, Callers.Contacts, Callers.Unknown)
+
+        assertEquals(2, rules.insertionIndex(tonight(Callers.Contacts)))
+        assertEquals(3, rules.insertionIndex(tonight(Callers.Unknown)))
+        assertEquals(1, rules.insertionIndex(tonight(clients)))
+        assertEquals(4, rules.insertionIndex(tonight(family)))
+        assertEquals(0, rules.insertionIndex(tonight(boss)))
     }
 }

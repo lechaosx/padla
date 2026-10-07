@@ -114,16 +114,16 @@ class ScreenRenders(private val variant: String) {
     }
 
     private fun home(name: String, config: Config, now: LocalDateTime, setup: Setup = SETUP, journal: Journal = journalAt(now), full: Boolean = false) =
-        render("home-$name", full) { HomeScreen(config, journal, setup, now, false, false, {}, {}, {}, {}, {}, {}, {}, {}) }
+        render("home-$name", full) { HomeScreen(config, journal, setup, now, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, {}, {}) }
 
     @Test fun homeWork() = home("1-prace", CONFIG, TUESDAY_MORNING)
 
-    @Test fun homeBreak() = home("2-pauzicka", CONFIG.copy(override = Override(Duty.BREAK, TUESDAY_MORNING.with(LocalTime.of(12, 0)))), TUESDAY_MORNING)
+    @Test fun homeBreak() = home("2-pauzicka", CONFIG.copy(overrides = listOf(Override(available = false, TUESDAY_MORNING, TUESDAY_MORNING.with(LocalTime.of(12, 0))))), TUESDAY_MORNING)
 
     @Test fun homeOff() = home("3-padla", CONFIG, TUESDAY_EVENING)
 
     @Test fun homeOvertime() =
-        home("4-prescas", CONFIG.copy(override = Override(Duty.OVERTIME, TUESDAY_EVENING.plusDays(1).with(LocalTime.of(8, 0)))), TUESDAY_EVENING)
+        home("4-prescas", CONFIG.copy(overrides = listOf(Override(available = true, TUESDAY_EVENING, TUESDAY_EVENING.plusDays(1).with(LocalTime.of(8, 0))))), TUESDAY_EVENING)
 
     @Test fun homeInactive() = home("5-inactive", CONFIG.copy(enabled = false), TUESDAY_EVENING)
 
@@ -146,7 +146,7 @@ class ScreenRenders(private val variant: String) {
         compose.onNodeWithText(resources.getString(R.string.choose_sim_roles)).performClick()
         compose.mainClock.advanceTimeBy(1000)
     }) {
-        HomeScreen(CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), journalAt(TUESDAY_EVENING), SETUP, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, {})
+        HomeScreen(CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), journalAt(TUESDAY_EVENING), SETUP, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, {}, {})
     }
 
     @Test fun homeUnassigned() = home("11-unassigned", CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL))), TUESDAY_EVENING)
@@ -157,6 +157,14 @@ class ScreenRenders(private val variant: String) {
 
     @Test fun homeFull() = home("full", CONFIG, TUESDAY_MORNING, full = true)
 
+    @Test fun homeOverrides() = home("13-overrides", CONFIG.copy(overrides = OVERRIDES), TUESDAY_MORNING)
+
+    @Test fun homeOverridesFull() = home("overrides-full", CONFIG.copy(overrides = OVERRIDES), TUESDAY_MORNING, full = true)
+
+    @Test fun overrideNew() = render("override-new") { OverrideScreen(CONFIG, TUESDAY_EVENING, {}, {}) }
+
+    @Test fun overrideNewWork() = render("override-new-work", full = true) { OverrideScreen(CONFIG, TUESDAY_MORNING, {}, {}) }
+
     @Test fun homeCallsOff() = home("calls-off", CONFIG, TUESDAY_EVENING, full = true)
 
     @Test fun homeCallsNone() = home("calls-none", CONFIG, TUESDAY_EVENING, journal = JOURNAL.copy(calls = JOURNAL.calls.takeLast(2)), full = true)
@@ -165,14 +173,20 @@ class ScreenRenders(private val variant: String) {
 
     @Composable
     private fun Rules(config: Config = CONFIG, labels: List<String>? = LABELS, snackbar: SnackbarHostState = remember { SnackbarHostState() }) =
-        RulesScreen(config, labels, 0, CHECK, {}, CONTACT_OF, snackbar, {}, {}, {}, {}, {})
+        RulesScreen(config, TUESDAY_EVENING, labels, 0, CHECK, {}, CONTACT_OF, snackbar, {}, {}, {}, {}, {})
 
     @Test fun rules() = render("rules", full = true) { Rules() }
 
     @Test fun rulesMany() = render("rules-many", full = true) {
-        val more = (1..5).map { CallerRule(Callers.Number("+420 777 000 10$it"), CallerKind.PERSONAL) }
-        Rules(CONFIG.copy(rules = more + CONFIG.rules + CallerRule(Callers.Contact("gone", "Pavel Malý"), CallerKind.BLOCKED) + CallerRule(Callers.Contact("eva", "Eva Malá"), CallerKind.WORK)))
+        val more = (1..5).map { CallerRule(Callers.Number("+420 777 000 10$it"), CallerKind.PERSONAL, id = 200L + it) }
+        Rules(CONFIG.copy(rules = more + CONFIG.rules + CallerRule(Callers.Contact("gone", "Pavel Malý"), CallerKind.BLOCKED, id = 300) + CallerRule(Callers.Contact("eva", "Eva Malá"), CallerKind.WORK, id = 301)))
     }
+
+    @Test fun rulesSpans() = render("rules-spans", full = true) { Rules(CONFIG.copy(rules = SPAN_RULES + CONFIG.rules)) }
+
+    @Test fun ruleSpan() = render("rule-span", full = true) { Rule(edit(0, CONFIG.copy(rules = SPAN_RULES + CONFIG.rules)), CONFIG.copy(rules = SPAN_RULES + CONFIG.rules)) }
+
+    @Test fun ruleSpanPending() = render("rule-span-pending", full = true) { Rule(edit(1, CONFIG.copy(rules = SPAN_RULES + CONFIG.rules)), CONFIG.copy(rules = SPAN_RULES + CONFIG.rules)) }
 
     @Test fun rulesNone() = render("rules-none") { Rules(CONFIG.copy(rules = emptyList()), emptyList()) }
 
@@ -202,9 +216,9 @@ class ScreenRenders(private val variant: String) {
     @Test fun rulesNoLabels() = render("rules-no-labels", act = ::chooseLabel) { Rules(labels = emptyList()) }
 
     @Composable
-    private fun Rule(draft: RuleDraft, config: Config = CONFIG) = RuleScreen(config, draft, 0, CHECK, CONTACT_OF, {}, {}, {}, {}, {})
+    private fun Rule(draft: RuleDraft, config: Config = CONFIG) = RuleScreen(config, draft, TUESDAY_EVENING, 0, CHECK, CONTACT_OF, {}, {}, {}, {}, {})
 
-    private fun edit(index: Int, config: Config = CONFIG) = RuleDraft(index, config.rules[index], config.rules[index])
+    private fun edit(index: Int, config: Config = CONFIG) = RuleDraft(config.rules[index], config.rules[index])
 
     @Test fun ruleNumberOfContact() = render("rule-0-number-of-contact") { Rule(edit(0)) }
 
@@ -225,14 +239,14 @@ class ScreenRenders(private val variant: String) {
     @Test fun ruleUnknown() = render("rule-8-unknown", full = true) { Rule(edit(8)) }
 
     @Test fun ruleContactGone() = render("rule-9-contact-gone") {
-        val config = CONFIG.copy(rules = CONFIG.rules + CallerRule(Callers.Contact("gone", "Pavel Malý"), CallerKind.BLOCKED))
+        val config = CONFIG.copy(rules = CONFIG.rules + CallerRule(Callers.Contact("gone", "Pavel Malý"), CallerKind.BLOCKED, id = 300))
         Rule(edit(9, config), config)
     }
 
-    @Test fun ruleNew() = render("rule-new-contact") { Rule(RuleDraft(null, TOMAS, TOMAS)) }
+    @Test fun ruleNew() = render("rule-new-contact") { Rule(RuleDraft(TOMAS, TOMAS)) }
 
     @Test fun ruleNewNumber() = render("rule-new-contact-number") {
-        Rule(RuleDraft(null, TOMAS, TOMAS.copy(callers = Callers.Number("+420 222 333 444"), kind = CallerKind.WORK)))
+        Rule(RuleDraft(TOMAS, TOMAS.copy(callers = Callers.Number("+420 222 333 444"), kind = CallerKind.WORK)))
     }
 
     @Test fun ruleDiscard() = render("rule-discard", act = { compose.onNodeWithContentDescription(resources.getString(R.string.close)).performClick() }) {
@@ -408,7 +422,8 @@ class ScreenRenders(private val variant: String) {
                 CallerRule(Callers.Contacts, CallerKind.PERSONAL),
                 CallerRule(Callers.Label("Former clients"), CallerKind.BLOCKED),
                 CallerRule(Callers.Unknown, CallerKind.WORK_OWN_HOURS, Schedule(listOf(Block(WEEKDAYS + FRIDAY, listOf(interval(9, 0, 15, 0)))))),
-            ),
+            ).mapIndexed { i, rule -> rule.copy(id = i + 1L) },
+            nextId = 10,
         )
         val DIGITS_MATCH = { a: String, b: String -> a.filter(Char::isDigit) == b.filter(Char::isDigit) }
         /**
@@ -452,6 +467,25 @@ class ScreenRenders(private val variant: String) {
         )
         val TUESDAY_MORNING: LocalDateTime = LocalDateTime.of(2026, 10, 6, 10, 15)
         val TUESDAY_EVENING: LocalDateTime = LocalDateTime.of(2026, 10, 6, 19, 40)
+
+        /**
+         * In the order made: a vacation next week with an evening of overtime inside it, an hour on Thursday planned
+         * unavailable and then available, which leaves the first nothing, and a break taken on Tuesday morning.
+         */
+        val OVERRIDES = listOf(
+            Override(available = false, LocalDateTime.of(2026, 10, 12, 0, 0), LocalDateTime.of(2026, 10, 17, 0, 0), id = 1),
+            Override(available = true, LocalDateTime.of(2026, 10, 14, 18, 0), LocalDateTime.of(2026, 10, 14, 20, 0), id = 2),
+            Override(available = false, LocalDateTime.of(2026, 10, 8, 13, 0), LocalDateTime.of(2026, 10, 8, 14, 0), id = 3),
+            Override(available = true, LocalDateTime.of(2026, 10, 8, 13, 0), LocalDateTime.of(2026, 10, 8, 14, 0), id = 4),
+            Override(available = false, TUESDAY_MORNING.withHour(10).withMinute(0), TUESDAY_MORNING.withHour(12).withMinute(0), id = 5),
+        )
+
+        /** A number that rings until 21:00 on Tuesday, and contacts that ring on Saturday evening. */
+        val SPAN_RULES = listOf(
+            CallerRule(Callers.Number("+420 777 888 999"), CallerKind.PERSONAL, until = TUESDAY_EVENING.withHour(21).withMinute(0), id = 101),
+            CallerRule(Callers.Contacts, CallerKind.PERSONAL, from = LocalDateTime.of(2026, 10, 10, 18, 0), until = LocalDateTime.of(2026, 10, 10, 23, 0), id = 102),
+            CallerRule(Callers.Label("Clients"), CallerKind.BLOCKED, from = LocalDateTime.of(2026, 10, 17, 0, 0), id = 103),
+        )
 
         private fun epoch(time: LocalDateTime) = time.atZone(ZoneId.of("Europe/Prague")).toInstant().toEpochMilli()
 

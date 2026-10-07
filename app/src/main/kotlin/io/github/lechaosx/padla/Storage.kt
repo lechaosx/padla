@@ -18,8 +18,9 @@ data class Config(
     val sims: List<SimCard> = emptyList(),
     val enabled: Boolean = false,
     val hours: Schedule = Schedule.DEFAULT,
-    val override: Override? = null,
+    val overrides: List<Override> = emptyList(),
     val rules: List<CallerRule> = emptyList(),
+    val nextId: Long = 1,
 )
 
 @Serializable

@@ -47,6 +47,7 @@ import io.github.lechaosx.padla.CallerRule
 import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.Journal
+import io.github.lechaosx.padla.Override
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.ScreenedCall
 import io.github.lechaosx.padla.Setup
@@ -61,6 +62,7 @@ import io.github.lechaosx.padla.toggle
 import io.github.lechaosx.padla.unreachable
 import io.github.lechaosx.padla.updateConfig
 import io.github.lechaosx.padla.withCalls
+import io.github.lechaosx.padla.withNewOverride
 import io.github.lechaosx.padla.withoutCalls
 import io.github.lechaosx.padla.withSeen
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +87,10 @@ data object Rules : NavKey
 /** The rule being edited. */
 @Serializable
 data object RuleEditor : NavKey
+
+/** A new override. */
+@Serializable
+data object OverrideEditor : NavKey
 
 @Serializable
 data class SimDetail(val subId: Int) : NavKey
@@ -201,7 +207,7 @@ fun PadlaApp() {
         draft = rule
         backStack.add(RuleEditor)
     }
-    fun addRule(rule: CallerRule) = edit(RuleDraft(null, rule, rule))
+    fun addRule(rule: CallerRule) = edit(RuleDraft(rule, rule))
     val pickContact = rememberLauncherForActivityResult(StartActivityForResult()) { result ->
         val uri = result.data?.data ?: return@rememberLauncherForActivityResult
         context.contentResolver.query(uri, arrayOf(Contacts.LOOKUP_KEY, Contacts.DISPLAY_NAME), null, null, null)?.use {
@@ -216,16 +222,28 @@ fun PadlaApp() {
         val result = snackbar.showSnackbar(resources.getString(message), resources.getString(R.string.undo), duration = SnackbarDuration.Long)
         if (result == SnackbarResult.ActionPerformed) undo()
     }
-    fun deleteRule(index: Int) {
+    fun deleteRule(id: Long) {
         scope.launch {
             var deleted: DeletedRule? = null
             context.updateConfig {
-                val (without, rule) = it.withoutRule(index)
+                val (without, rule) = it.withoutRule(id)
                 deleted = rule
                 without
             }
             val rule = deleted ?: return@launch
             offerUndo(R.string.rule_deleted) { context.updateConfig { it.withRestoredRule(rule) } }
+        }
+    }
+    fun deleteOverride(id: Long) {
+        scope.launch {
+            var deleted: Override? = null
+            context.updateConfig {
+                val (without, override) = it.withoutOverride(id)
+                deleted = override
+                without
+            }
+            val override = deleted ?: return@launch
+            offerUndo(R.string.override_deleted) { context.updateConfig { it.withRestoredOverride(override) } }
         }
     }
     fun deleteCalls(calls: List<ScreenedCall>, message: Int) {
@@ -269,7 +287,23 @@ fun PadlaApp() {
                     onAppSettings = {
                         context.startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                     },
-                    navigate = backStack::add,
+                    snackbar = snackbar,
+                    onDeleteOverride = ::deleteOverride,
+                    navigate = { key ->
+                        // A second tap before the dialog opens would stack another one over it.
+                        if (key != OverrideEditor || backStack.lastOrNull() != OverrideEditor) backStack.add(key)
+                    },
+                )
+            }
+            entry<OverrideEditor> { key ->
+                OverrideScreen(
+                    loaded,
+                    now,
+                    onAdd = { override ->
+                        update { it.withNewOverride(override) }
+                        backStack.remove(key)
+                    },
+                    onClose = { backStack.remove(key) },
                 )
             }
             entry<Hours> { key ->
@@ -295,6 +329,7 @@ fun PadlaApp() {
             entry<Rules> { key ->
                 RulesScreen(
                     config = loaded,
+                    now = now,
                     contactLabels = contactLabels,
                     contactsRead = contactsRead,
                     checkOf = checkOf,
@@ -305,7 +340,7 @@ fun PadlaApp() {
                     },
                     contactOf = contactOf,
                     snackbar = snackbar,
-                    onRule = { index -> loaded.rules.getOrNull(index)?.let { edit(RuleDraft(index, it, it)) } },
+                    onRule = { id -> loaded.rules.find { it.id == id }?.let { edit(RuleDraft(it, it)) } },
                     onAdd = ::addRule,
                     onDelete = ::deleteRule,
                     onPickContact = { pickContact.launch(Intent(Intent.ACTION_PICK, Contacts.CONTENT_URI)) },
@@ -317,6 +352,7 @@ fun PadlaApp() {
                 RuleScreen(
                     loaded,
                     edited,
+                    now,
                     contactsRead,
                     checkOf,
                     contactOf,
@@ -327,7 +363,7 @@ fun PadlaApp() {
                         backStack.remove(key)
                     },
                     onDelete = {
-                        edited.index?.let(::deleteRule)
+                        if (!edited.new) deleteRule(edited.initial.id)
                         backStack.remove(key)
                     },
                     onClose = { backStack.remove(key) },

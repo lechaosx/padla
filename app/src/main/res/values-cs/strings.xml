@@ -140,6 +140,40 @@
     <string name="rule_deleted">Pravidlo smazáno</string>
     <string name="undo">Vrátit zpět</string>
 
+    <string name="overrides_title">Výjimky</string>
+    <string name="override_plan">Naplánovat…</string>
+    <string name="override_new">Nová výjimka</string>
+    <string name="override_available">Dostupnost</string>
+    <string name="override_unavailable">Nedostupnost</string>
+    <string name="override_available_summary">Pracovní hovory zvoní i mimo pracovní dobu.</string>
+    <string name="override_unavailable_summary">Pracovní hovory se odmítají i v pracovní době.</string>
+    <string name="override_overlap">Kde se výjimky překrývají, rozhoduje ta nejkratší.</string>
+    <plurals name="override_shadowed">
+        <item quantity="one">Nikdy neplatí: překrývá ji %1$s</item>
+        <item quantity="few">Nikdy neplatí: překrývají ji %1$s</item>
+        <item quantity="many">Nikdy neplatí: překrývají ji %1$s</item>
+        <item quantity="other">Nikdy neplatí: překrývají ji %1$s</item>
+    </plurals>
+    <string name="override_available_mention">dostupnost</string>
+    <string name="override_unavailable_mention">nedostupnost</string>
+    <string name="override_except">Kromě %1$s</string>
+    <string name="override_deleted">Výjimka smazána</string>
+    <string name="when_title">Kdy</string>
+    <string name="span_always">Vždy</string>
+    <string name="preset_half_hour">30 min</string>
+    <string name="preset_hour">1 h</string>
+    <string name="preset_shift">Do konce směny</string>
+    <string name="preset_day">Do konce dne</string>
+    <string name="preset_tomorrow">Zítra</string>
+    <string name="span_start">Od</string>
+    <string name="span_end">Do</string>
+    <string name="span_now">Teď</string>
+    <string name="span_open">Bez konce</string>
+    <string name="span_start_clear">Začít hned</string>
+    <string name="span_end_clear">Zrušit konec</string>
+    <string name="span_invalid">Konec musí být po začátku a v budoucnu.</string>
+    <string name="span_from">Od %1$s</string>
+
     <string name="journal_title">Odmítnuté hovory</string>
     <string name="journal_empty">Žádné odmítnuté hovory.</string>
     <string name="journal_all">Zobrazit vše</string>

@@ -14,8 +14,11 @@ class StorageTest {
 
     @Test
     fun `a stored configuration of the wrong shape counts as corrupt`() {
-        val ruleWithoutKind = """{"rules": [{"callers": {"type": "contacts"}, "availability": {"mode": "ALWAYS_ALLOWED"}}]}"""
-        for (stored in listOf(ruleWithoutKind, """{"sims": 5}""", "[]", "{")) {
+        val ruleWithoutKind = """{"rules": [{"callers": {"type": "contacts"}, "id": 1, "availability": {"mode": "ALWAYS_ALLOWED"}}]}"""
+        // Edits and deletions find rules and overrides by their ids.
+        val ruleWithoutId = """{"rules": [{"callers": {"type": "contacts"}, "kind": "WORK"}]}"""
+        val overrideWithoutId = """{"overrides": [{"available": true, "from": "2026-10-06T17:00", "until": "2026-10-06T18:00"}]}"""
+        for (stored in listOf(ruleWithoutKind, ruleWithoutId, overrideWithoutId, """{"sims": 5}""", "[]", "{")) {
             assertThrows(CorruptionException::class.java) { runBlocking { ConfigFile.readFrom(stored.byteInputStream()) } }
         }
     }
@@ -26,13 +29,17 @@ class StorageTest {
             sims = listOf(SimCard(1, SimRole.WORK, label = "Office", number = "+420 777 000 111", carrier = "T-Mobile CZ"), SimCard(2, SimRole.MIXED)),
             enabled = true,
             hours = schedule(block(SATURDAY, intervals = listOf(interval("22:00", "02:00")))),
-            override = Override(Duty.OVERTIME, LocalDateTime.of(2026, 10, 6, 17, 0)),
+            overrides = listOf(
+                Override(available = true, LocalDateTime.of(2026, 10, 6, 17, 0), LocalDateTime.of(2026, 10, 7, 9, 0), id = 6),
+                Override(available = false, LocalDateTime.of(2026, 10, 12, 0, 0), LocalDateTime.of(2026, 10, 17, 0, 0), id = 7),
+            ),
+            nextId = 8,
             rules = listOf(
-                CallerRule(Callers.Number("+420 777 000 111"), CallerKind.PERSONAL),
-                CallerRule(Callers.Contact("3791r12-2C4A", "Boss"), CallerKind.BLOCKED),
-                CallerRule(Callers.Label("Work"), CallerKind.WORK_OWN_HOURS, saturdayMorning),
-                CallerRule(Callers.Contacts, CallerKind.WORK),
-                CallerRule(Callers.Unknown, CallerKind.BLOCKED),
+                CallerRule(Callers.Number("+420 777 000 111"), CallerKind.PERSONAL, id = 1),
+                CallerRule(Callers.Contact("3791r12-2C4A", "Boss"), CallerKind.BLOCKED, id = 2),
+                CallerRule(Callers.Label("Work"), CallerKind.WORK_OWN_HOURS, saturdayMorning, id = 3),
+                CallerRule(Callers.Contacts, CallerKind.WORK, from = LocalDateTime.of(2026, 10, 6, 18, 0), until = LocalDateTime.of(2026, 10, 6, 21, 0), id = 4),
+                CallerRule(Callers.Unknown, CallerKind.BLOCKED, id = 5),
             ),
         )
 

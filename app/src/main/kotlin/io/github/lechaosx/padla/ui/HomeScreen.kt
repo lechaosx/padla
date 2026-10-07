@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -45,6 +46,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -80,11 +83,13 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -110,6 +115,8 @@ import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.Sim
 import io.github.lechaosx.padla.SimCard
 import io.github.lechaosx.padla.SimCards
+import io.github.lechaosx.padla.canToggle
+import io.github.lechaosx.padla.covers
 import io.github.lechaosx.padla.dutyName
 import io.github.lechaosx.padla.fateChange
 import io.github.lechaosx.padla.globalState
@@ -146,8 +153,12 @@ fun HomeScreen(
     onNotifications: () -> Unit,
     onNotificationSettings: () -> Unit,
     onAppSettings: () -> Unit,
+    snackbar: SnackbarHostState,
+    onDeleteOverride: (id: Long) -> Unit,
     navigate: (NavKey) -> Unit,
 ) {
+    // Undo belongs to this screen; once the user leaves it, the deletion stands.
+    DisposableEffect(snackbar) { onDispose { snackbar.currentSnackbarData?.dismiss() } }
     val readiness = setup.readiness(config.sims)
     val cards = simCards(config.sims, setup.sims)
     // Without a SIM to screen, Padla shows that it is inactive rather than a state that rejects nothing.
@@ -212,10 +223,34 @@ fun HomeScreen(
                         now = now,
                         readiness = readiness,
                         noWorkSim = if (config.enabled && readiness.withoutWorkSim) LocalResources.current.noWorkSimReason(cards) else null,
-                        onEnabled = { enabled -> update { it.copy(enabled = enabled, override = null) } },
+                        onEnabled = { enabled -> update { it.copy(enabled = enabled) } },
                         onToggle = onToggle,
+                        onPlan = { navigate(OverrideEditor) },
                         onSimRoles = onSimRoles,
                     )
+                }
+                val covers = config.overrides.covers(now)
+                val current = config.overrides.indices.filter { config.overrides[it].until > now }.sortedBy { config.overrides[it].from }
+                if (current.isNotEmpty()) {
+                    item {
+                        Column(Modifier.padding(horizontal = 20.dp).padding(top = 28.dp, bottom = 4.dp)) {
+                            Text(stringResource(R.string.overrides_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                            OverrideTimeline(config.overrides, covers, now, Modifier.padding(top = 12.dp))
+                        }
+                    }
+                    items(current, key = { config.overrides[it].id }) { index ->
+                        val delete = stringResource(R.string.delete)
+                        OverrideRow(
+                            config.overrides,
+                            index,
+                            covers[index],
+                            now,
+                            onDelete = { onDeleteOverride(config.overrides[index].id) },
+                            Modifier
+                                .animateItem(fadeOutSpec = null)
+                                .semantics { customActions = listOf(CustomAccessibilityAction(delete) { onDeleteOverride(config.overrides[index].id); true }) },
+                        )
+                    }
                 }
                 if (showSetup) {
                     item {
@@ -283,6 +318,7 @@ fun HomeScreen(
             }
             // The status bar keeps the state's color while the hero scrolls away under it.
             Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(hero))
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars))
         }
     }
 }
@@ -370,6 +406,7 @@ private fun Hero(
     noWorkSim: String?,
     onEnabled: (Boolean) -> Unit,
     onToggle: (seen: Duty) -> Unit,
+    onPlan: () -> Unit,
     onSimRoles: (() -> Unit)?,
 ) {
     val colors = LocalPadlaColors.current.of(state.duty)
@@ -491,7 +528,7 @@ private fun Hero(
             Duty.WORK -> R.string.override_break
             Duty.OFF -> R.string.override_overtime
             Duty.BREAK, Duty.OVERTIME -> R.string.override_cancel
-        }?.takeIf { state.until != null }
+        }?.takeIf { config.canToggle(state.duty, now) }
         if (onSimRoles != null) {
             Button(
                 onClick = onSimRoles,
@@ -502,14 +539,20 @@ private fun Hero(
                 Text(stringResource(R.string.choose_sim_roles), style = MaterialTheme.typography.titleMedium)
             }
         }
-        if (action != null) {
-            Button(
-                onClick = { onToggle(state.duty) },
-                colors = ButtonDefaults.buttonColors(containerColor = content, contentColor = colors.container),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-                modifier = Modifier.padding(top = 20.dp),
-            ) {
-                Text(stringResource(action), style = MaterialTheme.typography.titleMedium)
+        if (state.duty != Duty.INACTIVE) {
+            FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 20.dp)) {
+                if (action != null) {
+                    Button(
+                        onClick = { onToggle(state.duty) },
+                        colors = ButtonDefaults.buttonColors(containerColor = content, contentColor = colors.container),
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+                    ) {
+                        Text(stringResource(action), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                TextButton(onPlan, colors = ButtonDefaults.textButtonColors(contentColor = content)) {
+                    Text(stringResource(R.string.override_plan), style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
         if (state.duty != Duty.INACTIVE) {
