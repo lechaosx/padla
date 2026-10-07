@@ -1,15 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The work phone with its handset on the rest: work calls are rejected. -->
+<!-- The time card pulled out of the slot and tipped over: work calls are rejected. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
+    <!-- The lowest corner one unit above the slot, and the card 1.5 left of the middle: the approved optical alignment of the tipped card. -->
+    <group
+        android:translateX="5.5"
+        android:translateY="2.712"
+        android:rotation="-20"
+        android:pivotX="5"
+        android:pivotY="7">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M1.5,0H8.5Q10,0 10,1.5V12.5Q10,14 8.5,14H1.5Q0,14 0,12.5V1.5Q0,0 1.5,0Z M5,1.75A3.25,3.25 0,1 1,5,8.25A3.25,3.25 0,1 1,5,1.75Z M3.1,10H6.9Q7.5,10 7.5,10.6V10.65Q7.5,11.25 6.9,11.25H3.1Q2.5,11.25 2.5,10.65V10.6Q2.5,10 3.1,10Z" />
+        <path
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="1"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M5,3.5V5H6.25" />
+    </group>
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M6,11Q5,11 5,10V9.5C5,7.3 7.5,6 12,6C16.5,6 19,7.3 19,9.5V10Q19,11 18,11H16Q15,11 15,10C15,9.1 14.3,8.5 13.2,8.5H10.8C9.7,8.5 9,9.1 9,10Q9,11 8,11Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M9.3,13H14.7Q15.8,13 16.25,14L18.05,18Q18.5,19 17.4,19H6.6Q5.5,19 5.95,18L7.75,14Q8.2,13 9.3,13Z M12,14.5A1.5,1.5 0,1 0,12 17.5A1.5,1.5 0,1 0,12 14.5Z" />
+        android:pathData="M4.25,19H19.75Q21,19 21,20.25Q21,21.5 19.75,21.5H4.25Q3,21.5 3,20.25Q3,19 4.25,19Z" />
 </vector>

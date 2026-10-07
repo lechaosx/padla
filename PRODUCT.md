@@ -211,15 +211,20 @@ for technical contracts.
 - **[Implicit]** The state's name heads the main screen, without the app's name
   above it. A long name shrinks to fit one line beside the switch, down to a
   limit, and only then wraps between words into the same box.
-- **[Explicit]** Padla's mark is a desk-phone handset resting on its rest: the
-  work phone at rest.
-- **[Explicit]** The status-bar and tile icons keep the handset on its rest in
-  every state, as a lifted handset reads as off the hook: busy. While work calls
-  ring, ring waves flank the handset; while they are rejected, the phone is
-  silent.
-- **[Implicit]** While Padla screens no calls, because it is off or cannot
-  screen them, the status-bar and tile icons show the resting handset struck
+- **[Explicit]** Padla's mark is a time card and the slot of a time clock
+  (píchačky): a card with a clock dial and a stamped line.
+- **[Explicit]** While work calls ring, the status-bar and tile icons show the
+  card in the slot, so deep that only its dial shows: clocked in.
+- **[Explicit]** While work calls are rejected, the status-bar and tile icons
+  show the card pulled out and tipped over above the slot: clocked out.
+- **[Explicit]** The slot never moves, and the card is the same card in every
+  state.
+- **[Explicit]** While Padla screens no calls, because it is off or cannot
+  screen them, the status-bar and tile icons show the card alone, struck
   through.
+- **[Explicit]** The launcher icon shows the card pulled out over the slot, an
+  amber card and a cream slot on navy. Its themed version has the same shape.
+- **[Explicit]** The launcher icon stays the same in every state.
 - **[Explicit]** Padla's mark is not a letter sign, which reads like a parking
   sign.
 - **[Explicit]** Padla's mark uses no day or night imagery, such as a sun or a

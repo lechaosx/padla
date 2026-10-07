@@ -1,21 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The work phone at rest, scaled to fit the safe zone. -->
+<!-- The time card pulled out of the slot, as in ic_rejecting with a shorter slot, scaled into the safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Centred on the midpoint between the bounds and the centre of mass, as the tipped card outweighs the slot. -->
     <group
-        android:scaleX="2.6"
-        android:scaleY="2.6"
-        android:translateX="22.8"
-        android:translateY="22.8">
+        android:scaleX="2.3"
+        android:scaleY="2.3"
+        android:translateX="28.6095"
+        android:translateY="26.6201">
+        <group
+            android:translateX="5.5"
+            android:translateY="2.712"
+            android:rotation="-20"
+            android:pivotX="5"
+            android:pivotY="7">
+            <path
+                android:fillColor="@color/ic_launcher_card"
+                android:fillType="evenOdd"
+                android:pathData="M1.5,0H8.5Q10,0 10,1.5V12.5Q10,14 8.5,14H1.5Q0,14 0,12.5V1.5Q0,0 1.5,0Z M5,1.75A3.25,3.25 0,1 1,5,8.25A3.25,3.25 0,1 1,5,1.75Z M3.1,10H6.9Q7.5,10 7.5,10.6V10.65Q7.5,11.25 6.9,11.25H3.1Q2.5,11.25 2.5,10.65V10.6Q2.5,10 3.1,10Z" />
+            <path
+                android:strokeColor="@color/ic_launcher_card"
+                android:strokeWidth="1"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:pathData="M5,3.5V5H6.25" />
+        </group>
         <path
-            android:fillColor="@color/ic_launcher_handset"
-            android:pathData="M4,10Q3,10 3,9V8C3,5.5 6,4 12,4C18,4 21,5.5 21,8V9Q21,10 20,10H17Q16,10 16,9V8.9C16,7.6 15,7 13.5,7H10.5C9,7 8,7.6 8,8.9V9Q8,10 7,10Z" />
-        <path
-            android:fillColor="@color/ic_launcher_rest"
-            android:fillType="evenOdd"
-            android:pathData="M9,12H15Q16.5,12 17.1,13.37L19.4,18.63Q20,20 18.5,20H5.5Q4,20 4.6,18.63L6.9,13.37Q7.5,12 9,12Z M12,14A2,2 0,1 0,12 18A2,2 0,1 0,12 14Z" />
+            android:fillColor="@color/ic_launcher_slot"
+            android:pathData="M6.25,19H17.75Q19,19 19,20.25Q19,21.5 17.75,21.5H6.25Q5,21.5 5,20.25Q5,19 6.25,19Z" />
     </group>
 </vector>
