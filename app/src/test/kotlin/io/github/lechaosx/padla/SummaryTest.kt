@@ -7,7 +7,7 @@ import java.time.DayOfWeek.MONDAY
 
 class SummaryTest {
     private fun call(at: Long, decision: Decision = Decision.OFF_DUTY) =
-        ScreenedCall(at, "+420 608 000 222", null, 1, Detection.ACCOUNT_HANDLE, emptyMap(), decision)
+        ScreenedCall(at, "+420 608 000 222", null, 1, decision)
 
     @Test
     fun `the first refresh summarizes nothing and starts the watermark`() {

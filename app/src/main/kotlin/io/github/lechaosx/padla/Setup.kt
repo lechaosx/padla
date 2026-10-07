@@ -9,7 +9,12 @@ import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 
 /** Whether Padla can screen calls, or what keeps it from that. */
-enum class Readiness { READY, SETUP, NO_SIM, NO_WORK_SIM }
+enum class Readiness {
+    READY, SETUP, NO_SIM, NO_WORK_SIM;
+
+    /** Whether setup is complete but no SIM card in the phone is Work or Mixed. */
+    val withoutWorkSim get() = this == NO_SIM || this == NO_WORK_SIM
+}
 
 data class Setup(
     val screening: Boolean,

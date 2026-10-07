@@ -41,11 +41,12 @@ suspend fun Context.refresh() = withContext(NonCancellable) {
         val local = LocalDateTime.ofInstant(now, ZoneId.systemDefault())
         val state = current.globalState(local)
         val (observing, summary) = observed.data.first().observe(state.duty, now.toEpochMilli(), journal.data.first().calls)
-        val newSims = simCards(current.sims, setup.sims).new
+        val cards = simCards(current.sims, setup.sims)
+        val newSims = cards.new
         val newIds = newSims.map { it.subId }.toSet()
         val asked = if (observing.unannounced(newIds).isNotEmpty() && showNewSims(newSims)) newIds else emptySet()
         observed.updateData { observing.announced(asked, current.sims.filter { it.role != null }.map { it.subId }.toSet()).copy(state = state) }
-        showStatus(state, current.fateChange(local), setup.readiness(current.sims))
+        showStatus(state, current.fateChange(local), setup.readiness(current.sims), cards)
         TileService.requestListeningState(this@refresh, ComponentName(this@refresh, StateTile::class.java))
         if (summary.isNotEmpty()) showSummary(summary)
         if (newSims.isEmpty()) cancelNewSims()

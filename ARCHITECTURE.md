@@ -48,14 +48,17 @@ to find implementation and verification details.
 - **[Implicit]** Padla holds `READ_CONTACTS` so that Telecom also passes calls
   from contacts to the screening service.
 - **[Implicit]** Padla holds `READ_PHONE_NUMBERS` only to show the SIM cards'
-  numbers. It screens calls without it.
+  numbers. It screens calls without it. On a Poco X7 Pro with HyperOS 3
+  (Android 16), Android knows the numbers of both SIM cards.
 - **[Implicit]** Padla requests `READ_PHONE_NUMBERS` in one request with
   `READ_CONTACTS` and `READ_PHONE_STATE`. It shares the Phone permission group
   with `READ_PHONE_STATE`, so one system dialog grants both.
 - **[Implicit]** If Telecom provides the call's phone account, that identifies
   the SIM. Otherwise the SIM is the only one whose telephony stack reports
   ringing, because AOSP withholds the account from screening apps. A call whose
-  SIM cannot be identified is allowed.
+  SIM cannot be identified is allowed. On a Poco X7 Pro with HyperOS 3
+  (Android 16), the SIM a call arrives on already reports ringing during
+  screening.
 - **[Implicit]** A rejected call asks Telecom to skip only its notification.
   Telecom logs every call that a screening app rejects as a blocked call that
   records Padla's screening service, even when asked to skip the entry.
@@ -159,8 +162,6 @@ to find implementation and verification details.
 
 ## Open questions
 
-- During screening on HyperOS 3, does the SIM a call arrives on already report
-  that it is ringing?
 - Does HyperOS show its own notice for a call Padla rejects, such as a
   blocked-call notification?
 - Until the first unlock after a reboot, Telecom cannot bind the screening
@@ -170,7 +171,6 @@ to find implementation and verification details.
 - Does HyperOS Autostart, which is off by default for sideloaded apps, keep
   `BOOT_COMPLETED`, `CARRIER_CONFIG_CHANGED`, or the refresh alarm from reaching
   Padla?
-- Does Android on the Poco X7 know the phone numbers of the user's SIM cards?
 - Does HyperOS show a status-bar icon for Padla's low-importance status
   notification, or does its own status-bar icon setting hide it?
 - Does a long press on the tile in HyperOS's control center open Padla?

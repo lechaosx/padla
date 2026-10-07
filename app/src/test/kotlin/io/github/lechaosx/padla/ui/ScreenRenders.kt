@@ -1,7 +1,5 @@
 package io.github.lechaosx.padla.ui
 
-import android.telephony.TelephonyManager.CALL_STATE_IDLE
-import android.telephony.TelephonyManager.CALL_STATE_RINGING
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +35,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -53,7 +52,6 @@ import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.ContactNumber
 import io.github.lechaosx.padla.Decision
-import io.github.lechaosx.padla.Detection
 import io.github.lechaosx.padla.Duty
 import io.github.lechaosx.padla.Interval
 import io.github.lechaosx.padla.Override
@@ -137,6 +135,19 @@ class ScreenRenders(private val variant: String) {
         home("8-nothing-screenable", CONFIG.copy(sims = listOf(SimCard(2, SimRole.PERSONAL))), TUESDAY_EVENING, SETUP.copy(sims = SETUP.sims.drop(1)))
 
     @Test fun homeNoSim() = home("9-no-sim", CONFIG, TUESDAY_EVENING, SETUP.copy(sims = emptyList()))
+
+    @Test fun homeAllPersonal() =
+        home("10-all-personal", CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), TUESDAY_EVENING)
+
+    @Test fun homeChooseSimRoles() = render("home-12-choose-sim-roles", act = {
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithText(resources.getString(R.string.choose_sim_roles)).performClick()
+        compose.mainClock.advanceTimeBy(1000)
+    }) {
+        HomeScreen(CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), CALLS, SETUP, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun homeUnassigned() = home("11-unassigned", CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL))), TUESDAY_EVENING)
 
     @Test fun hours() = render("hours") { HoursScreen(stringResource(R.string.hours_title), null, CONFIG.hours, {}, {}) }
 
@@ -243,7 +254,12 @@ class ScreenRenders(private val variant: String) {
         TimeDialog(stringResource(R.string.interval_start), LocalTime.of(12, 30), {}, {})
     }
 
-    @Test fun calls() = render("calls") { CallsScreen(CALLS, simNamer(SETUP.sims, CONFIG.sims), showSim = true, {}) }
+    @Test fun calls() = render("calls") { CallsScreen(CALLS, simNamer(SETUP.sims, CONFIG.sims), simDescriber(SETUP.sims, CONFIG.sims), showSim = true, {}) }
+
+    @Test fun callsDetails() = render("calls-details", full = true, act = {
+        listOf("Petr Dvořák", "Telemarketing").forEach { compose.onAllNodesWithText(it)[0].performClick() }
+        compose.onNodeWithText(resources.getString(R.string.number_withheld)).performClick()
+    }) { CallsScreen(CALLS, simNamer(SETUP.sims, CONFIG.sims), simDescriber(SETUP.sims, CONFIG.sims), showSim = true, {}) }
 
     @Test fun icons() = render("icons", full = true) {
         val glyphs = listOf(R.drawable.ic_rejecting, R.drawable.ic_ringing, R.drawable.ic_not_screening)
@@ -403,8 +419,6 @@ class ScreenRenders(private val variant: String) {
             number = number,
             name = name,
             subId = subId,
-            detection = Detection.CALL_STATE,
-            callStates = mapOf(1 to CALL_STATE_IDLE, 2 to CALL_STATE_IDLE) + (subId to CALL_STATE_RINGING),
             decision = decision,
             rule = rule,
         )

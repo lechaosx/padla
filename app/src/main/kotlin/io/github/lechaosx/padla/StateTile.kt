@@ -68,7 +68,7 @@ class StateTile : TileService() {
         tile.icon = Icon.createWithResource(this, dutyIcon(if (ready) state.duty else Duty.INACTIVE))
         if (!ready) {
             tile.label = getString(R.string.app_name)
-            tile.subtitle = getString(readinessName(readiness))
+            tile.subtitle = getString(if (current.enabled && readiness.withoutWorkSim) R.string.status_no_work_sim else readinessName(readiness))
         } else if (state.duty == Duty.INACTIVE) {
             tile.label = getString(R.string.app_name)
             tile.subtitle = getString(R.string.status_inactive)

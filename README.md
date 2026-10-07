@@ -36,9 +36,9 @@ edited on a screen that shows the resulting week. Tapping the tile while Padla
 is off switches it on, and a long press opens the app. When work calls ring
 again, a notification lists the calls rejected since the last one. Padla lists
 each screened call with its SIM, the reason for its outcome, and the rule that
-decided, and tapping a call shows how Padla identified the SIM. The app is in
-English and Czech and follows the phone's regional preferences, such as the
-first day of the week.
+decided, and tapping a call shows its number, its SIM, and the rule. The app
+is in English and Czech and follows the phone's regional preferences, such as
+the first day of the week.
 
 ## Install
 

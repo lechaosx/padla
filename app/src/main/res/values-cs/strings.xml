@@ -6,6 +6,10 @@
     <string name="duty_overtime">Přesčas</string>
     <string name="status_inactive">Neaktivní</string>
     <string name="status_not_screening">Mimo provoz</string>
+    <string name="status_no_work_sim">Bez pracovní SIM</string>
+    <string name="no_work_sim_new">SIM karta zatím nemá roli.</string>
+    <string name="no_work_sim_personal_one">SIM karta je osobní.</string>
+    <string name="no_work_sim_personal">Všechny SIM karty jsou osobní.</string>
     <string name="status_inactive_summary">Pracovní hovory se neodmítají.</string>
     <string name="duty_work_summary">Pracovní doba</string>
     <string name="duty_off_summary">Mimo pracovní dobu</string>
@@ -157,17 +161,12 @@
     <string name="by_work">%1$s (pracovní)</string>
     <string name="by_work_sim">ostatní (pracovní SIM)</string>
     <string name="by_mixed_sim">ostatní (smíšená SIM)</string>
+    <string name="call_sim_unknown">SIM nerozpoznána</string>
+    <string name="call_rule">Pravidlo: %1$s</string>
     <string name="decision_work">Povoleno · Práce</string>
     <string name="decision_break">Odmítnuto · Pauzička</string>
     <string name="decision_off_duty">Odmítnuto · Padla</string>
     <string name="decision_overtime">Povoleno · Přesčas</string>
-    <string name="sim_unknown">Neznámá SIM</string>
-    <string name="detection_account_handle">z údajů o hovoru</string>
-    <string name="detection_call_state">ze stavu vyzvánění</string>
-    <string name="detection_unknown">nerozpoznáno</string>
-    <string name="state_idle">nečinná</string>
-    <string name="state_ringing">vyzvání</string>
-    <string name="state_offhook">v hovoru</string>
 
     <string name="channel_status">Aktuální stav</string>
     <string name="channel_summary">Odmítnuté hovory</string>

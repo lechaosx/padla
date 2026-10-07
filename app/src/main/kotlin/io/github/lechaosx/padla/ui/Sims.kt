@@ -30,6 +30,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -57,6 +62,21 @@ fun simNamer(sims: List<Sim>, cards: List<SimCard>): (Int) -> String {
         val card = cards.find { it.subId == subId }
         val name = if (sim == null && card == null) "#$subId" else context.simName(sim, card)
         labeledNumber(sim, card)?.let { resources.getString(R.string.sim_name_number, name, it) } ?: name
+    }
+}
+
+/** Names a SIM as [simNamer] does, followed by its slot and carrier, as last seen while it is out of the phone, when the name doesn't say them. */
+@Composable
+fun simDescriber(sims: List<Sim>, cards: List<SimCard>): (Int) -> String {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val name = simNamer(sims, cards)
+    return { subId ->
+        val card = cards.find { it.subId == subId }
+        val place = sims.find { it.subId == subId }?.let(context::slotName)
+            ?: card?.carrier?.let { carrier -> card.slot?.let { resources.getString(R.string.sim_label, it + 1, carrier) } ?: carrier }
+        val named = name(subId)
+        if (place == null || place == named) named else resources.getString(R.string.sim_name_number, named, place)
     }
 }
 
@@ -99,15 +119,30 @@ private fun roleName(role: SimRole?) = when (role) {
     SimRole.MIXED -> R.string.role_mixed
 }
 
-/** A SIM card with its name, where it is, and its role; [sim] is null while the card is out of the phone. */
+/** A SIM card with its name, where it is, and its role, its border lit by [emphasis] from 0 to 1, read while drawing; [sim] is null while the card is out of the phone. */
 @Composable
-fun SimRow(sim: Sim?, card: SimCard?, onClick: () -> Unit) {
+fun SimRow(sim: Sim?, card: SimCard?, emphasis: () -> Float = { 0f }, onClick: () -> Unit) {
+    val accent = LocalPadlaColors.current.work.container
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().drawWithContent {
+            drawContent()
+            // Read while drawing, so that the light changes without recomposing.
+            val lit = emphasis()
+            if (lit > 0f) {
+                val width = 3.dp.toPx()
+                drawRoundRect(
+                    accent.copy(alpha = lit),
+                    topLeft = Offset(width / 2, width / 2),
+                    size = Size(size.width - width, size.height - width),
+                    cornerRadius = CornerRadius(20.dp.toPx() - width / 2),
+                    style = Stroke(width),
+                )
+            }
+        },
     ) {
         MarkRow(
             leading = { SimMark(card?.role) },

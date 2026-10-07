@@ -1,7 +1,5 @@
 package io.github.lechaosx.padla.ui
 
-import android.telephony.TelephonyManager.CALL_STATE_OFFHOOK
-import android.telephony.TelephonyManager.CALL_STATE_RINGING
 import android.text.format.DateFormat
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -26,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -35,7 +32,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Decision
-import io.github.lechaosx.padla.Detection
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.ScreenedCall
 import java.time.Instant
@@ -46,7 +42,7 @@ import java.time.format.DateTimeFormatter
 private fun ScreenedCall.time(): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault())
 
 @Composable
-fun CallsScreen(calls: List<ScreenedCall>, simName: (Int) -> String, showSim: Boolean, onBack: () -> Unit) {
+fun CallsScreen(calls: List<ScreenedCall>, simName: (Int) -> String, simDetail: (Int) -> String, showSim: Boolean, onBack: () -> Unit) {
     val locale = LocalLocale.current.platformLocale
     val dateFormat = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMMEEEEd"), locale) }
     ScreenScaffold(stringResource(R.string.journal_title), onBack) {
@@ -59,14 +55,14 @@ fun CallsScreen(calls: List<ScreenedCall>, simName: (Int) -> String, showSim: Bo
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp).semantics { heading() },
                 )
             }
-            items(day, key = { it.at }) { CallRow(it, simName, showSim, withDay = false) }
+            items(day, key = { it.at }) { CallRow(it, simName, simDetail, showSim, withDay = false) }
         }
     }
 }
 
-/** A screened call with its outcome, and with [showSim] its SIM; tapping it shows how Padla identified the SIM. */
+/** A screened call with its outcome, and with [showSim] its SIM; tapping it shows its details, naming the SIM with [simDetail]. */
 @Composable
-fun CallRow(call: ScreenedCall, simName: (Int) -> String, showSim: Boolean, withDay: Boolean) {
+fun CallRow(call: ScreenedCall, simName: (Int) -> String, simDetail: (Int) -> String, showSim: Boolean, withDay: Boolean) {
     var expanded by rememberSaveable(call.at) { mutableStateOf(false) }
     val colors = LocalPadlaColors.current
     val look = if (call.decision.reject) colors.off else colors.work
@@ -109,32 +105,31 @@ fun CallRow(call: ScreenedCall, simName: (Int) -> String, showSim: Boolean, with
             if (showSim && call.subId != null) {
                 Text(simName(call.subId), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (expanded) Diagnostics(call, simName)
+            if (expanded) Details(call, simDetail)
         }
     }
 }
 
+/** The caller's number when the row shows a name, the SIM the call arrived on, and the rule that decided. */
 @Composable
-private fun Diagnostics(call: ScreenedCall, simName: (Int) -> String) {
-    val resources = LocalResources.current
-    val sim = call.subId?.let(simName) ?: stringResource(R.string.sim_unknown)
-    val detection = stringResource(
-        when (call.detection) {
-            Detection.ACCOUNT_HANDLE -> R.string.detection_account_handle
-            Detection.CALL_STATE -> R.string.detection_call_state
-            Detection.UNKNOWN -> R.string.detection_unknown
-        },
-    )
-    val states = call.callStates.entries.joinToString { (subId, state) ->
-        val name = when (state) {
-            CALL_STATE_RINGING -> R.string.state_ringing
-            CALL_STATE_OFFHOOK -> R.string.state_offhook
-            else -> R.string.state_idle
+private fun Details(call: ScreenedCall, simDetail: (Int) -> String) {
+    val rule = when (val callers = call.rule) {
+        is Callers.Number, is Callers.Contact -> stringResource(R.string.by_number)
+        is Callers.Label -> stringResource(R.string.by_label, callers.title)
+        Callers.Contacts -> stringResource(R.string.by_contacts)
+        Callers.Unknown -> stringResource(R.string.by_unknown)
+        null -> when (call.decision) {
+            in BY_STATE -> stringResource(R.string.by_work_sim)
+            Decision.PERSONAL -> stringResource(R.string.by_mixed_sim)
+            else -> null
         }
-        "${simName(subId)}: ${resources.getString(name)}"
     }
     Text(
-        listOfNotNull(call.number.takeIf { call.name != null }, "$sim · $detection", states.ifEmpty { null }).joinToString("\n"),
+        listOfNotNull(
+            call.number.takeIf { call.name != null },
+            call.subId?.let { stringResource(R.string.call_sim, simDetail(it)) } ?: stringResource(R.string.call_sim_unknown),
+            rule?.let { stringResource(R.string.call_rule, it) },
+        ).joinToString("\n"),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier

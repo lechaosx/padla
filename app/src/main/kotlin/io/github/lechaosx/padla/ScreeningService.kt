@@ -32,8 +32,7 @@ class ScreeningService : CallScreeningService() {
             return
         }
         val sims = activeSims(numbers = false)
-        val states = callStates(sims)
-        val sim = ringingSim(accountSubId(details), states)
+        val subId = ringingSim(accountSubId(details), callStates(sims))
         scope.launch {
             val at = System.currentTimeMillis()
             val number = details.handle?.schemeSpecificPart.orEmpty()
@@ -44,10 +43,10 @@ class ScreeningService : CallScreeningService() {
                 val ids = contacts.map { it.id }.toSet()
                 val labels = if (config.rules.any { it.callers is Callers.Label }) labels(ids) else emptySet()
                 val ruleContacts = if (ids.isEmpty()) emptyMap() else ruleContacts(config.rules, contacts)
-                val countryIso = countryIso(sim.subId)
+                val countryIso = countryIso(subId)
                 val verdict = decide(
                     config = config,
-                    subId = sim.subId,
+                    subId = subId,
                     number = number,
                     caller = caller(ids, labels, ruleContacts),
                     now = LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault()),
@@ -65,9 +64,7 @@ class ScreeningService : CallScreeningService() {
                         at = at,
                         number = number,
                         name = contact?.name,
-                        subId = sim.subId,
-                        detection = sim.detection,
-                        callStates = states,
+                        subId = subId,
                         decision = verdict.decision,
                         rule = verdict.rule,
                     ),

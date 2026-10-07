@@ -1,0 +1,65 @@
+package io.github.lechaosx.padla.ui
+
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.navigation3.runtime.NavKey
+import io.github.lechaosx.padla.Config
+import io.github.lechaosx.padla.Setup
+import io.github.lechaosx.padla.SimCard
+import io.github.lechaosx.padla.SimRole
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CALLS
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CONFIG
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.SETUP
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.TUESDAY_EVENING
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config as Robolectric
+
+@RunWith(RobolectricTestRunner::class)
+// SDK 36 needs JDK internals that the test JVM does not open.
+@Robolectric(sdk = [35], qualifiers = "w411dp-h914dp-xxhdpi")
+class HomeScreenTest {
+    @get:org.junit.Rule
+    val compose = createComposeRule()
+
+    private val navigated = mutableListOf<NavKey>()
+
+    private fun home(config: Config, setup: Setup) = compose.setContent {
+        PadlaTheme { HomeScreen(config, CALLS.take(1), setup, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, navigated::add) }
+    }
+
+    @Test
+    fun `Choose SIM roles shows the whole SIM cards section, lit and with its heading focused, while every SIM is Personal`() {
+        home(CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), SETUP)
+        compose.mainClock.autoAdvance = false
+
+        compose.onNodeWithText("Choose SIM roles").performClick()
+        compose.mainClock.advanceTimeBy(1000)
+
+        val screen = compose.onRoot().fetchSemanticsNode().size.height
+        val heading = compose.onNodeWithText("SIM cards").assertIsFocused().fetchSemanticsNode()
+        assertTrue("SIM cards heading at ${heading.positionInRoot.y} px", heading.positionInRoot.y >= 0)
+        // Bounds in the root are clipped to the list, so whether the row ends on screen shows only unclipped.
+        val lastSim = compose.onAllNodesWithText("SIM 2 · T-Mobile CZ").fetchSemanticsNodes().last()
+        val bottom = lastSim.positionInRoot.y + lastSim.size.height
+        assertTrue("last SIM row ends at $bottom px on a $screen px screen", bottom <= screen)
+        compose.onNode(SemanticsMatcher.expectValue(SimCardsLit, true)).assertExists()
+    }
+
+    @Test
+    fun `Choose SIM roles opens the only SIM`() {
+        home(CONFIG.copy(sims = listOf(SimCard(2, SimRole.PERSONAL))), SETUP.copy(sims = SETUP.sims.drop(1)))
+
+        compose.onNodeWithText("Choose SIM roles").performClick()
+
+        assertEquals(listOf<NavKey>(SimDetail(2)), navigated)
+    }
+}

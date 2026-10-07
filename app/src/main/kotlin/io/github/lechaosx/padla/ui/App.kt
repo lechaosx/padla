@@ -319,7 +319,7 @@ fun PadlaApp() {
                 SimScreen(loaded, setup.sims, key.subId, ::update, onBack = { backStack.remove(key) })
             }
             entry<Calls> { key ->
-                CallsScreen(journal.calls, simNamer(setup.sims, loaded.sims), showSim = knowsSeveralSims(setup.sims, loaded.sims), onBack = { backStack.remove(key) })
+                CallsScreen(journal.calls, simNamer(setup.sims, loaded.sims), simDescriber(setup.sims, loaded.sims), showSim = knowsSeveralSims(setup.sims, loaded.sims), onBack = { backStack.remove(key) })
             }
         },
     )

@@ -20,8 +20,8 @@ update an installed Padla, so use it only for quick checks.
 
 Screening behavior needs a real phone with the call-screening role
 and a second phone to place calls from. The journal on Padla's main screen
-records each screened call, the reason for its outcome, and how its SIM was
-identified.
+records each screened call, the reason for its outcome, and the SIM it arrived
+on.
 
 The notifications, the tile, and the refresh alarm also need a real phone. On
 HyperOS, check that Autostart is allowed for Padla in its app settings.

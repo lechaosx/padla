@@ -196,6 +196,9 @@ for technical contracts.
   decided, or for everyone else which SIM role did.
 - **[Implicit]** The journal calls the rule of a number or a contact its own
   rule, as the call already names the caller.
+- **[Explicit]** Tapping a call in the journal shows its details: the caller's
+  number, the SIM card it arrived on, and the rule that decided, including the
+  row for everyone else.
 - **[Explicit]** The user can stop work calls during working hours or allow them
   outside, until the working hours next start or end. Only work callers without
   own hours follow it.
@@ -261,10 +264,21 @@ for technical contracts.
   notification requires unlocking first.
 - **[Explicit]** While Padla cannot screen calls, because setup is incomplete
   or no SIM card in the phone is Work or Mixed, the main screen, the tile, and
-  the status notification show no state. They say that calls are not rejected
-  and what to do.
-- **[Implicit]** While Padla is on but cannot screen calls, the main screen
+  the status notification show no state.
+- **[Explicit]** While setup is incomplete, or while Padla is off and no SIM
+  card in the phone is Work or Mixed, they say that calls are not rejected and
+  what to do.
+- **[Implicit]** While Padla is on but setup is incomplete, the main screen
   names that state Not screening (Mimo provoz).
+- **[Explicit]** While Padla is on and no SIM card in the phone is Work or
+  Mixed, the main screen, the tile, and the status notification name that
+  situation No work SIM (Bez pracovní SIM). The main screen and the
+  notification say why in one line: every SIM card is Personal, a SIM card has
+  no role yet, or there is no SIM card.
+- **[Implicit]** While every SIM card in the phone is Personal, the main
+  screen's button for SIM roles opens the SIM card if there is one. Otherwise
+  it scrolls until the SIM cards are in view, lights them up briefly, and moves
+  focus to their heading.
 - **[Implicit]** While Padla cannot screen calls, the tile cannot be tapped.
 - **[Implicit]** Tapping the status notification opens Padla.
 - **[Explicit]** The current state is one of Work (working hours), Break

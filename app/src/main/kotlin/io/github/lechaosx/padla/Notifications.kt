@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.res.Resources
 import android.graphics.drawable.Icon
 import java.time.Instant
 import java.time.LocalDateTime
@@ -33,6 +34,14 @@ fun readinessName(readiness: Readiness) = when (readiness) {
     Readiness.NO_WORK_SIM -> R.string.choose_sim_roles
 }
 
+/** Why no SIM card in the phone is Work or Mixed. */
+fun Resources.noWorkSimReason(cards: SimCards): String = when {
+    cards.present.isEmpty() -> getString(R.string.sims_none)
+    cards.new.isNotEmpty() -> getString(R.string.no_work_sim_new)
+    cards.present.size == 1 -> getString(R.string.no_work_sim_personal_one)
+    else -> getString(R.string.no_work_sim_personal)
+}
+
 fun dutyIcon(duty: Duty) = when {
     duty == Duty.INACTIVE -> R.drawable.ic_not_screening
     duty.ringing -> R.drawable.ic_ringing
@@ -46,7 +55,7 @@ fun Context.openPadla(): PendingIntent =
  * Shows the global state, and until when work calls keep ringing or being rejected, as an ongoing notification while
  * Padla is active, or what keeps it from screening calls.
  */
-fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, readiness: Readiness) {
+fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, readiness: Readiness, cards: SimCards) {
     val ready = readiness == Readiness.READY
     val notifications = getSystemService(NotificationManager::class.java)
     if (state.duty == Duty.INACTIVE) {
@@ -61,7 +70,12 @@ fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, readiness:
         .setOngoing(true)
         .setShowWhen(false)
         .setCategory(Notification.CATEGORY_STATUS)
-    if (!ready) {
+    if (readiness.withoutWorkSim) {
+        notification
+            .setSmallIcon(dutyIcon(Duty.INACTIVE))
+            .setContentTitle(getString(R.string.status_no_work_sim))
+            .setContentText(resources.noWorkSimReason(cards))
+    } else if (!ready) {
         notification
             .setSmallIcon(dutyIcon(Duty.INACTIVE))
             .setContentTitle(getString(R.string.app_name))

@@ -41,7 +41,7 @@ class StorageTest {
 
     @Test
     fun `a journal entry survives serialization`() {
-        val call = ScreenedCall(1, "+420 777 000 111", "Boss", 2, Detection.CALL_STATE, mapOf(2 to 1), Decision.OFF_DUTY, Callers.Label("Clients"))
+        val call = ScreenedCall(1, "+420 777 000 111", "Boss", 2, Decision.OFF_DUTY, Callers.Label("Clients"))
 
         assertEquals(call, Json.decodeFromString(ScreenedCall.serializer(), Json.encodeToString(ScreenedCall.serializer(), call)))
     }

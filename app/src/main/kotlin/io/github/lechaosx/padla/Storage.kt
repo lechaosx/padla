@@ -27,8 +27,6 @@ data class ScreenedCall(
     val number: String,
     val name: String?,
     val subId: Int?,
-    val detection: Detection,
-    val callStates: Map<Int, Int>,
     val decision: Decision,
     val rule: Callers? = null,
 )

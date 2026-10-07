@@ -2,6 +2,7 @@ package io.github.lechaosx.padla.ui
 
 import android.animation.ValueAnimator
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -10,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -63,6 +65,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -77,6 +81,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
@@ -107,10 +113,14 @@ import io.github.lechaosx.padla.SimCards
 import io.github.lechaosx.padla.dutyName
 import io.github.lechaosx.padla.fateChange
 import io.github.lechaosx.padla.globalState
+import io.github.lechaosx.padla.noWorkSimReason
 import io.github.lechaosx.padla.ringing
 import io.github.lechaosx.padla.simCards
 import io.github.lechaosx.padla.simName
 import io.github.lechaosx.padla.slotName
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDateTime
@@ -155,8 +165,40 @@ fun HomeScreen(
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val simName = simNamer(setup.sims, config.sims)
+    val simDetail = simDescriber(setup.sims, config.sims)
     val showSim = knowsSeveralSims(setup.sims, config.sims)
     var removedShown by rememberSaveable { mutableStateOf(false) }
+    val simsHeading = remember { FocusRequester() }
+    val simsEmphasis = remember { Animatable(0f) }
+    var simsLit by remember { mutableStateOf(false) }
+    var simsHighlight by remember { mutableStateOf<Job?>(null) }
+    val onSimRoles: (() -> Unit)? = when {
+        readiness != Readiness.NO_WORK_SIM || cards.new.isNotEmpty() -> null
+        cards.present.size == 1 -> fun() = navigate(SimDetail(cards.present.single().first.subId))
+        else -> fun() {
+            val previous = simsHighlight
+            simsHighlight = scope.launch {
+                previous?.cancelAndJoin()
+                // The SIM cards are the last item, so the list scrolls only as far as it takes to show them whole.
+                list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1)
+                simsHeading.requestFocus()
+                // They may have been in view already, so they light up to show where to choose.
+                simsLit = true
+                try {
+                    if (ValueAnimator.areAnimatorsEnabled()) {
+                        simsEmphasis.animateTo(1f, tween(250))
+                        simsEmphasis.animateTo(0f, tween(900, delayMillis = 600))
+                    } else {
+                        simsEmphasis.snapTo(1f)
+                        delay(1500)
+                        simsEmphasis.snapTo(0f)
+                    }
+                } finally {
+                    simsLit = false
+                }
+            }
+        }
+    }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Box {
             LazyColumn(
@@ -170,14 +212,10 @@ fun HomeScreen(
                         state = state,
                         now = now,
                         readiness = readiness,
+                        noWorkSim = if (config.enabled && readiness.withoutWorkSim) LocalResources.current.noWorkSimReason(cards) else null,
                         onEnabled = { enabled -> update { it.copy(enabled = enabled, override = null) } },
                         onToggle = onToggle,
-                        // The SIM cards are the last item.
-                        onSimRoles = if (readiness == Readiness.NO_WORK_SIM && cards.new.isEmpty()) {
-                            { scope.launch { list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1) } }
-                        } else {
-                            null
-                        },
+                        onSimRoles = onSimRoles,
                     )
                 }
                 if (showSetup) {
@@ -229,10 +267,10 @@ fun HomeScreen(
                         )
                     }
                 }
-                items(calls.take(RECENT_CALLS)) { CallRow(it, simName, showSim, withDay = true) }
+                items(calls.take(RECENT_CALLS)) { CallRow(it, simName, simDetail, showSim, withDay = true) }
                 if (setup.permissions) {
                     item {
-                        SimCards(cards, removedShown, onRemovedShown = { removedShown = it }, onSim = { navigate(SimDetail(it)) })
+                        SimCards(cards, removedShown, onRemovedShown = { removedShown = it }, onSim = { navigate(SimDetail(it)) }, simsHeading, simsLit, { simsEmphasis.value })
                     }
                 }
             }
@@ -242,15 +280,34 @@ fun HomeScreen(
     }
 }
 
-/** The SIM cards in the phone, then those out of it, which [removedShown] expands. */
+/** Whether the SIM cards are lit up to show where to choose their roles. */
+internal val SimCardsLit = SemanticsPropertyKey<Boolean>("SimCardsLit")
+private var SemanticsPropertyReceiver.simCardsLit by SimCardsLit
+
+/**
+ * The SIM cards in the phone, while [lit] with their borders lit by [emphasis] from 0 to 1, then those out of it,
+ * which [removedShown] expands.
+ */
 @Composable
-private fun SimCards(cards: SimCards, removedShown: Boolean, onRemovedShown: (Boolean) -> Unit, onSim: (Int) -> Unit) {
-    Column(Modifier.padding(top = 16.dp)) {
+private fun SimCards(
+    cards: SimCards,
+    removedShown: Boolean,
+    onRemovedShown: (Boolean) -> Unit,
+    onSim: (Int) -> Unit,
+    heading: FocusRequester,
+    lit: Boolean,
+    emphasis: () -> Float,
+) {
+    Column(Modifier.padding(top = 16.dp).semantics { simCardsLit = lit }) {
         HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
         Text(
             stringResource(R.string.sims_title),
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 12.dp).semantics { heading() },
+            modifier = Modifier
+                .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 12.dp)
+                .semantics { heading() }
+                .focusRequester(heading)
+                .focusable(),
         )
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (cards.present.isEmpty()) {
@@ -261,7 +318,7 @@ private fun SimCards(cards: SimCards, removedShown: Boolean, onRemovedShown: (Bo
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
-            cards.present.forEach { (sim, card) -> SimRow(sim, card) { onSim(sim.subId) } }
+            cards.present.forEach { (sim, card) -> SimRow(sim, card, emphasis) { onSim(sim.subId) } }
         }
         if (cards.absent.isNotEmpty()) {
             Row(
@@ -303,6 +360,7 @@ private fun Hero(
     state: GlobalState,
     now: LocalDateTime,
     readiness: Readiness,
+    noWorkSim: String?,
     onEnabled: (Boolean) -> Unit,
     onToggle: (seen: Duty) -> Unit,
     onSimRoles: (() -> Unit)?,
@@ -328,7 +386,16 @@ private fun Hero(
         Row(Modifier.padding(top = 16.dp)) {
             Box(Modifier.weight(1f).height(nameHeight).alignBy(FirstBaseline), contentAlignment = Alignment.BottomStart) {
                 Text(
-                    stringResource(R.string.state_name, stringResource(if (config.enabled && readiness != Readiness.READY) R.string.status_not_screening else dutyName(state.duty))),
+                    stringResource(
+                        R.string.state_name,
+                        stringResource(
+                            when {
+                                noWorkSim != null -> R.string.status_no_work_sim
+                                config.enabled && readiness != Readiness.READY -> R.string.status_not_screening
+                                else -> dutyName(state.duty)
+                            },
+                        ),
+                    ),
                     style = StateNameStyle,
                     color = content,
                     maxLines = 2,
@@ -374,11 +441,13 @@ private fun Hero(
         }
         val fateUntil = config.fateChange(now)
         val fate = when {
+            noWorkSim != null -> noWorkSim
             state.duty == Duty.INACTIVE -> stringResource(R.string.status_inactive_summary)
             fateUntil == null -> stringResource(if (state.duty.ringing) R.string.notification_ringing else R.string.notification_rejected)
             else -> stringResource(if (state.duty.ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil))
         }
         val context = when {
+            noWorkSim != null -> null
             state.duty == Duty.WORK || state.duty == Duty.BREAK -> stringResource(R.string.duty_work_summary)
             state.duty == Duty.OFF || state.duty == Duty.OVERTIME -> stringResource(R.string.duty_off_summary)
             readiness == Readiness.SETUP -> stringResource(R.string.inactive_setup)
@@ -402,9 +471,11 @@ private fun Hero(
                 tallest(fates, type.titleMedium) + tallest(contexts, type.bodyMedium)
             }
             val density = LocalDensity.current
-            Column(Modifier.heightIn(min = with(density) { (reserve + 8.dp.roundToPx() + 2.dp.roundToPx()).toDp() })) {
+            // Without the day or a button below, nothing needs to stay in place, so the hero ends after its text.
+            val steady = state.duty != Duty.INACTIVE || onSimRoles != null
+            Column(Modifier.heightIn(min = if (steady) with(density) { (reserve + 8.dp.roundToPx() + 2.dp.roundToPx()).toDp() } else 0.dp)) {
                 Text(fate, style = type.titleMedium, color = content, modifier = Modifier.padding(top = 8.dp))
-                Text(context, style = type.bodyMedium, color = content.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp))
+                if (context != null) Text(context, style = type.bodyMedium, color = content.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp))
             }
         }
 

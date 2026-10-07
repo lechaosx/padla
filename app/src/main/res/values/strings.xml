@@ -10,6 +10,10 @@
 
     <string name="status_inactive">Inactive</string>
     <string name="status_not_screening">Not screening</string>
+    <string name="status_no_work_sim">No work SIM</string>
+    <string name="no_work_sim_new">A SIM card has no role yet.</string>
+    <string name="no_work_sim_personal_one">The SIM card is Personal.</string>
+    <string name="no_work_sim_personal">Every SIM card is Personal.</string>
     <string name="status_inactive_summary">Work calls are not rejected.</string>
     <string name="duty_work_summary">Working hours</string>
     <string name="duty_off_summary">Outside working hours</string>
@@ -171,17 +175,13 @@
     <string name="by_work">%1$s (Work)</string>
     <string name="by_work_sim">everyone else (Work SIM)</string>
     <string name="by_mixed_sim">everyone else (Mixed SIM)</string>
+    <string name="call_sim" translatable="false">SIM: %1$s</string>
+    <string name="call_sim_unknown">SIM not identified</string>
+    <string name="call_rule">Rule: %1$s</string>
     <string name="decision_work">Allowed · Work</string>
     <string name="decision_break">Rejected · Break</string>
     <string name="decision_off_duty">Rejected · Clocked out</string>
     <string name="decision_overtime">Allowed · Overtime</string>
-    <string name="sim_unknown">Unknown SIM</string>
-    <string name="detection_account_handle">from call details</string>
-    <string name="detection_call_state">from ringing state</string>
-    <string name="detection_unknown">not identified</string>
-    <string name="state_idle">idle</string>
-    <string name="state_ringing">ringing</string>
-    <string name="state_offhook">in call</string>
 
     <string name="channel_status">Current state</string>
     <string name="channel_summary">Rejected calls</string>
