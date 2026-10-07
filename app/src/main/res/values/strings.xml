@@ -154,34 +154,31 @@
     <string name="rule_deleted">Rule deleted</string>
     <string name="undo">Undo</string>
 
-    <string name="journal_title">Screened calls</string>
-    <string name="journal_empty">No calls screened yet.</string>
-    <string name="journal_all">All calls</string>
+    <string name="journal_title">Rejected calls</string>
+    <string name="journal_empty">No rejected calls.</string>
+    <string name="journal_all">Show all</string>
+    <string name="nothing_since">Nothing rejected since %1$s.</string>
+    <string name="span_since">Since %1$s</string>
+    <string name="span" translatable="false">%1$s → %2$s</string>
+    <string name="then">%1$s, then %2$s</string>
+    <string name="period_summary" translatable="false">%1$s · %2$s</string>
+    <string name="call_reason">Why: %1$s</string>
+    <string name="call_deleted">Call deleted</string>
+    <string name="calls_cleared">Rejected calls cleared</string>
+    <string name="clear">Clear</string>
+    <string name="span_spoken">%1$s to %2$s</string>
+    <string name="hide_details">Hide details</string>
     <string name="call_details">Show details</string>
     <string name="number_withheld">Withheld number</string>
-    <string name="decision_padla_off">Allowed · Padla inactive</string>
-    <string name="decision_sim_unknown">Allowed · SIM not identified</string>
-    <string name="decision_new_sim">Allowed · SIM without a role</string>
-    <string name="decision_personal_sim">Allowed · Personal SIM</string>
-    <string name="decision_own_hours">Allowed · own hours</string>
-    <string name="decision_outside_own_hours">Rejected · outside own hours</string>
-    <string name="decision_personal">Allowed · Personal</string>
-    <string name="decision_blocked">Rejected · Blocked</string>
-    <string name="decision_by" translatable="false">%1$s · %2$s</string>
+    <string name="decision_outside_own_hours">Outside own hours</string>
     <string name="by_number">own rule</string>
     <string name="by_label">label %1$s</string>
     <string name="by_contacts">all contacts</string>
     <string name="by_unknown">unknown numbers</string>
-    <string name="by_work">%1$s (Work)</string>
     <string name="by_work_sim">everyone else (Work SIM)</string>
-    <string name="by_mixed_sim">everyone else (Mixed SIM)</string>
     <string name="call_sim" translatable="false">SIM: %1$s</string>
     <string name="call_sim_unknown">SIM not identified</string>
     <string name="call_rule">Rule: %1$s</string>
-    <string name="decision_work">Allowed · Work</string>
-    <string name="decision_break">Rejected · Break</string>
-    <string name="decision_off_duty">Rejected · Clocked out</string>
-    <string name="decision_overtime">Allowed · Overtime</string>
 
     <string name="channel_status">Current state</string>
     <string name="channel_summary">Rejected calls</string>
@@ -205,5 +202,9 @@
     <plurals name="summary_title">
         <item quantity="one">%d work call was rejected</item>
         <item quantity="other">%d work calls were rejected</item>
+    </plurals>
+    <plurals name="calls_count">
+        <item quantity="one">%d call</item>
+        <item quantity="other">%d calls</item>
     </plurals>
 </resources>

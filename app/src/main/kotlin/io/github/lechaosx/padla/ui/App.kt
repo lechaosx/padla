@@ -48,6 +48,7 @@ import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.Journal
 import io.github.lechaosx.padla.R
+import io.github.lechaosx.padla.ScreenedCall
 import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.config
 import io.github.lechaosx.padla.caller
@@ -59,6 +60,8 @@ import io.github.lechaosx.padla.numbers
 import io.github.lechaosx.padla.toggle
 import io.github.lechaosx.padla.unreachable
 import io.github.lechaosx.padla.updateConfig
+import io.github.lechaosx.padla.withCalls
+import io.github.lechaosx.padla.withoutCalls
 import io.github.lechaosx.padla.withSeen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -207,6 +210,12 @@ fun PadlaApp() {
     }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    /** Says [message] about a deletion and offers to [undo] it, which only the latest deletion can. */
+    suspend fun offerUndo(message: Int, undo: suspend () -> Unit) {
+        snackbar.currentSnackbarData?.dismiss()
+        val result = snackbar.showSnackbar(resources.getString(message), resources.getString(R.string.undo), duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) undo()
+    }
     fun deleteRule(index: Int) {
         scope.launch {
             var deleted: DeletedRule? = null
@@ -216,9 +225,18 @@ fun PadlaApp() {
                 without
             }
             val rule = deleted ?: return@launch
-            snackbar.currentSnackbarData?.dismiss()
-            val result = snackbar.showSnackbar(resources.getString(R.string.rule_deleted), resources.getString(R.string.undo), duration = SnackbarDuration.Long)
-            if (result == SnackbarResult.ActionPerformed) context.updateConfig { it.withRestoredRule(rule) }
+            offerUndo(R.string.rule_deleted) { context.updateConfig { it.withRestoredRule(rule) } }
+        }
+    }
+    fun deleteCalls(calls: List<ScreenedCall>, message: Int) {
+        scope.launch {
+            var removed = emptyList<ScreenedCall>()
+            context.journal.updateData {
+                val (without, deleted) = it.withoutCalls(calls)
+                removed = deleted
+                without
+            }
+            offerUndo(message) { context.journal.updateData { it.withCalls(removed) } }
         }
     }
 
@@ -230,7 +248,7 @@ fun PadlaApp() {
             entry<Home> {
                 HomeScreen(
                     config = loaded,
-                    calls = journal.calls,
+                    journal = journal,
                     setup = setup,
                     now = now,
                     notificationsDenied = notificationsDenied,
@@ -319,7 +337,15 @@ fun PadlaApp() {
                 SimScreen(loaded, setup.sims, key.subId, ::update, onBack = { backStack.remove(key) })
             }
             entry<Calls> { key ->
-                CallsScreen(journal.calls, simNamer(setup.sims, loaded.sims), simDescriber(setup.sims, loaded.sims), showSim = knowsSeveralSims(setup.sims, loaded.sims), onBack = { backStack.remove(key) })
+                CallsScreen(
+                    journal = journal,
+                    now = now,
+                    simDetail = simDescriber(setup.sims, loaded.sims),
+                    snackbar = snackbar,
+                    onDelete = { deleteCalls(listOf(it), R.string.call_deleted) },
+                    onClear = { deleteCalls(journal.calls, R.string.calls_cleared) },
+                    onBack = { backStack.remove(key) },
+                )
             }
         },
     )

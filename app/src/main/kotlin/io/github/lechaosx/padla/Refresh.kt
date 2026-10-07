@@ -31,16 +31,22 @@ suspend fun Context.updateConfig(change: (Config) -> Config) = withContext(NonCa
 // One refresh at a time, so each one compares with the duty the previous one stored.
 private val refreshLock = Mutex()
 
-/** Shows the current state, posts a summary that is due, and schedules the next refresh for when the state changes. */
+/**
+ * Shows the current state, records its period in the journal, posts a summary that is due, and schedules the next refresh
+ * for when the state changes.
+ */
 suspend fun Context.refresh() = withContext(NonCancellable) {
     // Once the watermark moves, the summary must be posted.
     refreshLock.withLock {
         val now = Instant.now()
         val current = config.data.first()
         val setup = Setup.of(this@refresh)
-        val local = LocalDateTime.ofInstant(now, ZoneId.systemDefault())
+        val zone = ZoneId.systemDefault()
+        val local = LocalDateTime.ofInstant(now, zone)
         val state = current.globalState(local)
-        val (observing, summary) = observed.data.first().observe(state.duty, now.toEpochMilli(), journal.data.first().calls)
+        val previous = observed.data.first()
+        val calls = journal.updateData { it.refreshed(current, previous.state, now, zone) }.calls
+        val (observing, summary) = previous.observe(state.duty, now.toEpochMilli(), calls)
         val cards = simCards(current.sims, setup.sims)
         val newSims = cards.new
         val newIds = newSims.map { it.subId }.toSet()

@@ -289,6 +289,3 @@ private fun NameDialog(initial: String, onDismiss: () -> Unit, onConfirm: (Strin
         dismissButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     )
 }
-
-/** Whether calls may arrive on more than one SIM card, so the journal names each call's SIM. */
-fun knowsSeveralSims(sims: List<Sim>, cards: List<SimCard>) = (sims.map { it.subId } + cards.map { it.subId }).distinct().size > 1

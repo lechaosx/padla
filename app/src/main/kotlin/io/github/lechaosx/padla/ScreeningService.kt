@@ -59,16 +59,18 @@ class ScreeningService : CallScreeningService() {
             respondToCall(details, if (verdict.decision.reject) REJECT else ALLOW)
             // Telecom unbinds the service right after the response, and onDestroy cancels the scope.
             withContext(NonCancellable) {
-                journal.record(
-                    ScreenedCall(
-                        at = at,
-                        number = number,
-                        name = contact?.name,
-                        subId = subId,
-                        decision = verdict.decision,
-                        rule = verdict.rule,
-                    ),
-                )
+                if (verdict.decision.reject) {
+                    journal.record(
+                        ScreenedCall(
+                            at = at,
+                            number = number,
+                            name = contact?.name,
+                            subId = subId,
+                            decision = verdict.decision,
+                            rule = verdict.rule,
+                        ),
+                    )
+                }
                 // Re-arms a refresh alarm that was lost, such as to a force-stop.
                 refresh()
             }

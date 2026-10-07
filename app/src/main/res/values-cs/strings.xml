@@ -141,32 +141,28 @@
     <string name="rule_deleted">Pravidlo smazáno</string>
     <string name="undo">Vrátit zpět</string>
 
-    <string name="journal_title">Prověřené hovory</string>
-    <string name="journal_empty">Zatím žádné prověřené hovory.</string>
-    <string name="journal_all">Všechny hovory</string>
+    <string name="journal_title">Odmítnuté hovory</string>
+    <string name="journal_empty">Žádné odmítnuté hovory.</string>
+    <string name="journal_all">Zobrazit vše</string>
+    <string name="nothing_since">Od %1$s nebylo nic odmítnuto.</string>
+    <string name="span_since">Od %1$s</string>
+    <string name="then">%1$s, pak %2$s</string>
+    <string name="call_reason">Důvod: %1$s</string>
+    <string name="call_deleted">Hovor smazán</string>
+    <string name="calls_cleared">Odmítnuté hovory smazány</string>
+    <string name="clear">Vymazat</string>
+    <string name="span_spoken">%1$s až %2$s</string>
+    <string name="hide_details">Skrýt podrobnosti</string>
     <string name="call_details">Zobrazit podrobnosti</string>
     <string name="number_withheld">Skryté číslo</string>
-    <string name="decision_padla_off">Povoleno · Padla neaktivní</string>
-    <string name="decision_sim_unknown">Povoleno · SIM nerozpoznána</string>
-    <string name="decision_new_sim">Povoleno · SIM bez role</string>
-    <string name="decision_personal_sim">Povoleno · osobní SIM</string>
-    <string name="decision_own_hours">Povoleno · vlastní doba</string>
-    <string name="decision_outside_own_hours">Odmítnuto · mimo vlastní dobu</string>
-    <string name="decision_personal">Povoleno · Osobní</string>
-    <string name="decision_blocked">Odmítnuto · Blokovaný</string>
+    <string name="decision_outside_own_hours">Mimo vlastní dobu</string>
     <string name="by_number">vlastní pravidlo</string>
     <string name="by_label">štítek %1$s</string>
     <string name="by_contacts">všechny kontakty</string>
     <string name="by_unknown">neznámá čísla</string>
-    <string name="by_work">%1$s (pracovní)</string>
     <string name="by_work_sim">ostatní (pracovní SIM)</string>
-    <string name="by_mixed_sim">ostatní (smíšená SIM)</string>
     <string name="call_sim_unknown">SIM nerozpoznána</string>
     <string name="call_rule">Pravidlo: %1$s</string>
-    <string name="decision_work">Povoleno · Práce</string>
-    <string name="decision_break">Odmítnuto · Pauzička</string>
-    <string name="decision_off_duty">Odmítnuto · Padla</string>
-    <string name="decision_overtime">Povoleno · Přesčas</string>
 
     <string name="channel_status">Aktuální stav</string>
     <string name="channel_summary">Odmítnuté hovory</string>
@@ -198,5 +194,11 @@
         <item quantity="few">%d odmítnuté pracovní hovory</item>
         <item quantity="many">%d odmítnutého pracovního hovoru</item>
         <item quantity="other">%d odmítnutých pracovních hovorů</item>
+    </plurals>
+    <plurals name="calls_count">
+        <item quantity="one">%d hovor</item>
+        <item quantity="few">%d hovory</item>
+        <item quantity="many">%d hovoru</item>
+        <item quantity="other">%d hovorů</item>
     </plurals>
 </resources>

@@ -34,9 +34,11 @@ The tile is lit while work calls are rejected. The main screen also shows
 today's working time, and the working hours and the own hours of rules are
 edited on a screen that shows the resulting week. Tapping the tile while Padla
 is off switches it on, and a long press opens the app. When work calls ring
-again, a notification lists the calls rejected since the last one. Padla lists
-each screened call with its SIM, the reason for its outcome, and the rule that
-decided, and tapping a call shows its number, its SIM, and the rule. The app
+again, a notification lists the calls rejected since the last one. Padla keeps
+the rejected calls of the last 30 days, grouped by the stretches of work, break,
+or time off they arrived in. The main screen shows the latest few, and on
+the screen of all rejected calls a swipe deletes a call with a chance to undo.
+Tapping a call shows why it was rejected, its number, its SIM, and the rule. The app
 is in English and Czech and follows the phone's regional preferences, such as
 the first day of the week.
 

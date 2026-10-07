@@ -7,6 +7,7 @@ import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStore
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Required
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.InputStream
@@ -31,13 +32,16 @@ data class ScreenedCall(
     val rule: Callers? = null,
 )
 
+/** The rejected [calls], newest first, and the [periods] they fall into, oldest first. */
 @Serializable
-data class Journal(val calls: List<ScreenedCall> = emptyList())
-
-private const val JOURNAL_SIZE = 100
+data class Journal(
+    val calls: List<ScreenedCall> = emptyList(),
+    // Required, so that a journal from before periods, which held calls of every outcome, resets rather than showing them as rejected.
+    @Required val periods: List<Period> = emptyList(),
+)
 
 suspend fun DataStore<Journal>.record(call: ScreenedCall) {
-    updateData { it.copy(calls = (listOf(call) + it.calls).take(JOURNAL_SIZE)) }
+    updateData { it.withCalls(listOf(call)) }
 }
 
 private val json = Json { ignoreUnknownKeys = true }
@@ -59,6 +63,7 @@ internal class JsonSerializer<T>(
 }
 
 internal val ConfigFile = JsonSerializer(Config.serializer(), Config())
+internal val JournalFile = JsonSerializer(Journal.serializer(), Journal())
 
 // An unreadable file starts over rather than failing every reader; a fresh Config has Padla off.
 val Context.config: DataStore<Config> by dataStore(
@@ -68,7 +73,7 @@ val Context.config: DataStore<Config> by dataStore(
 )
 val Context.journal: DataStore<Journal> by dataStore(
     "journal.json",
-    JsonSerializer(Journal.serializer(), Journal()),
+    JournalFile,
     ReplaceFileCorruptionHandler { Journal() },
 )
 val Context.observed: DataStore<Observed> by dataStore(

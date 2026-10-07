@@ -7,11 +7,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
-import androidx.compose.foundation.gestures.AnchoredDraggableState
-import androidx.compose.foundation.gestures.DraggableAnchors
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.gestures.scrollBy
@@ -20,15 +15,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -49,14 +41,12 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBoxDefaults
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -70,8 +60,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -90,10 +78,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -106,9 +91,6 @@ import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.insertionIndex
 import io.github.lechaosx.padla.moved
 import kotlinx.serialization.Serializable
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlin.math.sign
 
 /** A contact as the phone has it now, by the lookup [key] of a rule for it. */
 class RuleContact(val key: String, val name: String, val numbers: List<ContactNumber>)
@@ -346,11 +328,10 @@ fun RulesScreen(
         itemsIndexed(shown, key = { index, _ -> ruleKey(shown, index) }) { index, rule ->
             val key = ruleKey(shown, index)
             val lifted = dragged == key
-            // Remembered, not saved: the list restores saved item state by key, so an undone rule would come back swiped away and delete itself again.
-            val swipe = remember { AnchoredDraggableState(SwipeToDismissBoxValue.Settled) }
+            val swipe = rememberSwipe()
             // Rules for the same callers take their keys by order, so the next one would inherit a deleted one's swipe.
             LaunchedEffect(shown.size) {
-                if (swipe.currentValue != SwipeToDismissBoxValue.Settled) swipe.snapTo(SwipeToDismissBoxValue.Settled)
+                if (swipe.state.currentValue != SwipeToDismissBoxValue.Settled) swipe.state.snapTo(SwipeToDismissBoxValue.Settled)
             }
             val ruleNumber = (rule.callers as? Callers.Number)?.number
             val owner = ruleNumber?.let { owners[it] }
@@ -429,38 +410,6 @@ fun RulesScreen(
 }
 
 /**
- * What a swipe does: deletes the rule. The slot sits at the row's [end] when swiped toward the start, else at its start,
- * and fills what the row has uncovered by its [offset], short of the row, so that its corners stay round on both sides.
- */
-@Composable
-private fun DeleteBehind(end: Boolean, offset: () -> Float, modifier: Modifier) {
-    Box(modifier.padding(horizontal = 4.dp), contentAlignment = if (end) Alignment.CenterEnd else Alignment.CenterStart) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxHeight()
-                .layout { measurable, constraints ->
-                    val width = (abs(offset()) - 8.dp.toPx()).roundToInt().coerceIn(0, constraints.maxWidth)
-                    val slot = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-                    layout(width, slot.height) { slot.place(0, 0) }
-                }
-                .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.errorContainer)
-                .wrapContentWidth(if (end) Alignment.End else Alignment.Start, unbounded = true)
-                .padding(horizontal = 20.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_delete), null, tint = MaterialTheme.colorScheme.onErrorContainer)
-            Text(
-                stringResource(R.string.delete),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-    }
-}
-
-/**
  * Chooses one of the [labels] of the Contacts app, which the user keeps there and Padla only reads, each with the first
  * of the [rules] for it.
  */
@@ -531,7 +480,7 @@ private fun RuleRow(
     lifted: Boolean,
     missing: String?,
     shadow: String?,
-    swipe: AnchoredDraggableState<SwipeToDismissBoxValue>,
+    swipe: Swipe,
     onSwiped: () -> Unit,
     count: Int,
     onClick: () -> Unit,
@@ -542,8 +491,6 @@ private fun RuleRow(
     modifier: Modifier,
 ) {
     val dim = if (shadow != null) 0.55f else 1f
-    LaunchedEffect(swipe.settledValue) { if (swipe.settledValue != SwipeToDismissBoxValue.Settled) onSwiped() }
-    val swiped by remember(swipe) { derivedStateOf { swipe.offset.takeUnless { it.isNaN() }?.sign ?: 0f } }
     Row(
         modifier
             .fillMaxWidth()
@@ -557,12 +504,7 @@ private fun RuleRow(
                     Modifier
                 },
             )
-            .anchoredDraggable(
-                swipe,
-                Orientation.Horizontal,
-                enabled = !lifted && swipe.settledValue == SwipeToDismissBoxValue.Settled,
-                flingBehavior = AnchoredDraggableDefaults.flingBehavior(swipe, SwipeToDismissBoxDefaults.positionalThreshold),
-            )
+            .swipeable(swipe, enabled = !lifted)
             .clickable(onClick = onClick)
             .padding(start = 16.dp),
     ) {
@@ -582,23 +524,8 @@ private fun RuleRow(
             )
         }
         // The whole row takes the swipe, but only what follows the number slides, so the number stays on the rail.
-        Box(
-            Modifier
-                .weight(1f)
-                .clipToBounds()
-                .onSizeChanged {
-                    val width = it.width.toFloat()
-                    swipe.updateAnchors(
-                        DraggableAnchors {
-                            SwipeToDismissBoxValue.Settled at 0f
-                            SwipeToDismissBoxValue.StartToEnd at width
-                            SwipeToDismissBoxValue.EndToStart at -width
-                        },
-                    )
-                },
-        ) {
-            if (swiped != 0f) DeleteBehind(end = swiped < 0, offset = { swipe.offset }, Modifier.matchParentSize())
-            Row(Modifier.offset { IntOffset(swipe.offset.takeUnless { it.isNaN() }?.roundToInt() ?: 0, 0) }.padding(vertical = 8.dp)) {
+        SwipedAway(swipe, onSwiped, Modifier.weight(1f)) {
+            Row(Modifier.padding(vertical = 8.dp)) {
                 Box(Modifier.padding(start = 8.dp).alpha(dim)) { KindMark(rule.kind) }
                 Column(Modifier.weight(1f).padding(start = 14.dp, top = 2.dp)) {
                     Column(Modifier.alpha(dim)) {

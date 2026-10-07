@@ -175,8 +175,10 @@ fun ScreenScaffold(
         },
     ) { padding ->
         LazyColumn(
+            // Below the bar rather than scrolling under it, so that sticky headers stick below it.
+            Modifier.padding(top = padding.calculateTopPadding()),
             state = state,
-            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
+            contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content,
         )

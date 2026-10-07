@@ -19,9 +19,8 @@ Each CI run uploads a `padla-debug` APK signed with a fresh debug key. It cannot
 update an installed Padla, so use it only for quick checks.
 
 Screening behavior needs a real phone with the call-screening role
-and a second phone to place calls from. The journal on Padla's main screen
-records each screened call, the reason for its outcome, and the SIM it arrived
-on.
+and a second phone to place calls from. Padla's rejected calls show why each
+was rejected and the SIM it arrived on; a call missing from them rang.
 
 The notifications, the tile, and the refresh alarm also need a real phone. On
 HyperOS, check that Autostart is allowed for Padla in its app settings.
@@ -63,6 +62,8 @@ keytool -genkeypair -keystore padla.jks -storetype PKCS12 -alias padla -keyalg R
 | Quick Settings tile | [StateTile](app/src/main/kotlin/io/github/lechaosx/padla/StateTile.kt) |
 | Setup steps and whether Padla can screen calls | [Setup](app/src/main/kotlin/io/github/lechaosx/padla/Setup.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SetupTest.kt) |
 | Configuration and journal | [Storage](app/src/main/kotlin/io/github/lechaosx/padla/Storage.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/StorageTest.kt) |
+| Periods of rejected calls, retention, what the main screen shows of them, and undoing their deletion | [Journal](app/src/main/kotlin/io/github/lechaosx/padla/Journal.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/JournalTest.kt) |
+| Swiping a rule or a call away | [SwipeToDelete](app/src/main/kotlin/io/github/lechaosx/padla/ui/SwipeToDelete.kt), [rule tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/RulesScreenTest.kt), [call tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/CallsScreenTest.kt) |
 | Screens and navigation | [App](app/src/main/kotlin/io/github/lechaosx/padla/ui/App.kt), [renders](app/src/test/kotlin/io/github/lechaosx/padla/ui/ScreenRenders.kt) |
 | UI | [HomeScreen](app/src/main/kotlin/io/github/lechaosx/padla/ui/HomeScreen.kt), [ScheduleEditor](app/src/main/kotlin/io/github/lechaosx/padla/ui/ScheduleEditor.kt), [Rules](app/src/main/kotlin/io/github/lechaosx/padla/ui/Rules.kt), [Sims](app/src/main/kotlin/io/github/lechaosx/padla/ui/Sims.kt), [Calls](app/src/main/kotlin/io/github/lechaosx/padla/ui/Calls.kt) |
 | Colors, type, and the state colors | [Theme](app/src/main/kotlin/io/github/lechaosx/padla/ui/Theme.kt) |

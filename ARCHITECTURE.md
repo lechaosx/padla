@@ -17,7 +17,7 @@ to find implementation and verification details.
 - **[Explicit]** One Gradle module using the Kotlin DSL and a version catalog,
   wired by hand without a DI framework.
 - **[Explicit]** DataStore with kotlinx.serialization stores the configuration
-  and the journal of screened calls.
+  and the journal of rejected calls.
 - **[Explicit]** Before 1.0.0, Padla has no data migrations: it does not
   convert stored data from an older format.
 - **[Implicit]** Stored data that fails to read resets to its defaults through
@@ -155,6 +155,22 @@ to find implementation and verification details.
   ignores taps on it.
 - **[Implicit]** Padla's activity handles the tile-preferences action, so a long
   press on the tile opens it.
+- **[Implicit]** The refresh records each period of rejected calls in the
+  journal as it sees the global state change, and a call belongs to the period
+  it arrived in by time. Recorded periods keep calls where they were when the
+  working hours are edited later.
+- **[Implicit]** A change of state that the previous refresh scheduled but no
+  refresh saw, as after a lost alarm, starts its period when the configuration
+  says, as every configuration change refreshes. A change the user makes starts
+  its period when its refresh sees it. If an alarm is lost and the configuration
+  then changes before a refresh, the missed changes follow the new
+  configuration.
+- **[Implicit]** The refresh removes calls older than the retention, and the
+  periods that ended before it.
+- **[Implicit]** Periods that start after the current time were recorded under
+  a clock set ahead, so the refresh drops them, and removes nothing for its age
+  while it finds them. Entries removed for their age while the clock was ahead
+  stay removed.
 - **[Implicit]** A summary is due when the refresh sees work calls ring after
   it last saw them rejected, ignoring the time Padla was off. Padla stores that
   last duty and the time up to which rejected calls of the journal are already

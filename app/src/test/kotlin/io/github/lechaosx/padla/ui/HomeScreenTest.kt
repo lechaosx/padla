@@ -12,10 +12,10 @@ import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.SimCard
 import io.github.lechaosx.padla.SimRole
-import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CALLS
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CONFIG
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.SETUP
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.TUESDAY_EVENING
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.journalAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,7 +33,7 @@ class HomeScreenTest {
     private val navigated = mutableListOf<NavKey>()
 
     private fun home(config: Config, setup: Setup) = compose.setContent {
-        PadlaTheme { HomeScreen(config, CALLS.take(1), setup, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, navigated::add) }
+        PadlaTheme { HomeScreen(config, journalAt(TUESDAY_EVENING), setup, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, navigated::add) }
     }
 
     @Test

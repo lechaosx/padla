@@ -105,7 +105,7 @@ import io.github.lechaosx.padla.GlobalState
 import io.github.lechaosx.padla.MINUTES_PER_DAY
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.Readiness
-import io.github.lechaosx.padla.ScreenedCall
+import io.github.lechaosx.padla.Journal
 import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.Sim
 import io.github.lechaosx.padla.SimCard
@@ -114,6 +114,7 @@ import io.github.lechaosx.padla.dutyName
 import io.github.lechaosx.padla.fateChange
 import io.github.lechaosx.padla.globalState
 import io.github.lechaosx.padla.noWorkSimReason
+import io.github.lechaosx.padla.recent
 import io.github.lechaosx.padla.ringing
 import io.github.lechaosx.padla.simCards
 import io.github.lechaosx.padla.simName
@@ -124,9 +125,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlin.math.roundToInt
-
-private const val RECENT_CALLS = 3
 
 /** A Monday at a time with a two-digit hour in either clock format, as long as a time gets. */
 private val WIDEST_MOMENT: LocalDateTime = LocalDateTime.of(2026, 10, 5, 22, 58)
@@ -134,7 +134,7 @@ private val WIDEST_MOMENT: LocalDateTime = LocalDateTime.of(2026, 10, 5, 22, 58)
 @Composable
 fun HomeScreen(
     config: Config,
-    calls: List<ScreenedCall>,
+    journal: Journal,
     setup: Setup,
     now: LocalDateTime,
     notificationsDenied: Boolean,
@@ -164,9 +164,8 @@ fun HomeScreen(
     }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val simName = simNamer(setup.sims, config.sims)
     val simDetail = simDescriber(setup.sims, config.sims)
-    val showSim = knowsSeveralSims(setup.sims, config.sims)
+    val recent = journal.recent(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
     var removedShown by rememberSaveable { mutableStateOf(false) }
     val simsHeading = remember { FocusRequester() }
     val simsEmphasis = remember { Animatable(0f) }
@@ -247,27 +246,35 @@ fun HomeScreen(
                 item {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 28.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 28.dp),
                     ) {
                         Text(
                             stringResource(R.string.journal_title),
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )
-                        if (calls.size > RECENT_CALLS) TextButton({ navigate(Calls) }) { Text(stringResource(R.string.journal_all)) }
+                        if (journal.calls.isNotEmpty()) TextButton({ navigate(Calls) }) { Text(stringResource(R.string.journal_all)) }
                     }
                 }
-                if (calls.isEmpty()) {
-                    item {
+                item {
+                    val since = recent.since
+                    val line = when {
+                        recent.calls.isEmpty() && (since == null || journal.calls.isEmpty()) -> stringResource(R.string.journal_empty)
+                        since == null -> null
+                        recent.calls.isEmpty() -> stringResource(R.string.nothing_since, stamp(localTime(since), now))
+                        else -> span(since, recent.until, now)
+                    }
+                    val spoken = if (since != null && recent.calls.isNotEmpty()) span(since, recent.until, now, spoken = true) else line
+                    if (line != null) {
                         Text(
-                            stringResource(R.string.journal_empty),
+                            line,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 20.dp),
+                            modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 4.dp).semantics { contentDescription = spoken ?: line },
                         )
                     }
                 }
-                items(calls.take(RECENT_CALLS)) { CallRow(it, simName, simDetail, showSim, withDay = true) }
+                items(recent.calls, key = ::callKey) { CallRow(it, stamp(localTime(it.at), now), simDetail) }
                 if (setup.permissions) {
                     item {
                         SimCards(cards, removedShown, onRemovedShown = { removedShown = it }, onSim = { navigate(SimDetail(it)) }, simsHeading, simsLit, { simsEmphasis.value })

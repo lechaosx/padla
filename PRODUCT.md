@@ -192,13 +192,64 @@ for technical contracts.
   longer in the contacts.
 - **[Implicit]** All contacts and unknown numbers have at most one rule each, so
   the list offers to add them only while they have none.
-- **[Explicit]** The journal gives each call's outcome, why, and which rule
-  decided, or for everyone else which SIM role did.
-- **[Implicit]** The journal calls the rule of a number or a contact its own
+- **[Explicit]** Padla keeps and shows only rejected calls, including those of
+  blocked callers. Their list is named Rejected calls (Odmítnuté hovory).
+- **[Explicit]** Rejected calls are kept for 30 days, by time alone and without
+  a limit on their number, and older ones are removed automatically.
+- **[Explicit]** Rejected calls are grouped by period: a continuous stretch of
+  the global state in which work calls keep one fate, rejected or ringing. A
+  period in which work calls ring shows only when a rule, such as a blocked
+  caller's, rejected a call in it.
+- **[Implicit]** A period that runs from one state into another of the same
+  fate, such as a break into the time after working hours, is one period named
+  after both states.
+- **[Implicit]** Switching Padla off ends a period, and switching it on starts
+  a new one.
+- **[Implicit]** A call stays in the period it arrived in, also after the
+  working hours are edited.
+- **[Explicit]** The main screen shows at most three rejected calls that belong
+  together: those of the current period in which work calls are rejected, or
+  during work of the most recent one, topped up from earlier periods only with
+  calls from the last 24 hours.
+- **[Implicit]** Calls that a rule rejected during the current working hours
+  are newer than the most recent period off, so the main screen shows them
+  first.
+- **[Explicit]** The main screen names the span its rejected calls came from,
+  such as "Since 17:00" while work calls are rejected, and offers all rejected
+  calls on their own screen. With no call to show, one line says since when
+  nothing was rejected.
+- **[Implicit]** With no period in which work calls were rejected, or with no
+  rejected calls kept, the main screen says only that there are no rejected
+  calls.
+- **[Implicit]** The span runs from the start of the earliest period shown to
+  the end of the most recent one, or names only its start while that period
+  is current.
+- **[Explicit]** The screen of rejected calls lists them newest first, under a
+  header for each period that stays at the top while its calls scroll and names
+  its span, its state, and how many calls it rejected.
+- **[Explicit]** A thin line with the date divides the calls of a period that
+  crosses midnight by day.
+- **[Explicit]** A row of a rejected call shows the caller and the time.
+- **[Implicit]** In a period of several days, a row also names the weekday, as
+  the period's header covers the day's divider while its calls scroll.
+- **[Implicit]** A period's header marks its states with a round mark in their
+  colors, split between two states.
+- **[Implicit]** A time names its weekday unless it is on the day in view, and
+  its date once it is a week old.
+- **[Explicit]** Tapping a rejected call shows its details: why it was
+  rejected, the caller's number, the SIM card it arrived on, and the rule that
+  decided, including the row for everyone else.
+- **[Implicit]** The details call the rule of a number or a contact its own
   rule, as the call already names the caller.
-- **[Explicit]** Tapping a call in the journal shows its details: the caller's
-  number, the SIM card it arrived on, and the rule that decided, including the
-  row for everyone else.
+- **[Explicit]** A rejected call is deleted by swiping its row either way, or
+  with the Delete action of TalkBack, and the overflow menu clears the whole
+  list. A snackbar then offers to undo it, as for rules.
+- **[Implicit]** Calls are deleted on the screen of rejected calls; the main
+  screen only shows them.
+- **[Implicit]** Undo puts calls back in their place by time, among any calls
+  rejected meanwhile.
+- **[Implicit]** Only the latest deletion of calls can be undone, and only until
+  the user leaves the screen of rejected calls.
 - **[Explicit]** The user can stop work calls during working hours or allow them
   outside, until the working hours next start or end. Only work callers without
   own hours follow it.
@@ -295,6 +346,8 @@ for technical contracts.
   and on in between.
 - **[Implicit]** Each rejected call is in one summary, and there is none if no
   call was rejected.
+- **[Implicit]** A call deleted from the rejected calls, also by clearing them,
+  is in no summary after its deletion.
 
 ## Scope and distribution
 

@@ -40,6 +40,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -54,6 +55,8 @@ import io.github.lechaosx.padla.ContactNumber
 import io.github.lechaosx.padla.Decision
 import io.github.lechaosx.padla.Duty
 import io.github.lechaosx.padla.Interval
+import io.github.lechaosx.padla.Journal
+import io.github.lechaosx.padla.Period
 import io.github.lechaosx.padla.Override
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.Schedule
@@ -110,9 +113,8 @@ class ScreenRenders(private val variant: String) {
         captureScreenRoboImage("build/outputs/roborazzi/$variant/$name.png")
     }
 
-    private fun home(name: String, config: Config, now: LocalDateTime, setup: Setup = SETUP) = render("home-$name") {
-        HomeScreen(config, CALLS, setup, now, false, false, {}, {}, {}, {}, {}, {}, {}, {})
-    }
+    private fun home(name: String, config: Config, now: LocalDateTime, setup: Setup = SETUP, journal: Journal = journalAt(now), full: Boolean = false) =
+        render("home-$name", full) { HomeScreen(config, journal, setup, now, false, false, {}, {}, {}, {}, {}, {}, {}, {}) }
 
     @Test fun homeWork() = home("1-prace", CONFIG, TUESDAY_MORNING)
 
@@ -144,7 +146,7 @@ class ScreenRenders(private val variant: String) {
         compose.onNodeWithText(resources.getString(R.string.choose_sim_roles)).performClick()
         compose.mainClock.advanceTimeBy(1000)
     }) {
-        HomeScreen(CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), CALLS, SETUP, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, {})
+        HomeScreen(CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), journalAt(TUESDAY_EVENING), SETUP, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
     @Test fun homeUnassigned() = home("11-unassigned", CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL))), TUESDAY_EVENING)
@@ -153,13 +155,13 @@ class ScreenRenders(private val variant: String) {
 
     @Test fun hoursFull() = render("hours-full", full = true) { HoursScreen(stringResource(R.string.hours_title), null, CONFIG.hours, {}, {}) }
 
-    @Test fun homeFull() = render("home-full", full = true) {
-        HomeScreen(CONFIG, CALLS, SETUP, TUESDAY_MORNING, false, false, {}, {}, {}, {}, {}, {}, {}, {})
-    }
+    @Test fun homeFull() = home("full", CONFIG, TUESDAY_MORNING, full = true)
 
-    @Test fun homeRemovedSim() = render("home-removed-sim", full = true) {
-        HomeScreen(CONFIG.copy(sims = CONFIG.sims + REMOVED), CALLS, SETUP, TUESDAY_MORNING, false, false, {}, {}, {}, {}, {}, {}, {}, {})
-    }
+    @Test fun homeCallsOff() = home("calls-off", CONFIG, TUESDAY_EVENING, full = true)
+
+    @Test fun homeCallsNone() = home("calls-none", CONFIG, TUESDAY_EVENING, journal = JOURNAL.copy(calls = JOURNAL.calls.takeLast(2)), full = true)
+
+    @Test fun homeRemovedSim() = home("removed-sim", CONFIG.copy(sims = CONFIG.sims + REMOVED), TUESDAY_MORNING, full = true)
 
     @Composable
     private fun Rules(config: Config = CONFIG, labels: List<String>? = LABELS, snackbar: SnackbarHostState = remember { SnackbarHostState() }) =
@@ -254,12 +256,49 @@ class ScreenRenders(private val variant: String) {
         TimeDialog(stringResource(R.string.interval_start), LocalTime.of(12, 30), {}, {})
     }
 
-    @Test fun calls() = render("calls") { CallsScreen(CALLS, simNamer(SETUP.sims, CONFIG.sims), simDescriber(SETUP.sims, CONFIG.sims), showSim = true, {}) }
+    @Composable
+    private fun Calls(journal: Journal = JOURNAL, snackbar: SnackbarHostState = remember { SnackbarHostState() }) =
+        CallsScreen(journal, TUESDAY_EVENING, simDescriber(SETUP.sims, CONFIG.sims), snackbar, {}, {}, {})
 
-    @Test fun callsDetails() = render("calls-details", full = true, act = {
-        listOf("Petr Dvořák", "Telemarketing").forEach { compose.onAllNodesWithText(it)[0].performClick() }
+    @Test fun calls() = render("calls") { Calls() }
+
+    @Test fun callsFull() = render("calls-full", full = true) { Calls() }
+
+    @Test fun callsScrolled() = render("calls-scrolled", act = {
+        compose.onNode(hasScrollAction()).performTouchInput { swipeUp(startY = bottom - 100f, endY = bottom - 1300f) }
+    }) { Calls() }
+
+    @Test fun callsDetails() = render("calls-details", act = {
+        compose.onAllNodesWithText("Petr Dvořák")[0].performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(resources.getString(R.string.number_withheld)))
         compose.onNodeWithText(resources.getString(R.string.number_withheld)).performClick()
-    }) { CallsScreen(CALLS, simNamer(SETUP.sims, CONFIG.sims), simDescriber(SETUP.sims, CONFIG.sims), showSim = true, {}) }
+    }) { Calls() }
+
+    @Test fun callsSwipe() = render("calls-swipe", act = {
+        compose.onAllNodesWithText("Telemarketing")[0].performTouchInput {
+            down(center)
+            moveBy(Offset(40f, 0f))
+            moveBy(Offset(420f, 0f))
+        }
+    }) { Calls() }
+
+    @Test fun callsUndo() = render("calls-undo") {
+        val snackbar = remember { SnackbarHostState() }
+        val message = stringResource(R.string.call_deleted)
+        val undo = stringResource(R.string.undo)
+        LaunchedEffect(Unit) { snackbar.showSnackbar(message, undo, duration = SnackbarDuration.Indefinite) }
+        Calls(JOURNAL.copy(calls = JOURNAL.calls.drop(1)), snackbar)
+    }
+
+    @Test fun callsMenu() = render("calls-menu", act = { compose.onNodeWithContentDescription(resources.getString(R.string.more)).performClick() }) { Calls() }
+
+    @Test fun callsCleared() = render("calls-cleared") {
+        val snackbar = remember { SnackbarHostState() }
+        val message = stringResource(R.string.calls_cleared)
+        val undo = stringResource(R.string.undo)
+        LaunchedEffect(Unit) { snackbar.showSnackbar(message, undo, duration = SnackbarDuration.Indefinite) }
+        Calls(JOURNAL.copy(calls = emptyList()), snackbar)
+    }
 
     @Test fun icons() = render("icons", full = true) {
         val glyphs = listOf(R.drawable.ic_rejecting, R.drawable.ic_ringing, R.drawable.ic_not_screening)
@@ -414,23 +453,46 @@ class ScreenRenders(private val variant: String) {
         val TUESDAY_MORNING: LocalDateTime = LocalDateTime.of(2026, 10, 6, 10, 15)
         val TUESDAY_EVENING: LocalDateTime = LocalDateTime.of(2026, 10, 6, 19, 40)
 
-        private fun call(at: LocalDateTime, number: String, name: String?, decision: Decision, subId: Int = 2, rule: Callers? = null) = ScreenedCall(
-            at = at.atZone(ZoneId.of("Europe/Prague")).toInstant().toEpochMilli(),
-            number = number,
-            name = name,
-            subId = subId,
-            decision = decision,
-            rule = rule,
+        private fun epoch(time: LocalDateTime) = time.atZone(ZoneId.of("Europe/Prague")).toInstant().toEpochMilli()
+
+        private fun call(at: LocalDateTime, number: String, name: String?, decision: Decision, rule: Callers? = null) =
+            ScreenedCall(epoch(at), number, name, subId = 2, decision, rule)
+
+        private fun tuesday(time: String) = TUESDAY_MORNING.with(LocalTime.parse(time))
+        private fun period(start: LocalDateTime, vararg duties: Duty) = Period(epoch(start), duties.toList())
+        private val PETR = Callers.Label("Clients")
+        private val TELEMARKETING = Callers.Number("+420 800 100 200")
+
+        /** The periods of CONFIG's hours from Friday afternoon to Tuesday evening, with a break on Monday morning. */
+        val JOURNAL = Journal(
+            calls = listOf(
+                call(tuesday("19:15"), "+420 731 222 333", "Petr Dvořák", Decision.OFF_DUTY, PETR),
+                call(tuesday("18:02"), "+420 800 100 200", "Telemarketing", Decision.BLOCKED, TELEMARKETING),
+                call(tuesday("17:02"), "+420 724 600 700", "Martin Král", Decision.OFF_DUTY),
+                call(tuesday("06:50"), "", null, Decision.OUTSIDE_OWN_HOURS, Callers.Unknown),
+                call(tuesday("21:15").minusDays(1), "+420 731 222 333", "Petr Dvořák", Decision.OFF_DUTY, PETR),
+                call(tuesday("14:05").minusDays(1), "+420 800 100 200", "Telemarketing", Decision.BLOCKED, TELEMARKETING),
+                call(tuesday("12:10").minusDays(1), "+420 731 222 333", "Petr Dvořák", Decision.OFF_DUTY, PETR),
+                call(tuesday("11:20").minusDays(1), "+420 724 600 700", "Martin Král", Decision.BREAK),
+                call(tuesday("10:12").minusDays(3), "+420 602 777 888", "Ondřej Svoboda", Decision.OFF_DUTY),
+                call(tuesday("18:05").minusDays(4), "+420 731 222 333", "Petr Dvořák", Decision.OFF_DUTY, PETR),
+            ),
+            periods = listOf(
+                period(tuesday("13:00").minusDays(4), Duty.OFF),
+                period(tuesday("22:00").minusDays(2), Duty.WORK),
+                period(tuesday("02:00").minusDays(1), Duty.OFF),
+                period(tuesday("08:00").minusDays(1), Duty.WORK),
+                period(tuesday("10:00").minusDays(1), Duty.BREAK, Duty.OFF),
+                period(tuesday("12:30").minusDays(1), Duty.WORK),
+                period(tuesday("16:30").minusDays(1), Duty.OFF),
+                period(tuesday("08:00"), Duty.WORK),
+                period(tuesday("12:00"), Duty.OFF),
+                period(tuesday("12:30"), Duty.WORK),
+                period(tuesday("16:30"), Duty.OFF),
+            ),
         )
 
-        val CALLS = listOf(
-            call(TUESDAY_EVENING.minusMinutes(25), "+420 731 222 333", "Petr Dvořák", Decision.OFF_DUTY, rule = Callers.Label("Clients")),
-            call(TUESDAY_EVENING.minusHours(1), "+420 777 123 456", "Jana Nováková", Decision.PERSONAL, subId = 1, rule = Callers.Contact("jana", "Jana Nováková")),
-            call(TUESDAY_MORNING.minusMinutes(5), "+420 724 600 700", "Martin Král", Decision.PERSONAL, subId = 1, rule = Callers.Contacts),
-            call(TUESDAY_MORNING.minusHours(2), "", null, Decision.OUTSIDE_OWN_HOURS, rule = Callers.Unknown),
-            call(TUESDAY_MORNING.minusDays(1), "+420 731 222 333", "Petr Dvořák", Decision.WORK),
-            call(TUESDAY_MORNING.minusDays(1).minusMinutes(30), "+420 777 888 999", "Klára Veselá", Decision.PERSONAL, subId = 1),
-            call(TUESDAY_MORNING.minusDays(1).minusHours(1), "+420 800 100 200", "Telemarketing", Decision.BLOCKED, rule = Callers.Number("+420 800 100 200")),
-        )
+        /** The journal as it was at [now]. */
+        fun journalAt(now: LocalDateTime) = JOURNAL.copy(calls = JOURNAL.calls.filter { it.at <= epoch(now) }, periods = JOURNAL.periods.filter { it.start <= epoch(now) })
     }
 }
