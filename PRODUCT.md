@@ -213,16 +213,17 @@ for technical contracts.
   limit, and only then wraps between words into the same box.
 - **[Explicit]** Padla's mark is a desk-phone handset resting on its rest: the
   work phone at rest.
-- **[Explicit]** In the status-bar and tile icons, the handset rests while work
-  calls are rejected and is lifted, with ring marks beside the phone, while
-  they ring.
+- **[Explicit]** The status-bar and tile icons keep the handset on its rest in
+  every state, as a lifted handset reads as off the hook: busy. While work calls
+  ring, ring waves flank the handset; while they are rejected, the phone is
+  silent.
 - **[Implicit]** While Padla screens no calls, because it is off or cannot
   screen them, the status-bar and tile icons show the resting handset struck
   through.
 - **[Explicit]** Padla's mark is not a letter sign, which reads like a parking
   sign.
-- **[Explicit]** Padla's mark does not suggest a time of day, because working
-  hours can be at any time.
+- **[Explicit]** Padla's mark uses no day or night imagery, such as a sun or a
+  moon, because working hours can be at any time.
 - **[Explicit]** The Quick Settings tile is lit while the user cannot be
   reached: while work calls are rejected. It is unlit while they ring and while
   Padla is off.

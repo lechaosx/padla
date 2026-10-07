@@ -82,7 +82,7 @@ fun CallRow(call: ScreenedCall, simName: (Int) -> String, showSim: Boolean, with
                 painterResource(if (call.decision.reject) R.drawable.ic_rejecting else R.drawable.ic_ringing),
                 null,
                 tint = look.content,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(26.dp),
             )
         }
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
