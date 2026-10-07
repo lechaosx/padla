@@ -69,7 +69,8 @@ for technical contracts.
   close button, a title, and Save, or Add for a new rule. Nothing is stored
   until the user confirms.
 - **[Explicit]** Closing a rule's dialog, also with the back gesture, asks
-  whether to discard unsaved changes, and closes at once without them.
+  whether to discard changes only when it would lose edited own hours. Any other
+  unsaved change is discarded at once.
 - **[Explicit]** Choosing a contact, a number, or a label opens a new rule in
   its dialog. The rule exists only once added.
 - **[Explicit]** A rule's own hours are part of the rule: their editor changes
@@ -164,17 +165,16 @@ for technical contracts.
   new rule as Work.
 - **[Explicit]** A rule that earlier rules keep from ever deciding shows a
   warning that names them.
-- **[Implicit]** The row for everyone else shows the same warning while rules
-  for all contacts and for unknown numbers leave no one else. A rule's own
-  screen shows its position and its warning.
+- **[Explicit]** The row for everyone else never shows that warning: rules
+  that leave no one else are a valid setup.
+- **[Implicit]** A rule's own screen shows its position and its warning.
 - **[Implicit]** Padla warns only where the rules and the current contacts
   decide it: a rule for the same callers as an earlier one, a label, a contact,
   or a contact's number below all contacts, a contact or its number below a
   label the contact has, a number below its contact, a contact below a rule that
-  matches every one of its numbers, a number no contact has below unknown
-  numbers, and everyone else below both all contacts and unknown numbers.
-  Several earlier rules that together cover a label, a contact, or a number,
-  such as two labels, do not count.
+  matches every one of its numbers, and a number no contact has below unknown
+  numbers. Several earlier rules that together cover a label, a contact, or a
+  number, such as two labels, do not count.
 - **[Implicit]** A caller kind's mark is a rounded square, so that it never
   reads as a round state mark.
 - **[Explicit]** The kind marks are one family in Padla's ink and error red.
@@ -230,12 +230,16 @@ for technical contracts.
 - **[Explicit]** A thin line with the date divides the calls of a period that
   crosses midnight by day.
 - **[Explicit]** A row of a rejected call shows the caller and the time.
-- **[Implicit]** In a period of several days, a row also names the weekday, as
-  the period's header covers the day's divider while its calls scroll.
+- **[Implicit]** In a period of several days, a row of a call from another day
+  than the current one names its weekday, as the period's header covers the
+  day's divider while its calls scroll.
 - **[Implicit]** A period's header marks its states with a round mark in their
   colors, split between two states.
-- **[Implicit]** A time names its weekday unless it is on the day in view, and
-  its date once it is a week old.
+- **[Explicit]** A time on the current day omits its day, such as "until
+  20:00", and a time on another day names its weekday, such as "until Wed
+  20:00".
+- **[Implicit]** A time names its date instead of its weekday once it is a week
+  old.
 - **[Explicit]** Tapping a rejected call shows its details: why it was
   rejected, the caller's number, the SIM card it arrived on, and the rule that
   decided, including the row for everyone else.
@@ -268,7 +272,8 @@ for technical contracts.
 - **[Explicit]** Padla's mark is a time card and the slot of a time clock
   (píchačky): a card with a clock dial and a stamped line.
 - **[Explicit]** While work calls ring, the status-bar and tile icons show the
-  card in the slot, so deep that only its dial shows: clocked in.
+  card pushed into the slot so that only a square of card around its dial
+  shows, with even margins: clocked in.
 - **[Explicit]** While work calls are rejected, the status-bar and tile icons
   show the card pulled out and tipped over above the slot: clocked out.
 - **[Explicit]** The slot never moves, and the card is the same card in every
@@ -310,7 +315,8 @@ for technical contracts.
   move when the state changes.
 - **[Implicit]** Dismissing the status notification hides the status-bar icon
   only until Padla next refreshes it: when the state changes, a call is
-  screened, a SIM card is added or removed, or Padla is opened.
+  screened, a SIM card is added or removed, Padla is opened, or midnight
+  passes while it names a time on another day.
 - **[Implicit]** On a locked phone, changing the state from the tile or the
   notification requires unlocking first.
 - **[Explicit]** While Padla cannot screen calls, because setup is incomplete
@@ -346,6 +352,8 @@ for technical contracts.
   and on in between.
 - **[Implicit]** Each rejected call is in one summary, and there is none if no
   call was rejected.
+- **[Implicit]** A summary shows when it was posted, which dates its calls'
+  times that name no day.
 - **[Implicit]** A call deleted from the rejected calls, also by clearing them,
   is in no summary after its deletion.
 

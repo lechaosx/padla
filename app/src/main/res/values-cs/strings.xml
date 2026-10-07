@@ -108,7 +108,6 @@
     <string name="final_work_sim">Pracovní SIM</string>
     <string name="final_mixed_sim">Smíšená SIM</string>
     <string name="shadowed_one">Nikdy nerozhodne: tyto volající dřív zachytí pravidlo %1$d, %2$s.</string>
-    <string name="shadowed_two">Nikdy nerozhodne: každého volajícího dřív zachytí pravidla %1$d a %2$d.</string>
     <string name="add_rule">Přidat pravidlo</string>
     <string name="add_unknown">Neznámá čísla</string>
     <string name="reorder">Přesunout pravidlo %1$d: %2$s</string>

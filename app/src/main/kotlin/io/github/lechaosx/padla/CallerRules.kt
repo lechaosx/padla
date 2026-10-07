@@ -72,23 +72,20 @@ fun List<CallerRule>.insertionIndex(callers: Callers): Int = when (callers) {
 fun List<CallerRule>.moved(from: Int, to: Int): List<CallerRule> = toMutableList().apply { add(to, removeAt(from)) }
 
 /**
- * For each rule, and last for everyone else, the earlier rules that together match every caller it could match, so
- * that it never decides; empty while it can. A contact rule's callers are the current [numbers] of its contact.
+ * For each rule, the earlier rule that matches every caller it could match, so that it never decides; null while it
+ * can. A contact rule's callers are the current [numbers] of its contact.
  */
-fun unreachable(rules: List<CallerRule>, caller: (String) -> Caller, numbers: (String) -> List<String>, sameNumber: (String, String) -> Boolean): List<List<Int>> =
-    (0..rules.size).map { index ->
+fun unreachable(rules: List<CallerRule>, caller: (String) -> Caller, numbers: (String) -> List<String>, sameNumber: (String, String) -> Boolean): List<Int?> =
+    rules.indices.map { index ->
         val earlier = rules.take(index).map { it.callers }
-        fun first(covers: (Callers) -> Boolean) = listOfNotNull(earlier.indexOfFirst(covers).takeIf { it >= 0 })
-        when (val callers = rules.getOrNull(index)?.callers) {
+        fun first(covers: (Callers) -> Boolean) = earlier.indexOfFirst(covers).takeIf { it >= 0 }
+        when (val callers = rules[index].callers) {
             // A number has one caller, so any earlier rule that matches that caller covers it.
             is Callers.Number -> first { it.matches(callers.number, caller(callers.number), sameNumber) }
             // A contact without numbers matches no call, so no earlier rule can be said to cover it.
             is Callers.Contact -> numbers(callers.key).takeIf { it.isNotEmpty() }
                 ?.let { numbers -> first { earlier -> numbers.all { earlier.matches(it, caller(it), sameNumber) } } }
-                .orEmpty()
             is Callers.Label -> first { it == Callers.Contacts || it == callers }
             Callers.Contacts, Callers.Unknown -> first { it == callers }
-            // Everyone else: every caller is a contact or not, so only rules for both leave no one.
-            null -> (first { it == Callers.Contacts } + first { it == Callers.Unknown }).sorted().takeIf { it.size == 2 }.orEmpty()
         }
     }

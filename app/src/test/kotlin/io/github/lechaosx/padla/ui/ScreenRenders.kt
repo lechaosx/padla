@@ -236,7 +236,7 @@ class ScreenRenders(private val variant: String) {
     }
 
     @Test fun ruleDiscard() = render("rule-discard", act = { compose.onNodeWithContentDescription(resources.getString(R.string.close)).performClick() }) {
-        Rule(edit(1).let { it.copy(rule = it.rule.copy(kind = CallerKind.WORK)) })
+        Rule(edit(2).let { it.copy(rule = it.rule.copy(hours = Schedule(listOf(Block(WEEKDAYS, listOf(interval(9, 0, 17, 0))))))) })
     }
 
     @Test fun ruleMenu() = render("rule-menu", act = { compose.onNodeWithContentDescription(resources.getString(R.string.more)).performClick() }) { Rule(edit(1)) }

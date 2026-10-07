@@ -52,10 +52,10 @@ fun Context.openPadla(): PendingIntent =
     PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
 
 /**
- * Shows the global state, and until when work calls keep ringing or being rejected, as an ongoing notification while
- * Padla is active, or what keeps it from screening calls.
+ * Shows the global state, and until when work calls keep ringing or being rejected as of [now], as an ongoing
+ * notification while Padla is active, or what keeps it from screening calls.
  */
-fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, readiness: Readiness, cards: SimCards) {
+fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, now: LocalDateTime, readiness: Readiness, cards: SimCards) {
     val ready = readiness == Readiness.READY
     val notifications = getSystemService(NotificationManager::class.java)
     if (state.duty == Duty.INACTIVE) {
@@ -89,7 +89,7 @@ fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, readiness:
                 if (fateUntil == null) {
                     getString(if (ringing) R.string.notification_ringing else R.string.notification_rejected)
                 } else {
-                    getString(if (ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil))
+                    getString(if (ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil, now))
                 },
             )
     }
@@ -108,18 +108,21 @@ fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, readiness:
     notifications.notify(STATUS_ID, notification.build())
 }
 
-/** Lists rejected [calls], newest first. */
-fun Context.showSummary(calls: List<ScreenedCall>) {
+/** Lists rejected [calls], newest first, with their times as of [now]. */
+fun Context.showSummary(calls: List<ScreenedCall>, now: LocalDateTime) {
     val notifications = getSystemService(NotificationManager::class.java)
     notifications.createNotificationChannel(
         NotificationChannel(SUMMARY_CHANNEL, getString(R.string.channel_summary), NotificationManager.IMPORTANCE_DEFAULT),
     )
     val lines = calls.map {
         val caller = it.name ?: it.number.ifEmpty { getString(R.string.number_withheld) }
-        "$caller · ${moment(LocalDateTime.ofInstant(Instant.ofEpochMilli(it.at), ZoneId.systemDefault()))}"
+        "$caller · ${moment(LocalDateTime.ofInstant(Instant.ofEpochMilli(it.at), ZoneId.systemDefault()), now)}"
     }
     val notification = Notification.Builder(this, SUMMARY_CHANNEL)
         .setSmallIcon(R.drawable.ic_ringing)
+        // The time it was posted dates the times of its calls, which name no day on that day.
+        .setShowWhen(true)
+        .setWhen(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
         .setContentTitle(resources.getQuantityString(R.plurals.summary_title, calls.size, calls.size))
         .setContentText(lines.joinToString())
         .setStyle(Notification.InboxStyle().also { style -> lines.forEach(style::addLine) })

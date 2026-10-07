@@ -8,14 +8,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.test.espresso.Espresso
+import io.github.lechaosx.padla.Block
+import io.github.lechaosx.padla.CallerKind
+import io.github.lechaosx.padla.Interval
+import io.github.lechaosx.padla.Schedule
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CHECK
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CONFIG
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CONTACT_OF
@@ -23,9 +30,13 @@ import io.github.lechaosx.padla.ui.ScreenRenders.Companion.LABELS
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.TOMAS
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.DayOfWeek.SATURDAY
+import java.time.LocalTime
 import org.robolectric.annotation.Config as Robolectric
 
 @RunWith(RobolectricTestRunner::class)
@@ -72,10 +83,56 @@ class RulesScreenTest {
     @Test
     fun `one tap on Undo puts back a rule swiped right`() = swipeAwayAndUndo { swipeRight() }
 
+    private var closed = false
+
     private fun editing(start: RuleDraft) {
         var draft by mutableStateOf(start)
-        compose.setContent { PadlaTheme { RuleScreen(config, draft, 0, CHECK, CONTACT_OF, { draft = draft.copy(rule = it) }, {}, {}, {}, {}) } }
+        compose.setContent { PadlaTheme { RuleScreen(config, draft, 0, CHECK, CONTACT_OF, { draft = draft.copy(rule = it) }, {}, {}, {}, { closed = true }) } }
     }
+
+    private val saturday = Schedule(listOf(Block(setOf(SATURDAY), listOf(Interval(LocalTime.of(10, 0), LocalTime.of(12, 0))))))
+
+    private fun closesAtOnce(start: RuleDraft, close: () -> Unit) {
+        editing(start)
+        compose.onNodeWithText("Rings during working hours. Break and Overtime apply.").performClick()
+        compose.waitForIdle()
+        close()
+        compose.waitForIdle()
+        compose.onNodeWithText("Discard changes?").assertDoesNotExist()
+    }
+
+    private fun asksBeforeLosingHours(start: RuleDraft, close: () -> Unit) {
+        editing(start.copy(rule = start.rule.copy(kind = CallerKind.WORK_OWN_HOURS, hours = saturday)))
+        close()
+        compose.waitForIdle()
+        assertFalse(closed)
+        compose.onNodeWithText("Discard changes?").assertIsDisplayed()
+
+        compose.onNodeWithText("Discard").performClick()
+        assertTrue(closed)
+    }
+
+    private val closeButton = { compose.onNodeWithContentDescription("Close").performClick(); Unit }
+    private val backGesture = { Espresso.pressBackUnconditionally() }
+
+    @Test
+    fun `closing a rule without edited own hours discards its changes at once`() {
+        val rule = CONFIG.rules[3]
+        closesAtOnce(RuleDraft(3, rule, rule), closeButton)
+        assertTrue(closed)
+    }
+
+    @Test
+    fun `going back from a new rule without edited own hours discards it at once`() = closesAtOnce(RuleDraft(null, TOMAS, TOMAS), backGesture)
+
+    @Test
+    fun `closing a rule with edited own hours asks first`() {
+        val rule = CONFIG.rules[3]
+        asksBeforeLosingHours(RuleDraft(3, rule, rule), closeButton)
+    }
+
+    @Test
+    fun `going back from a new rule with edited own hours asks first`() = asksBeforeLosingHours(RuleDraft(null, TOMAS, TOMAS), backGesture)
 
     @Test
     fun `Save is enabled only once the rule differs from the stored one`() {

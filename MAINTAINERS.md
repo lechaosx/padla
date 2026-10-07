@@ -56,7 +56,7 @@ keytool -genkeypair -keystore padla.jks -storetype PKCS12 -alias padla -keyalg R
 | Working hours | [Schedule](app/src/main/kotlin/io/github/lechaosx/padla/Schedule.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ScheduleTest.kt) |
 | Identifying the SIM | [RingingSim](app/src/main/kotlin/io/github/lechaosx/padla/RingingSim.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/RingingSimTest.kt) |
 | SIM roles, remembered SIM cards, and asking about new ones | [Sims](app/src/main/kotlin/io/github/lechaosx/padla/Sims.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SimsTest.kt) |
-| Refreshing the state surfaces and its triggers, including SIM card changes | [Refresh](app/src/main/kotlin/io/github/lechaosx/padla/Refresh.kt) |
+| Refreshing the state surfaces and its triggers, including SIM card changes | [Refresh](app/src/main/kotlin/io/github/lechaosx/padla/Refresh.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/RefreshTest.kt) |
 | When a summary is due and what it lists | [Summary](app/src/main/kotlin/io/github/lechaosx/padla/Summary.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SummaryTest.kt) |
 | Status, summary, and new-SIM notifications | [Notifications](app/src/main/kotlin/io/github/lechaosx/padla/Notifications.kt) |
 | Quick Settings tile | [StateTile](app/src/main/kotlin/io/github/lechaosx/padla/StateTile.kt) |

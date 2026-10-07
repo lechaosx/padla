@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The time card in the slot, only its dial above it: work calls ring. -->
+<!-- The time card in the slot, above it only a square around its dial: work calls ring. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -7,9 +7,9 @@
     android:viewportHeight="24">
     <group
         android:translateX="7"
-        android:translateY="9">
-        <!-- The card down to a gap above the slot: the rest of it is inside the clock. -->
-        <clip-path android:pathData="M-1,-1H11V9H-1Z" />
+        android:translateY="8">
+        <!-- The card down to a gap above the slot, with as much card below the dial as beside it: the rest is inside the clock. -->
+        <clip-path android:pathData="M-1,-1H11V10H-1Z" />
         <path
             android:fillColor="#FFFFFFFF"
             android:fillType="evenOdd"

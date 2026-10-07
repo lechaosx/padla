@@ -9,6 +9,8 @@ import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.Interval
 import io.github.lechaosx.padla.Schedule
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek.SATURDAY
 import java.time.LocalTime
@@ -59,6 +61,18 @@ class RuleDraftTest {
 
         assertEquals(config, config.withoutRule(3).first.withRestoredRule(deleted!!))
         assertEquals(listOf(clients, unknown, boss), Config(rules = listOf(clients, boss)).withRestoredRule(deleted).rules)
+    }
+
+    @Test
+    fun `closing loses an edit only once the own hours differ from those it started with`() {
+        val ownHours = clients.copy(kind = CallerKind.WORK_OWN_HOURS)
+
+        assertFalse(RuleDraft(2, clients, clients.copy(callers = Callers.Label("Family"), kind = CallerKind.PERSONAL)).losesHours)
+        assertFalse(RuleDraft(null, jana, jana.copy(callers = Callers.Number("+420 233 000 444"), kind = CallerKind.WORK_OWN_HOURS)).losesHours)
+        assertTrue(RuleDraft(2, clients, ownHours.copy(hours = saturday)).losesHours)
+        assertTrue(RuleDraft(null, jana, ownHours.copy(hours = saturday)).losesHours)
+        // Edited hours are lost also while another kind is chosen, as the rule keeps them.
+        assertTrue(RuleDraft(2, ownHours, ownHours.copy(kind = CallerKind.PERSONAL, hours = saturday)).losesHours)
     }
 
     @Test

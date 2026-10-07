@@ -127,7 +127,8 @@ to find implementation and verification details.
 
 - **[Implicit]** One refresh updates the status notification and the Quick
   Settings tile, posts a due summary, and schedules the next refresh for when
-  the global state changes. It runs after every configuration write and every
+  the global state changes, or for midnight before that while the status names
+  a time on another day. It runs after every configuration write and every
   screened call, when the app returns to the foreground or sees the SIM cards
   change, and after boot, an app update, a SIM card change, and changes of
   time, time zone, or locale. A screened call thus re-arms an alarm that was

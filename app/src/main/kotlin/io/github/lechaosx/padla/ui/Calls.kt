@@ -57,23 +57,11 @@ import io.github.lechaosx.padla.ScreenedCall
 import io.github.lechaosx.padla.byPeriod
 import io.github.lechaosx.padla.dutyName
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 fun localTime(epochMillis: Long): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(epochMillis), ZoneId.systemDefault())
-
-/**
- * [time] as briefly as it reads unambiguously at [now]: the time alone on [day], if any, with its weekday within the last
- * week, and with its date before that.
- */
-@Composable
-fun stamp(time: LocalDateTime, now: LocalDateTime, day: LocalDate? = now.toLocalDate()): String = when {
-    time.toLocalDate() == day -> rememberTimeFormat().format(time)
-    time.toLocalDate() > now.toLocalDate().minusDays(7) -> moment(time)
-    else -> rememberTimeFormat("MMMd").format(time)
-}
 
 /**
  * The stretch from the start of a period, [since], to the end of a period, [until], or to now while null, as written, or
@@ -83,9 +71,9 @@ fun stamp(time: LocalDateTime, now: LocalDateTime, day: LocalDate? = now.toLocal
 fun span(since: Long, until: Long?, now: LocalDateTime, spoken: Boolean = false): String {
     val start = localTime(since)
     val span = if (until == null) {
-        stringResource(R.string.span_since, stamp(start, now))
+        stringResource(R.string.span_since, moment(start, now))
     } else {
-        stringResource(if (spoken) R.string.span_spoken else R.string.span, stamp(start, now), stamp(localTime(until), now, start.toLocalDate()))
+        stringResource(if (spoken) R.string.span_spoken else R.string.span, moment(start, now), moment(localTime(until), now))
     }
     // It stands alone, so it starts with a capital also where weekdays are lowercase.
     return span.replaceFirstChar { it.titlecase(LocalLocale.current.platformLocale) }
@@ -174,7 +162,7 @@ fun CallsScreen(
                         CallRow(
                             call,
                             // A sticky header covers the day's divider, so the rows of a period of several days name their day.
-                            if (crossesMidnight) stamp(localTime(call.at), now, day = null) else rememberTimeFormat().format(localTime(call.at)),
+                            if (crossesMidnight) moment(localTime(call.at), now) else rememberTimeFormat().format(localTime(call.at)),
                             simDetail,
                             Modifier.semantics { customActions = listOf(CustomAccessibilityAction(delete) { onDelete(call); true }) },
                         )

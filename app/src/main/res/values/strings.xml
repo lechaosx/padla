@@ -117,8 +117,6 @@
     <string name="final_work_sim">Work SIM</string>
     <string name="final_mixed_sim">Mixed SIM</string>
     <string name="shadowed_one">Never reached: rule %1$d, %2$s, matches these callers first.</string>
-    <!-- The numbers are positions in the list, not counts. -->
-    <string name="shadowed_two" tools:ignore="PluralsCandidate">Never reached: rules %1$d and %2$d match every caller first.</string>
     <string name="add_rule">Add a rule</string>
     <string name="add_unknown">Unknown numbers</string>
     <!-- The number is a position in the list, not a count. -->

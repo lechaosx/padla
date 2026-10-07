@@ -261,7 +261,7 @@ fun HomeScreen(
                     val line = when {
                         recent.calls.isEmpty() && (since == null || journal.calls.isEmpty()) -> stringResource(R.string.journal_empty)
                         since == null -> null
-                        recent.calls.isEmpty() -> stringResource(R.string.nothing_since, stamp(localTime(since), now))
+                        recent.calls.isEmpty() -> stringResource(R.string.nothing_since, moment(localTime(since), now))
                         else -> span(since, recent.until, now)
                     }
                     val spoken = if (since != null && recent.calls.isNotEmpty()) span(since, recent.until, now, spoken = true) else line
@@ -274,7 +274,7 @@ fun HomeScreen(
                         )
                     }
                 }
-                items(recent.calls, key = ::callKey) { CallRow(it, stamp(localTime(it.at), now), simDetail) }
+                items(recent.calls, key = ::callKey) { CallRow(it, moment(localTime(it.at), now), simDetail) }
                 if (setup.permissions) {
                     item {
                         SimCards(cards, removedShown, onRemovedShown = { removedShown = it }, onSim = { navigate(SimDetail(it)) }, simsHeading, simsLit, { simsEmphasis.value })
@@ -451,7 +451,7 @@ private fun Hero(
             noWorkSim != null -> noWorkSim
             state.duty == Duty.INACTIVE -> stringResource(R.string.status_inactive_summary)
             fateUntil == null -> stringResource(if (state.duty.ringing) R.string.notification_ringing else R.string.notification_rejected)
-            else -> stringResource(if (state.duty.ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil))
+            else -> stringResource(if (state.duty.ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil, now))
         }
         val context = when {
             noWorkSim != null -> null
@@ -466,7 +466,7 @@ private fun Hero(
         // Room for the tallest fate, with its time on any weekday, and the tallest context of the states that follow the
         // working hours, measured at this width, keeps the button and the day in place across those states.
         val fates = listOf(R.string.notification_ringing, R.string.notification_rejected, R.string.status_inactive_summary).map { stringResource(it) } +
-            (0L..6L).map { moment(WIDEST_MOMENT.plusDays(it)) }.flatMap {
+            (0L..6L).map { moment(WIDEST_MOMENT.plusDays(it), WIDEST_MOMENT.minusDays(1)) }.flatMap {
                 listOf(stringResource(R.string.notification_ringing_until, it), stringResource(R.string.notification_rejected_until, it))
             }
         val contexts = listOf(stringResource(R.string.duty_work_summary), stringResource(R.string.duty_off_summary))

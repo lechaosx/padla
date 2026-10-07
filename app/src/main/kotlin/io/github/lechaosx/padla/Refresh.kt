@@ -33,7 +33,7 @@ private val refreshLock = Mutex()
 
 /**
  * Shows the current state, records its period in the journal, posts a summary that is due, and schedules the next refresh
- * for when the state changes.
+ * for when the state changes, or for midnight while the status names another day.
  */
 suspend fun Context.refresh() = withContext(NonCancellable) {
     // Once the watermark moves, the summary must be posted.
@@ -52,24 +52,22 @@ suspend fun Context.refresh() = withContext(NonCancellable) {
         val newIds = newSims.map { it.subId }.toSet()
         val asked = if (observing.unannounced(newIds).isNotEmpty() && showNewSims(newSims)) newIds else emptySet()
         observed.updateData { observing.announced(asked, current.sims.filter { it.role != null }.map { it.subId }.toSet()).copy(state = state) }
-        showStatus(state, current.fateChange(local), setup.readiness(current.sims), cards)
+        val fateUntil = current.fateChange(local)
+        showStatus(state, fateUntil, local, setup.readiness(current.sims), cards)
         TileService.requestListeningState(this@refresh, ComponentName(this@refresh, StateTile::class.java))
-        if (summary.isNotEmpty()) showSummary(summary)
+        if (summary.isNotEmpty()) showSummary(summary, local)
         if (newSims.isEmpty()) cancelNewSims()
 
         val alarms = getSystemService(AlarmManager::class.java)
         val alarm = PendingIntent.getBroadcast(this@refresh, 0, Intent(this@refresh, RefreshReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
-        if (state.until == null) {
+        val next = nextRefresh(local, state.until, fateUntil)
+        if (next == null) {
             alarms.cancel(alarm)
         } else {
             // The notification, the tile, and the summary must change with the state, also in Doze.
             // USE_EXACT_ALARM allows this as well as SCHEDULE_EXACT_ALARM does, but lint knows only the latter.
             @SuppressLint("MissingPermission")
-            alarms.setExactAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                state.until.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-                alarm,
-            )
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.atZone(zone).toInstant().toEpochMilli(), alarm)
         }
     }
 }
@@ -122,4 +120,13 @@ class SimReceiver : BroadcastReceiver() {
             }
         }
     }
+}
+
+/**
+ * When to refresh after [now]: when the global state changes [until], or before that at midnight while the time the
+ * status shows, [fateUntil], is on another day, so that it drops its weekday on that day.
+ */
+fun nextRefresh(now: LocalDateTime, until: LocalDateTime?, fateUntil: LocalDateTime?): LocalDateTime? {
+    val midnight = now.toLocalDate().plusDays(1).atStartOfDay().takeIf { fateUntil != null && fateUntil.toLocalDate() > now.toLocalDate() }
+    return listOfNotNull(until, midnight).minOrNull()
 }

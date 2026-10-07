@@ -60,13 +60,13 @@ class CallerRulesTest {
 
     @Test
     fun `rules that can still decide are reachable`() {
-        assertEquals(List(6) { emptyList<Int>() }, unreachable(stranger, jana, bossContact, clients, Callers.Contacts))
+        assertEquals(List(5) { null }, unreachable(stranger, jana, bossContact, clients, Callers.Contacts))
     }
 
     @Test
     fun `a rule for the same callers as an earlier one is never reached`() {
         assertEquals(
-            listOf(emptyList(), listOf(0), emptyList(), listOf(2), emptyList(), listOf(4), emptyList(), listOf(6), emptyList()),
+            listOf(null, 0, null, 2, null, 4, null, 6),
             unreachable(boss, Callers.Number("+420777000111"), jana, Callers.Contact("jana", "Jana N."), clients, Callers.Label("Clients"), Callers.Unknown, Callers.Unknown),
         )
     }
@@ -74,55 +74,47 @@ class CallerRulesTest {
     @Test
     fun `all contacts above a label or a contact shadow them`() {
         assertEquals(
-            listOf(emptyList(), listOf(0), listOf(0), listOf(0), emptyList(), emptyList()),
+            listOf(null, 0, 0, 0, null),
             unreachable(Callers.Contacts, family, boss, jana, stranger),
         )
     }
 
     @Test
     fun `a label above the number of a contact with that label shadows it`() {
-        assertEquals(listOf(emptyList(), listOf(0), emptyList()), unreachable(clients, boss))
-        assertEquals(List(3) { emptyList<Int>() }, unreachable(family, boss))
+        assertEquals(listOf(null, 0), unreachable(clients, boss))
+        assertEquals(List(2) { null }, unreachable(family, boss))
     }
 
     @Test
     fun `a label above a contact with that label shadows it`() {
-        assertEquals(listOf(emptyList(), listOf(0), emptyList()), unreachable(family, jana))
-        assertEquals(List(3) { emptyList<Int>() }, unreachable(clients, jana))
+        assertEquals(listOf(null, 0), unreachable(family, jana))
+        assertEquals(List(2) { null }, unreachable(clients, jana))
     }
 
     @Test
     fun `a contact above one of its numbers shadows it`() {
-        assertEquals(listOf(emptyList(), listOf(0), emptyList()), unreachable(bossContact, boss))
-        assertEquals(List(3) { emptyList<Int>() }, unreachable(jana, boss))
+        assertEquals(listOf(null, 0), unreachable(bossContact, boss))
+        assertEquals(List(2) { null }, unreachable(jana, boss))
     }
 
     @Test
     fun `a number above a contact shadows it only when it is the contact's only number`() {
-        assertEquals(listOf(emptyList(), listOf(0), emptyList()), unreachable(boss, bossContact))
-        assertEquals(List(4) { emptyList<Int>() }, unreachable(Callers.Number(janaMobile), Callers.Number(janaHome), jana))
+        assertEquals(listOf(null, 0), unreachable(boss, bossContact))
+        assertEquals(List(3) { null }, unreachable(Callers.Number(janaMobile), Callers.Number(janaHome), jana))
     }
 
     @Test
     fun `unknown numbers never shadow a contact`() {
-        assertEquals(List(3) { emptyList<Int>() }, unreachable(Callers.Unknown, jana))
+        assertEquals(List(2) { null }, unreachable(Callers.Unknown, jana))
     }
 
     @Test
     fun `a contact that is gone is not shadowed`() {
-        assertEquals(List(3) { emptyList<Int>() }, unreachable(Callers.Contacts, gone))
+        assertEquals(List(2) { null }, unreachable(Callers.Contacts, gone))
     }
 
     @Test
     fun `unknown numbers above a number that no contact has shadow it`() {
-        assertEquals(listOf(emptyList(), listOf(0), emptyList(), emptyList()), unreachable(Callers.Unknown, stranger, boss))
-    }
-
-    @Test
-    fun `all contacts and unknown numbers together leave no one else`() {
-        assertEquals(
-            listOf(emptyList(), emptyList(), listOf(1), listOf(0, 1)),
-            unreachable(Callers.Unknown, Callers.Contacts, Callers.Label("Nobody")),
-        )
+        assertEquals(listOf(null, 0, null), unreachable(Callers.Unknown, stranger, boss))
     }
 }

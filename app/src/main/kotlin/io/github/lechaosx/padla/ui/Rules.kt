@@ -112,9 +112,9 @@ private fun numberWithType(number: String, contact: RuleContact, sameNumber: (St
 
 /**
  * What the phone's contacts say about a list of rules: the contact of each contact rule by its key, missing while the
- * contact is gone, and for each rule, and last for everyone else, the rules that keep it from ever deciding.
+ * contact is gone, and for each rule the rule that keeps it from ever deciding, if any.
  */
-class RulesCheck(val contacts: Map<String, RuleContact>, val shadows: List<List<Int>>)
+class RulesCheck(val contacts: Map<String, RuleContact>, val shadows: List<Int?>)
 
 /** Names the [callers], with a contact's current name from [check] once it is known. */
 @Composable
@@ -214,13 +214,10 @@ private fun rememberCheck(rules: List<CallerRule>, contactsRead: Int, checkOf: s
     return check?.takeIf { it.first == (rules to contactsRead) }?.second
 }
 
-/** Says which of the [rules] keep a rule from ever deciding, or null if [by] is none. */
+/** Says which of the [rules] keeps a rule from ever deciding, or null if [by] is none. */
 @Composable
-private fun shadowText(by: List<Int>, rules: List<CallerRule>, check: RulesCheck): String? = when (by.size) {
-    0 -> null
-    1 -> stringResource(R.string.shadowed_one, by[0] + 1, ruleMention(rules[by[0]].callers, check))
-    else -> stringResource(R.string.shadowed_two, by[0] + 1, by[1] + 1)
-}
+private fun shadowText(by: Int?, rules: List<CallerRule>, check: RulesCheck): String? =
+    by?.let { stringResource(R.string.shadowed_one, it + 1, ruleMention(rules[it].callers, check)) }
 
 /** A key for the rule at [index] that follows the rule while the list is reordered. */
 private fun ruleKey(rules: List<CallerRule>, index: Int): String {
@@ -372,10 +369,7 @@ fun RulesScreen(
             )
         }
         item(key = "everyone") {
-            EveryoneElse(
-                connected = shown.isNotEmpty(),
-                shadow = check?.let { shadowText(it.shadows.last(), shown, it) },
-            )
+            EveryoneElse(connected = shown.isNotEmpty())
         }
         item(key = "add") {
             Column(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp)) {
@@ -619,10 +613,10 @@ private fun Warning(text: String) {
 
 /**
  * The fixed end of the list: everyone no rule matches, whom the SIM's role decides. The rail ends in its mark when
- * rules are [connected] above it; a [shadow] says which rules leave no one else.
+ * rules are [connected] above it.
  */
 @Composable
-private fun EveryoneElse(connected: Boolean, shadow: String?) {
+private fun EveryoneElse(connected: Boolean) {
     Column(Modifier.fillMaxWidth().then(if (connected) Modifier.rail(MaterialTheme.colorScheme.outlineVariant, first = false) else Modifier)) {
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -643,7 +637,6 @@ private fun EveryoneElse(connected: Boolean, shadow: String?) {
                     SimDefault(R.drawable.ic_sim_work, stringResource(R.string.final_work_sim), CallerKind.WORK)
                     SimDefault(R.drawable.ic_sim_mixed, stringResource(R.string.final_mixed_sim), CallerKind.PERSONAL)
                 }
-                if (shadow != null) Box(Modifier.padding(start = 52.dp)) { Warning(shadow) }
             }
         }
     }
@@ -676,6 +669,9 @@ fun Config.withNewRule(rule: CallerRule): Pair<Config, Int> {
 @Serializable
 data class RuleDraft(val index: Int?, val initial: CallerRule, val rule: CallerRule) {
     val changed: Boolean get() = rule != initial
+
+    /** Whether closing would lose edited own hours, also while another kind is chosen, as the rule keeps them. */
+    val losesHours: Boolean get() = rule.hours != initial.hours
 }
 
 /** Stores [draft], and returns where its rule is. */
@@ -698,8 +694,8 @@ fun Config.withRestoredRule(deleted: DeletedRule): Config {
 }
 
 /**
- * Edits [draft]: who its callers are, and their own hours. Nothing is stored before [onSave], and closing with unsaved
- * changes asks first. It shows where the rule goes and what pre-empts it there.
+ * Edits [draft]: who its callers are, and their own hours. Nothing is stored before [onSave], and closing asks first
+ * only when it would lose edited own hours. It shows where the rule goes and what pre-empts it there.
  */
 @Composable
 fun RuleScreen(
@@ -730,8 +726,8 @@ fun RuleScreen(
     val contact = subject?.takeIf { rule.callers is Callers.Contact || own != null }
     var editing by remember { mutableStateOf(false) }
     var discarding by rememberSaveable { mutableStateOf(false) }
-    fun close() = if (draft.changed) discarding = true else onClose()
-    BackHandler(draft.changed) { discarding = true }
+    fun close() = if (draft.losesHours) discarding = true else onClose()
+    BackHandler(draft.losesHours) { discarding = true }
     val source = when (rule.callers) {
         is Callers.Number -> if (contact == null) null else stringResource(R.string.source_number)
         is Callers.Contact -> stringResource(R.string.source_contact)

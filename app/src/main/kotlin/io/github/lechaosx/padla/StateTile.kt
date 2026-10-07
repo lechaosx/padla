@@ -74,8 +74,8 @@ class StateTile : TileService() {
             tile.subtitle = getString(R.string.status_inactive)
         } else {
             tile.label = getString(dutyName(state.duty))
-            val fateUntil = current.fateChange(LocalDateTime.now())
-            tile.subtitle = fateUntil?.let { getString(R.string.status_until, moment(it)) } ?: getString(R.string.tile_fixed)
+            val now = LocalDateTime.now()
+            tile.subtitle = current.fateChange(now)?.let { getString(R.string.status_until, moment(it, now)) } ?: getString(R.string.tile_fixed)
         }
         tile.updateTile()
     }

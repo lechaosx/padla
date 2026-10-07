@@ -11,13 +11,19 @@ import java.util.Locale
 fun timeFormat(locale: Locale, is24Hour: Boolean, date: String = ""): DateTimeFormatter =
     DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, date + if (is24Hour) "Hm" else "hm"), locale)
 
-/** A weekday and time that reads mid-sentence, so the day name keeps its locale's casing. */
-fun Context.moment(time: LocalDateTime): String {
+/**
+ * [time] as briefly as it reads unambiguously at [now]: the time alone on the current day, after its weekday from a
+ * week ago on, and with its date before that. It reads mid-sentence, so a weekday keeps its locale's casing.
+ */
+fun Context.moment(time: LocalDateTime, now: LocalDateTime): String {
     val locale = resources.configuration.locales[0]
-    return getString(
-        R.string.moment,
-        time.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
-        // A line never breaks between the time and its AM or PM.
-        timeFormat(locale, DateFormat.is24HourFormat(this)).format(time).replace(' ', '\u00A0').replace('\u202F', '\u00A0'),
-    )
+    val is24Hour = DateFormat.is24HourFormat(this)
+    // A line never breaks within a time or a date.
+    fun DateTimeFormatter.unbroken() = format(time).replace(' ', '\u00A0').replace('\u202F', '\u00A0')
+    val clock = timeFormat(locale, is24Hour).unbroken()
+    return when {
+        time.toLocalDate() == now.toLocalDate() -> clock
+        time.toLocalDate() > now.toLocalDate().minusDays(7) -> getString(R.string.moment, time.dayOfWeek.getDisplayName(TextStyle.SHORT, locale), clock)
+        else -> timeFormat(locale, is24Hour, "MMMd").unbroken()
+    }
 }

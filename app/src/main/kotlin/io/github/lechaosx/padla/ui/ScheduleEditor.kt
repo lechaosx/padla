@@ -87,10 +87,10 @@ import java.time.temporal.WeekFields
 import java.util.Locale
 
 @Composable
-fun rememberTimeFormat(date: String = ""): DateTimeFormatter {
+fun rememberTimeFormat(): DateTimeFormatter {
     val is24Hour = DateFormat.is24HourFormat(LocalContext.current)
     val locale = LocalLocale.current.platformLocale
-    return remember(date, is24Hour, locale) { timeFormat(locale, is24Hour, date) }
+    return remember(is24Hour, locale) { timeFormat(locale, is24Hour) }
 }
 
 fun weekDays(): List<DayOfWeek> {
@@ -139,7 +139,7 @@ fun scheduleLabel(schedule: Schedule): String =
         .ifEmpty { stringResource(R.string.hours_never) }
 
 @Composable
-fun moment(time: LocalDateTime) = LocalContext.current.moment(time)
+fun moment(time: LocalDateTime, now: LocalDateTime) = LocalContext.current.moment(time, now)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
