@@ -23,8 +23,7 @@ to find implementation and verification details.
 - **[Implicit]** Stored data that fails to read resets to its defaults through
   the corruption handlers, and unknown fields are ignored. A field whose absence
   would change a meaning, such as a rule's kind, has no default, so data without
-  it resets instead of reading as something else. A configuration from before
-  SIM roles keeps its switch and working hours, and has no SIM roles or rules.
+  it resets instead of reading as something else.
 - **[Explicit]** minSdk 34; target and compile SDK 37.
 - **[Explicit]** The development shell of a Nix flake provides the whole
   toolchain: the JDK, Gradle itself, and the Android SDK.
@@ -64,8 +63,8 @@ to find implementation and verification details.
 
 ## Screening policy
 
-- **[Implicit]** The schedule, the global state, and the screening decision are
-  pure Kotlin without Android types, so JVM unit tests cover them. Callers pass
+- **[Implicit]** The hour rules, the global state, and the screening decision
+  are pure Kotlin without Android types, so JVM unit tests cover them. Callers pass
   in the current time, whether the caller is a contact, which contact rules'
   contacts have the caller's number, the caller's contact labels, and the number
   matcher.
@@ -77,16 +76,25 @@ to find implementation and verification details.
   stored data. The tile computes it when it updates, beside the state the last
   refresh stored.
 - **[Implicit]** Times are local wall-clock values, including the ends of
-  overrides and of rules' spans, so they follow the phone's time zone and
+  exceptions and of caller rules' spans, so they follow the phone's time zone and
   daylight saving time.
-- **[Implicit]** Rules and overrides have a stored id, given when they are
-  stored from a counter in the configuration that never gives one twice. Every
-  edit, deletion, move, and undo finds them by it, as the refresh removes ended
-  ones meanwhile, and stored data without ids resets.
-- **[Implicit]** Of equally long overrides, the one with the higher id is the
-  newer. The global state at a moment needs only the overrides, the working
-  hours, and the moment.
-- **[Implicit]** Stored times of overrides and spans fall on whole minutes, as
+- **[Implicit]** Caller rules and hour rules have a stored id, given when they
+  are stored from a counter in the configuration that never gives one twice.
+  Every edit, deletion, move, and undo finds them by it, as the refresh removes
+  ended ones meanwhile, and stored data without ids resets.
+- **[Implicit]** The hour rules are stored as one ordered list, the top one
+  first, working days and exceptions alike. Only an exception stores whether
+  the user is available. The row for any other time is not stored.
+  The global state at a moment needs only the hour rules and the moment.
+- **[Implicit]** The state changes only at the ends of intervals and of
+  exceptions. After the last exception ends the rules repeat every week, so the next
+  change is within a week of that or never.
+- **[Implicit]** An hour rule being edited is a draft beside the back stack, as
+  a caller rule's is. An edited rule's place is the ids of the rules above it,
+  so that saving keeps it below them after ended ones are removed, and below the
+  exceptions a tap added at the top meanwhile. A new rule's place is where it
+  takes effect when it is saved.
+- **[Implicit]** Stored times of exceptions and spans fall on whole minutes, as
   the app shows them.
 - **[Explicit]** SIM roles are stored by subscription ID. Telephony keeps one
   subscription record per ICCID, for a physical card and an eSIM profile alike,
@@ -135,16 +143,16 @@ to find implementation and verification details.
 ## State surfaces
 
 - **[Implicit]** One refresh updates the status notification and the Quick
-  Settings tile, posts a due summary, removes the overrides and rules whose span
-  ended, clears the starts of rules that passed, and schedules the next refresh
-  for when the global state changes or a span starts or ends, or for midnight
-  before that while the status names a time on another day.
+  Settings tile, posts a due summary, removes the exceptions and caller rules
+  whose span ended, clears the starts of caller rules that passed, and schedules
+  the next refresh for when the global state changes or a span starts or ends,
+  or for midnight before that while the status names a time on another day.
 - **[Implicit]** The refresh runs after every configuration write and every
   screened call, when the app returns to the foreground or sees the SIM cards
   change, and after boot, an app update, a SIM card change, and changes of
   time, time zone, or locale. A screened call thus re-arms an alarm that was
   lost.
-- **[Implicit]** The refresh removes ended overrides only after it records the
+- **[Implicit]** The refresh removes ended exceptions only after it records the
   periods of rejected calls, as the changes of state it missed follow them.
 - **[Implicit]** A rule whose start passed keeps no start, so finding rules that
   never decide treats a started rule without an end as one that always

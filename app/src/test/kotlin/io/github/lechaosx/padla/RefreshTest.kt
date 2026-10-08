@@ -13,11 +13,11 @@ class RefreshTest {
     private val tuesdayMidnight = at(WEDNESDAY, "00:00")
 
     /** Weekdays nine to five. */
-    private val on = Config(enabled = true)
+    private val on = nineToFive(enabled = true)
 
     @Test
     fun `a time shown on the current day needs no refresh before the state changes`() {
-        val late = on.copy(hours = schedule(block(TUESDAY, intervals = listOf(interval("22:00", "23:00")))))
+        val late = on.copy(hours = hours(weekly(TUESDAY, intervals = listOf(interval("22:00", "23:00")))))
         assertEquals(at(TUESDAY, "22:00"), late.nextRefresh(tuesdayEvening))
     }
 
@@ -29,29 +29,33 @@ class RefreshTest {
     @Test
     fun `a state change before midnight comes first`() {
         val night = on.copy(
-            hours = schedule(block(TUESDAY, intervals = listOf(interval("22:00", "02:00")))),
-            overrides = listOf(Override(available = true, at(TUESDAY, "19:00"), at(TUESDAY, "22:00"))),
+            hours = listOf(available(at(TUESDAY, "19:00"), at(TUESDAY, "22:00"))) + hours(weekly(TUESDAY, intervals = listOf(interval("22:00", "02:00")))),
         )
         assertEquals(at(TUESDAY, "22:00"), night.nextRefresh(tuesdayEvening))
     }
 
     @Test
     fun `a state that never changes needs no refresh`() {
-        assertNull(on.copy(hours = schedule()).nextRefresh(tuesdayEvening))
+        assertNull(on.copy(hours = emptyList()).nextRefresh(tuesdayEvening))
+        assertNull(on.copy(hours = listOf(available(at(TUESDAY, "19:00"), null))).nextRefresh(tuesdayEvening))
     }
 
     @Test
-    fun `an override refreshes when it starts`() {
-        val call = on.copy(overrides = listOf(Override(available = true, at(TUESDAY, "21:00"), at(TUESDAY, "22:00"))))
+    fun `an exception without an end refreshes only when the state changes`() {
+        val open = on.copy(hours = listOf(available(at(TUESDAY, "19:00"), null)) + on.hours)
+
+        assertEquals(at(WEDNESDAY, "09:00"), open.nextRefresh(tuesdayEvening))
+    }
+
+    @Test
+    fun `a Once rule refreshes when it starts`() {
+        val call = on.copy(hours = listOf(available(at(TUESDAY, "21:00"), at(TUESDAY, "22:00"))) + on.hours)
         assertEquals(at(TUESDAY, "21:00"), call.nextRefresh(tuesdayEvening))
     }
 
     @Test
-    fun `an override that changes nothing refreshes when it ends, so that it is removed`() {
-        val evening = on.copy(
-            hours = schedule(block(TUESDAY, intervals = listOf(interval("19:00", "23:00")))),
-            overrides = listOf(Override(available = true, at(TUESDAY, "20:00"), at(TUESDAY, "21:00"))),
-        )
+    fun `a Once rule that changes nothing refreshes when it ends, so that it is removed`() {
+        val evening = on.copy(hours = listOf(available(at(TUESDAY, "20:00"), at(TUESDAY, "21:00"))) + hours(weekly(TUESDAY, intervals = listOf(interval("19:00", "23:00")))))
         assertEquals(at(TUESDAY, "21:00"), evening.nextRefresh(tuesdayEvening))
     }
 

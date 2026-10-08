@@ -27,19 +27,24 @@ fun dutyName(duty: Duty) = when (duty) {
     Duty.OVERTIME -> R.string.duty_overtime
 }
 
-/** What keeps Padla from screening calls, in a few words. */
-fun readinessName(readiness: Readiness) = when (readiness) {
-    Readiness.READY, Readiness.SETUP -> R.string.setup_title
-    Readiness.NO_SIM -> R.string.no_sim_short
-    Readiness.NO_WORK_SIM -> R.string.choose_sim_roles
-}
+/** Why Padla is inactive and what to do, as one text; see [inactiveReason]. */
+fun Resources.inactiveText(enabled: Boolean, readiness: Readiness, cards: SimCards): String =
+    inactiveReason(enabled, readiness, cards).joinToString(" ") { getString(it) }
 
-/** Why no SIM card in the phone is Work or Mixed. */
-fun Resources.noWorkSimReason(cards: SimCards): String = when {
-    cards.present.isEmpty() -> getString(R.string.sims_none)
-    cards.new.isNotEmpty() -> getString(R.string.no_work_sim_new)
-    cards.present.size == 1 -> getString(R.string.no_work_sim_personal_one)
-    else -> getString(R.string.no_work_sim_personal)
+/**
+ * What the toggle does for a user who sees [duty] at [now], or null while it has nothing to toggle: stop or allow work
+ * calls, and from a break or overtime back to the working hours. Where the working hours do not apply, as without a
+ * plan change or under an exception without an end, it is named by its outcome or as switching back.
+ */
+fun toggleAction(config: Config, duty: Duty, now: LocalDateTime): Int? = when (duty) {
+    Duty.INACTIVE -> null
+    Duty.WORK -> R.string.calls_stop
+    Duty.OFF -> R.string.calls_allow
+    Duty.BREAK, Duty.OVERTIME -> when {
+        config.untilSwitchedBack(now) -> R.string.calls_switch_back
+        config.hours.plan.nextChangeAfter(now) == null -> if (duty == Duty.BREAK) R.string.calls_allow else R.string.calls_stop
+        else -> R.string.calls_back
+    }
 }
 
 fun dutyIcon(duty: Duty) = when {
@@ -53,9 +58,10 @@ fun Context.openPadla(): PendingIntent =
 
 /**
  * Shows the global state, and until when work calls keep ringing or being rejected as of [now], as an ongoing
- * notification while Padla is active, or what keeps it from screening calls. It offers the toggle while [togglable].
+ * notification while Padla is active, or what keeps it from screening calls, which lasts [untilSwitchedBack] when an
+ * exception without an end decides it. It offers the toggle by its [action] while Padla can screen calls.
  */
-fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, now: LocalDateTime, togglable: Boolean, readiness: Readiness, cards: SimCards) {
+fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, untilSwitchedBack: Boolean, action: Int?, now: LocalDateTime, readiness: Readiness, cards: SimCards) {
     val ready = readiness == Readiness.READY
     val notifications = getSystemService(NotificationManager::class.java)
     if (state.duty == Duty.INACTIVE) {
@@ -70,35 +76,28 @@ fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, now: Local
         .setOngoing(true)
         .setShowWhen(false)
         .setCategory(Notification.CATEGORY_STATUS)
-    if (readiness.withoutWorkSim) {
+    if (!ready) {
         notification
             .setSmallIcon(dutyIcon(Duty.INACTIVE))
-            .setContentTitle(getString(R.string.status_no_work_sim))
-            .setContentText(resources.noWorkSimReason(cards))
-    } else if (!ready) {
-        notification
-            .setSmallIcon(dutyIcon(Duty.INACTIVE))
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(readinessName(readiness)))
+            .setContentTitle(getString(R.string.status_inactive))
+            .setContentText(getString(inactiveSummary(true, readiness)))
+            .setStyle(Notification.BigTextStyle().bigText("${getString(inactiveSummary(true, readiness))} ${resources.inactiveText(true, readiness, cards)}"))
     } else {
         val ringing = state.duty.ringing
         notification
             .setSmallIcon(dutyIcon(state.duty))
             .setContentTitle(getString(dutyName(state.duty)))
             .setContentText(
-                if (fateUntil == null) {
+                if (untilSwitchedBack) {
+                    getString(if (ringing) R.string.notification_ringing_switch else R.string.notification_rejected_switch)
+                } else if (fateUntil == null) {
                     getString(if (ringing) R.string.notification_ringing else R.string.notification_rejected)
                 } else {
                     getString(if (ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil, now))
                 },
             )
     }
-    if (ready && togglable) {
-        val action = when (state.duty) {
-            Duty.WORK -> R.string.override_break
-            Duty.OFF -> R.string.override_overtime
-            else -> R.string.override_cancel
-        }
+    if (ready && action != null) {
         notification.addAction(
             Notification.Action.Builder(Icon.createWithResource(this, dutyIcon(state.duty)), getString(action), RefreshReceiver.toggle(this, state.duty))
                 .setAuthenticationRequired(true)

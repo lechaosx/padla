@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import io.github.lechaosx.padla.Block
 import io.github.lechaosx.padla.Caller
 import io.github.lechaosx.padla.CallerKind
 import io.github.lechaosx.padla.CallerRule
@@ -54,12 +53,13 @@ import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.ContactNumber
 import io.github.lechaosx.padla.Decision
 import io.github.lechaosx.padla.Duty
+import io.github.lechaosx.padla.HourRule
 import io.github.lechaosx.padla.Interval
 import io.github.lechaosx.padla.Journal
 import io.github.lechaosx.padla.Period
-import io.github.lechaosx.padla.Override
+import io.github.lechaosx.padla.Once
 import io.github.lechaosx.padla.R
-import io.github.lechaosx.padla.Schedule
+import io.github.lechaosx.padla.Weekly
 import io.github.lechaosx.padla.ScreenedCall
 import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.Sim
@@ -114,16 +114,16 @@ class ScreenRenders(private val variant: String) {
     }
 
     private fun home(name: String, config: Config, now: LocalDateTime, setup: Setup = SETUP, journal: Journal = journalAt(now), full: Boolean = false) =
-        render("home-$name", full) { HomeScreen(config, journal, setup, now, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, {}, {}) }
+        render("home-$name", full) { HomeScreen(config, journal, setup, now, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, {}, 0, CHECK, CONTACT_OF) }
 
     @Test fun homeWork() = home("1-prace", CONFIG, TUESDAY_MORNING)
 
-    @Test fun homeBreak() = home("2-pauzicka", CONFIG.copy(overrides = listOf(Override(available = false, TUESDAY_MORNING, TUESDAY_MORNING.with(LocalTime.of(12, 0))))), TUESDAY_MORNING)
+    @Test fun homeBreak() = home("2-pauzicka", CONFIG.withOnce(HourRule(Once(TUESDAY_MORNING, TUESDAY_MORNING.with(LocalTime.of(12, 0)), false), id = 30)), TUESDAY_MORNING)
 
     @Test fun homeOff() = home("3-padla", CONFIG, TUESDAY_EVENING)
 
     @Test fun homeOvertime() =
-        home("4-prescas", CONFIG.copy(overrides = listOf(Override(available = true, TUESDAY_EVENING, TUESDAY_EVENING.plusDays(1).with(LocalTime.of(8, 0))))), TUESDAY_EVENING)
+        home("4-prescas", CONFIG.withOnce(HourRule(Once(TUESDAY_EVENING, TUESDAY_EVENING.plusDays(1).with(LocalTime.of(8, 0)), true), id = 30)), TUESDAY_EVENING)
 
     @Test fun homeInactive() = home("5-inactive", CONFIG.copy(enabled = false), TUESDAY_EVENING)
 
@@ -141,29 +141,94 @@ class ScreenRenders(private val variant: String) {
     @Test fun homeAllPersonal() =
         home("10-all-personal", CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), TUESDAY_EVENING)
 
+    @Test fun homeAllPersonalOff() =
+        home("10-all-personal-off", CONFIG.copy(enabled = false, sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), TUESDAY_EVENING)
+
     @Test fun homeChooseSimRoles() = render("home-12-choose-sim-roles", act = {
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText(resources.getString(R.string.choose_sim_roles)).performClick()
         compose.mainClock.advanceTimeBy(1000)
     }) {
-        HomeScreen(CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), journalAt(TUESDAY_EVENING), SETUP, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, {}, {})
+        HomeScreen(CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), journalAt(TUESDAY_EVENING), SETUP, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, {})
     }
 
     @Test fun homeUnassigned() = home("11-unassigned", CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL))), TUESDAY_EVENING)
 
-    @Test fun hours() = render("hours") { HoursScreen(stringResource(R.string.hours_title), null, CONFIG.hours, {}, {}) }
+    @Composable
+    private fun WorkingHours(config: Config = CONFIG, now: LocalDateTime = TUESDAY_MORNING) =
+        WorkingHoursScreen(config, now, {}, remember { SnackbarHostState() }, {}, {}, {}, {})
 
-    @Test fun hoursFull() = render("hours-full", full = true) { HoursScreen(stringResource(R.string.hours_title), null, CONFIG.hours, {}, {}) }
+    @Test fun hours() = render("hours") { WorkingHours(HOURS) }
+
+    @Test fun hoursFull() = render("hours-full", full = true) { WorkingHours(HOURS) }
+
+    @Test fun hoursScrolled() = render("hours-scrolled", act = {
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(resources.getString(R.string.exception)))
+    }) { WorkingHours(HOURS) }
+
+    @Test fun hoursWeek() = render("hours-week", full = true) { WorkingHours() }
+
+    @Test fun hoursNoWorkingDays() = render("hours-no-working-days", full = true) { WorkingHours(HOURS.copy(hours = ONCE.take(2))) }
+
+    @Test fun hoursFirstRun() = render("hours-first-run") { WorkingHours(Config()) }
+
+    @Test fun hoursRevealed() = render("hours-revealed", act = {
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(1000)
+    }) {
+        WorkingHoursScreen(HOURS, TUESDAY_MORNING, {}, remember { SnackbarHostState() }, {}, {}, {}, {}, reveal = HOURS.hours[8].id)
+    }
 
     @Test fun homeFull() = home("full", CONFIG, TUESDAY_MORNING, full = true)
 
-    @Test fun homeOverrides() = home("13-overrides", CONFIG.copy(overrides = OVERRIDES), TUESDAY_MORNING)
+    @Test fun homeCallersMany() = home("17-callers-many", CONFIG.copy(rules = MANY_RULES + SPAN_RULES), TUESDAY_EVENING)
 
-    @Test fun homeOverridesFull() = home("overrides-full", CONFIG.copy(overrides = OVERRIDES), TUESDAY_MORNING, full = true)
+    @Test fun homeNoWorkingDays() = home("15-no-working-days", CONFIG.copy(hours = emptyList()), TUESDAY_MORNING)
 
-    @Test fun overrideNew() = render("override-new") { OverrideScreen(CONFIG, TUESDAY_EVENING, {}, {}) }
+    @Test fun homeNoWorkingDaysAllowed() = home("16-no-working-days-allowed", CONFIG.copy(hours = listOf(SWITCHED)), TUESDAY_MORNING)
 
-    @Test fun overrideNewWork() = render("override-new-work", full = true) { OverrideScreen(CONFIG, TUESDAY_MORNING, {}, {}) }
+    @Test fun hoursSwitched() = render("hours-switched", full = true) { WorkingHours(CONFIG.withOnce(SWITCHED.copy(`when` = (SWITCHED.`when` as Once).copy(available = false)))) }
+
+    @Test fun hourSwitched() = render("hour-once-switched") { HourEditor({ it.hourDraft(it.hours[0], TUESDAY_MORNING) }, TUESDAY_MORNING, CONFIG.withOnce(SWITCHED)) }
+
+    @Test fun homeHours() = home("13-hours", HOURS, TUESDAY_MORNING)
+
+    @Test fun homeHoursFull() = home("hours-full", HOURS, TUESDAY_MORNING, full = true)
+
+    @Test fun homeVacation() = home("14-vacation", CONFIG.withOnce(*ONCE.takeLast(2).toTypedArray()), FRIDAY_AFTERNOON, journal = journalAt(TUESDAY_EVENING), full = true)
+
+    @Composable
+    private fun HourEditor(draft: (Config) -> HourDraft, now: LocalDateTime, config: Config = HOURS) = HourRuleScreen(config, draft(config), now, {}, {}, {}, {})
+
+    @Test fun hourWeekly() = render("hour-weekly", full = true) { HourEditor({ it.hourDraft(it.hours[7], TUESDAY_MORNING) }, TUESDAY_MORNING) }
+
+    @Test fun hourWeeklyOvernight() = render("hour-weekly-overnight") { HourEditor({ it.hourDraft(it.hours[9], TUESDAY_MORNING) }, TUESDAY_MORNING) }
+
+    @Test fun hourWeeklyOverlap() = render("hour-weekly-overlap", full = true) {
+        HourEditor({ it.hourDraft(it.hours[7], TUESDAY_MORNING).let { draft -> draft.copy(rule = draft.rule.copy(`when` = Weekly(emptySet(), listOf(interval(8, 0, 12, 0), interval(11, 0, 16, 30))))) } }, TUESDAY_MORNING)
+    }
+
+    @Test fun hourWeeklyNew() = render("hour-weekly-new") { HourEditor({ newWeeklyDraft() }, TUESDAY_MORNING) }
+
+    @Test fun hourOnceNewOff() = render("hour-once-new-off") { HourEditor({ it.newOnceDraft(TUESDAY_EVENING) }, TUESDAY_EVENING, CONFIG) }
+
+    @Test fun hourOnceNewOffUnavailable() = render("hour-once-new-off-unavailable") { HourEditor({ it.newOnceDraft(TUESDAY_EVENING, available = false) }, TUESDAY_EVENING, CONFIG) }
+
+    @Test fun hourOnceNewWork() = render("hour-once-new-work", full = true) { HourEditor({ it.newOnceDraft(TUESDAY_MORNING) }, TUESDAY_MORNING, CONFIG) }
+
+    @Test fun hourOnceNewWorkAvailable() = render("hour-once-new-work-available") { HourEditor({ it.newOnceDraft(TUESDAY_MORNING, available = true) }, TUESDAY_MORNING, CONFIG) }
+
+    @Test fun hourOnceInvalid() = render("hour-once-invalid") {
+        HourEditor({ it.newOnceDraft(TUESDAY_MORNING).let { draft -> draft.copy(rule = draft.rule.copy(`when` = (draft.rule.`when` as Once).let { once -> once.copy(until = once.from) })) } }, TUESDAY_MORNING, CONFIG)
+    }
+
+    @Test fun hoursOwnWarning() = render("hours-own-warning") { OwnHoursScreen("Jana Nováková", CONFIG.rules[2].hours.map { it.copy(days = emptySet()) }, {}, {}) }
+
+    @Test fun hourOnceCovered() = render("hour-once-covered", full = true) { HourEditor({ it.hourDraft(it.hours[3], TUESDAY_MORNING) }, TUESDAY_MORNING) }
+
+    @Test fun hourOnceInside() = render("hour-once-inside", full = true) { HourEditor({ it.hourDraft(it.hours[5], TUESDAY_MORNING) }, TUESDAY_MORNING) }
+
+    @Test fun hourOnceVacation() = render("hour-once-vacation", full = true) { HourEditor({ it.hourDraft(it.hours[6], TUESDAY_MORNING) }, TUESDAY_MORNING) }
 
     @Test fun homeCallsOff() = home("calls-off", CONFIG, TUESDAY_EVENING, full = true)
 
@@ -177,10 +242,7 @@ class ScreenRenders(private val variant: String) {
 
     @Test fun rules() = render("rules", full = true) { Rules() }
 
-    @Test fun rulesMany() = render("rules-many", full = true) {
-        val more = (1..5).map { CallerRule(Callers.Number("+420 777 000 10$it"), CallerKind.PERSONAL, id = 200L + it) }
-        Rules(CONFIG.copy(rules = more + CONFIG.rules + CallerRule(Callers.Contact("gone", "Pavel Malý"), CallerKind.BLOCKED, id = 300) + CallerRule(Callers.Contact("eva", "Eva Malá"), CallerKind.WORK, id = 301)))
-    }
+    @Test fun rulesMany() = render("rules-many", full = true) { Rules(CONFIG.copy(rules = MANY_RULES)) }
 
     @Test fun rulesSpans() = render("rules-spans", full = true) { Rules(CONFIG.copy(rules = SPAN_RULES + CONFIG.rules)) }
 
@@ -250,13 +312,13 @@ class ScreenRenders(private val variant: String) {
     }
 
     @Test fun ruleDiscard() = render("rule-discard", act = { compose.onNodeWithContentDescription(resources.getString(R.string.close)).performClick() }) {
-        Rule(edit(2).let { it.copy(rule = it.rule.copy(hours = Schedule(listOf(Block(WEEKDAYS, listOf(interval(9, 0, 17, 0))))))) })
+        Rule(edit(2).let { it.copy(rule = it.rule.copy(hours = listOf(Weekly(WEEKDAYS, listOf(interval(9, 0, 17, 0)))))) })
     }
 
     @Test fun ruleMenu() = render("rule-menu", act = { compose.onNodeWithContentDescription(resources.getString(R.string.more)).performClick() }) { Rule(edit(1)) }
 
     @Test fun hoursOwn() = render("hours-own") {
-        HoursScreen("Jana Nováková", stringResource(R.string.own_hours), CONFIG.rules[2].hours, {}, {})
+        OwnHoursScreen("Jana Nováková", CONFIG.rules[2].hours, {}, {})
     }
 
     @Test fun sim() = render("sim") { SimScreen(CONFIG, SETUP.sims, 2, {}, {}) }
@@ -266,7 +328,7 @@ class ScreenRenders(private val variant: String) {
     @Test fun simRemoved() = render("sim-removed") { SimScreen(CONFIG.copy(sims = CONFIG.sims + REMOVED), SETUP.sims, REMOVED.subId, {}, {}) }
 
     @Test fun timePicker() = render("time-picker") {
-        HoursScreen(stringResource(R.string.hours_title), null, CONFIG.hours, {}, {})
+        OwnHoursScreen("Jana Nováková", CONFIG.rules[2].hours, {}, {})
         TimeDialog(stringResource(R.string.interval_start), LocalTime.of(12, 30), {}, {})
     }
 
@@ -405,26 +467,27 @@ class ScreenRenders(private val variant: String) {
         val CONFIG = Config(
             sims = listOf(SimCard(1, SimRole.MIXED), SimCard(2, SimRole.WORK, label = "Office", number = "+420 605 111 222")),
             enabled = true,
-            hours = Schedule(
-                listOf(
-                    Block(WEEKDAYS, listOf(interval(8, 0, 12, 0), interval(12, 30, 16, 30))),
-                    Block(setOf(FRIDAY), listOf(interval(8, 0, 13, 0))),
-                    Block(setOf(SUNDAY), listOf(interval(22, 0, 2, 0))),
-                ),
+            hours = listOf(
+                HourRule(Weekly(WEEKDAYS, listOf(interval(8, 0, 12, 0), interval(12, 30, 16, 30))), id = 11),
+                HourRule(Weekly(setOf(FRIDAY), listOf(interval(8, 0, 13, 0))), id = 12),
+                HourRule(Weekly(setOf(SUNDAY), listOf(interval(22, 0, 2, 0))), id = 13),
             ),
             rules = listOf(
                 CallerRule(Callers.Number("+420 233 444 555"), CallerKind.WORK),
                 CallerRule(Callers.Contact("jana", "Jana Nováková"), CallerKind.PERSONAL),
-                CallerRule(Callers.Number("+420 603 555 010"), CallerKind.WORK_OWN_HOURS, Schedule(listOf(Block(setOf(SATURDAY), listOf(interval(10, 0, 12, 0)))))),
+                CallerRule(Callers.Number("+420 603 555 010"), CallerKind.WORK_OWN_HOURS, listOf(Weekly(setOf(SATURDAY), listOf(interval(10, 0, 12, 0))))),
                 CallerRule(Callers.Number("+420 800 100 200"), CallerKind.BLOCKED),
                 CallerRule(Callers.Label("Clients"), CallerKind.WORK),
                 CallerRule(Callers.Contact("petr", "Petr Dvořák"), CallerKind.WORK_OWN_HOURS),
                 CallerRule(Callers.Contacts, CallerKind.PERSONAL),
                 CallerRule(Callers.Label("Former clients"), CallerKind.BLOCKED),
-                CallerRule(Callers.Unknown, CallerKind.WORK_OWN_HOURS, Schedule(listOf(Block(WEEKDAYS + FRIDAY, listOf(interval(9, 0, 15, 0)))))),
+                CallerRule(Callers.Unknown, CallerKind.WORK_OWN_HOURS, listOf(Weekly(WEEKDAYS + FRIDAY, listOf(interval(9, 0, 15, 0))))),
             ).mapIndexed { i, rule -> rule.copy(id = i + 1L) },
-            nextId = 10,
+            nextId = 40,
         )
+
+        /** [CONFIG] with [once] rules above its weekly ones. */
+        fun Config.withOnce(vararg once: HourRule) = copy(hours = once.toList() + hours)
         val DIGITS_MATCH = { a: String, b: String -> a.filter(Char::isDigit) == b.filter(Char::isDigit) }
         /**
          * Jana has a mobile and a work number and is labeled Family; Petr, labeled Clients, is saved as Petr Dvořák (Acme)
@@ -468,17 +531,32 @@ class ScreenRenders(private val variant: String) {
         val TUESDAY_MORNING: LocalDateTime = LocalDateTime.of(2026, 10, 6, 10, 15)
         val TUESDAY_EVENING: LocalDateTime = LocalDateTime.of(2026, 10, 6, 19, 40)
 
+        val FRIDAY_AFTERNOON: LocalDateTime = LocalDateTime.of(2026, 10, 9, 15, 0)
+
         /**
-         * In the order made: a vacation next week with an evening of overtime inside it, an hour on Thursday planned
-         * unavailable and then available, which leaves the first nothing, and a break taken on Tuesday morning.
+         * In the order that decides: a break taken on Tuesday morning, an evening of overtime on Wednesday for an
+         * expected call, an hour on Thursday unavailable above the same hour available, which never applies, overtime
+         * during Friday's working hours, which changes nothing, and an evening of overtime above a vacation next week.
          */
-        val OVERRIDES = listOf(
-            Override(available = false, LocalDateTime.of(2026, 10, 12, 0, 0), LocalDateTime.of(2026, 10, 17, 0, 0), id = 1),
-            Override(available = true, LocalDateTime.of(2026, 10, 14, 18, 0), LocalDateTime.of(2026, 10, 14, 20, 0), id = 2),
-            Override(available = false, LocalDateTime.of(2026, 10, 8, 13, 0), LocalDateTime.of(2026, 10, 8, 14, 0), id = 3),
-            Override(available = true, LocalDateTime.of(2026, 10, 8, 13, 0), LocalDateTime.of(2026, 10, 8, 14, 0), id = 4),
-            Override(available = false, TUESDAY_MORNING.withHour(10).withMinute(0), TUESDAY_MORNING.withHour(12).withMinute(0), id = 5),
+        val ONCE = listOf(
+            HourRule(Once(TUESDAY_MORNING.withHour(10).withMinute(0), TUESDAY_MORNING.withHour(12).withMinute(0), false), id = 25),
+            HourRule(Once(LocalDateTime.of(2026, 10, 7, 17, 0), LocalDateTime.of(2026, 10, 7, 20, 0), true), id = 26),
+            HourRule(Once(LocalDateTime.of(2026, 10, 8, 13, 0), LocalDateTime.of(2026, 10, 8, 14, 0), false), id = 23),
+            HourRule(Once(LocalDateTime.of(2026, 10, 8, 13, 0), LocalDateTime.of(2026, 10, 8, 14, 0), true), id = 24),
+            HourRule(Once(LocalDateTime.of(2026, 10, 9, 9, 0), LocalDateTime.of(2026, 10, 9, 11, 0), true), id = 27),
+            HourRule(Once(LocalDateTime.of(2026, 10, 14, 18, 0), LocalDateTime.of(2026, 10, 14, 20, 0), true), id = 22),
+            HourRule(Once(LocalDateTime.of(2026, 10, 12, 0, 0), LocalDateTime.of(2026, 10, 17, 0, 0), false), id = 21),
         )
+
+        /** Five more numbers that always ring before the usual rules, and two contacts after them. */
+        val MANY_RULES = (1..5).map { CallerRule(Callers.Number("+420 777 000 10$it"), CallerKind.PERSONAL, id = 200L + it) } + CONFIG.rules +
+            CallerRule(Callers.Contact("gone", "Pavel Malý"), CallerKind.BLOCKED, id = 300) + CallerRule(Callers.Contact("eva", "Eva Malá"), CallerKind.WORK, id = 301)
+
+        /** Work calls allowed from Tuesday at ten until the user switches back. */
+        val SWITCHED = HourRule(Once(TUESDAY_MORNING.withHour(10).withMinute(0), null, available = true), id = 30)
+
+        /** A typical week: the exceptions above weekdays with a lunch pause, a short Friday, and a Sunday night. */
+        val HOURS = CONFIG.withOnce(*ONCE.toTypedArray())
 
         /** A number that rings until 21:00 on Tuesday, and contacts that ring on Saturday evening. */
         val SPAN_RULES = listOf(

@@ -1,20 +1,29 @@
 package io.github.lechaosx.padla.ui
 
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.navigation3.runtime.NavKey
 import io.github.lechaosx.padla.Config
+import io.github.lechaosx.padla.Duty
 import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.SimCard
 import io.github.lechaosx.padla.SimRole
+import io.github.lechaosx.padla.toggle
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CONFIG
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.HOURS
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.SETUP
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.TUESDAY_EVENING
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.journalAt
@@ -34,8 +43,49 @@ class HomeScreenTest {
 
     private val navigated = mutableListOf<NavKey>()
 
-    private fun home(config: Config, setup: Setup) = compose.setContent {
-        PadlaTheme { HomeScreen(config, journalAt(TUESDAY_EVENING), setup, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, {}, navigated::add) }
+    private fun home(config: Config, setup: Setup = SETUP) = compose.setContent {
+        PadlaTheme { HomeScreen(config, journalAt(TUESDAY_EVENING), setup, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, navigated::add) }
+    }
+
+    @Test
+    fun `the working hours section is a preview that opens its screen, with a line on the exceptions`() {
+        home(HOURS)
+        val list = compose.onNode(hasScrollAction())
+
+        list.performScrollToNode(hasText("Next exception Wed", substring = true))
+        compose.onNodeWithText("Next exception Wed", substring = true).performClick()
+
+        assertEquals(listOf<NavKey>(Hours()), navigated)
+    }
+
+    @Test
+    fun `using the toggle keeps the sections below the state in place`() {
+        var config by mutableStateOf(CONFIG)
+        compose.setContent {
+            PadlaTheme { HomeScreen(config, journalAt(TUESDAY_EVENING), SETUP, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, navigated::add) }
+        }
+        fun callers() = compose.onNodeWithText("Callers").fetchSemanticsNode().positionInRoot.y
+
+        val before = callers()
+        config = config.toggle(TUESDAY_EVENING, Duty.OFF)
+        compose.waitForIdle()
+
+        assertEquals(before, callers())
+    }
+
+    @Test
+    fun `a change of state by the working hours keeps the sections below the state in place`() {
+        var now by mutableStateOf(TUESDAY_EVENING.withHour(16).withMinute(20))
+        compose.setContent {
+            PadlaTheme { HomeScreen(CONFIG, journalAt(TUESDAY_EVENING), SETUP, now, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, navigated::add) }
+        }
+        fun callers() = compose.onNodeWithText("Callers").fetchSemanticsNode().positionInRoot.y
+
+        val before = callers()
+        now = TUESDAY_EVENING.withHour(16).withMinute(40)
+        compose.waitForIdle()
+
+        assertEquals(before, callers())
     }
 
     @Test

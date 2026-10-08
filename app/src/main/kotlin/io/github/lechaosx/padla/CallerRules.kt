@@ -50,7 +50,7 @@ sealed interface Callers {
 data class CallerRule(
     val callers: Callers,
     val kind: CallerKind,
-    val hours: Schedule = Schedule.DEFAULT,
+    val hours: List<Weekly> = listOf(NINE_TO_FIVE),
     @Serializable(with = LocalDateTimeSerializer::class) val from: LocalDateTime? = null,
     @Serializable(with = LocalDateTimeSerializer::class) val until: LocalDateTime? = null,
     @Required val id: Long = 0,
@@ -120,3 +120,13 @@ fun unreachable(rules: List<CallerRule>, caller: (String) -> Caller, numbers: (S
             Callers.Contacts, Callers.Unknown -> first { it == callers }
         }
     }
+
+/**
+ * What the [rules] add up to at [now]: for each kind of caller, from those who always ring to those who never do, the
+ * rules of that kind that can decide, in list order. Rules that [unreachable] says never decide and rules outside their
+ * span are left out; without [unreachable], as before the contacts are read, no rule counts as never deciding.
+ */
+fun outcomes(rules: List<CallerRule>, unreachable: List<Int?>?, now: LocalDateTime): List<Pair<CallerKind, List<CallerRule>>> =
+    listOf(CallerKind.PERSONAL, CallerKind.WORK, CallerKind.WORK_OWN_HOURS, CallerKind.BLOCKED)
+        .map { kind -> kind to rules.filterIndexed { i, rule -> rule.kind == kind && unreachable?.getOrNull(i) == null && rule.appliesAt(now) } }
+        .filter { it.second.isNotEmpty() }

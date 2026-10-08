@@ -1,13 +1,12 @@
 package io.github.lechaosx.padla.ui
 
 import androidx.compose.runtime.saveable.SaverScope
-import io.github.lechaosx.padla.Block
 import io.github.lechaosx.padla.CallerKind
 import io.github.lechaosx.padla.CallerRule
 import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.Interval
-import io.github.lechaosx.padla.Schedule
+import io.github.lechaosx.padla.Weekly
 import io.github.lechaosx.padla.movedBefore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,7 +22,7 @@ class RuleDraftTest {
     private val clients = CallerRule(Callers.Label("Clients"), CallerKind.WORK, id = 3)
     private val unknown = CallerRule(Callers.Unknown, CallerKind.BLOCKED, id = 4)
     private val config = Config(rules = listOf(boss, jana, clients, unknown), nextId = 5)
-    private val saturday = Schedule(listOf(Block(setOf(SATURDAY), listOf(Interval(LocalTime.of(10, 0), LocalTime.of(12, 0))))))
+    private val saturday = listOf(Weekly(setOf(SATURDAY), listOf(Interval(LocalTime.of(10, 0), LocalTime.of(12, 0)))))
     private val tonight = LocalDateTime.of(2026, 10, 6, 21, 0)
 
     private fun edit(rule: CallerRule, edited: CallerRule = rule) = RuleDraft(rule, edited)

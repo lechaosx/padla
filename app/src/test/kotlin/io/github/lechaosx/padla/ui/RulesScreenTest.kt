@@ -19,10 +19,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.espresso.Espresso
-import io.github.lechaosx.padla.Block
 import io.github.lechaosx.padla.CallerKind
 import io.github.lechaosx.padla.Interval
-import io.github.lechaosx.padla.Schedule
+import io.github.lechaosx.padla.Weekly
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CHECK
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CONFIG
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CONTACT_OF
@@ -90,7 +89,7 @@ class RulesScreenTest {
         compose.setContent { PadlaTheme { RuleScreen(config, draft, ScreenRenders.TUESDAY_EVENING, 0, CHECK, CONTACT_OF, { draft = draft.copy(rule = it) }, {}, {}, {}, { closed = true }) } }
     }
 
-    private val saturday = Schedule(listOf(Block(setOf(SATURDAY), listOf(Interval(LocalTime.of(10, 0), LocalTime.of(12, 0))))))
+    private val saturday = listOf(Weekly(setOf(SATURDAY), listOf(Interval(LocalTime.of(10, 0), LocalTime.of(12, 0)))))
 
     private fun closesAtOnce(start: RuleDraft, close: () -> Unit) {
         editing(start)

@@ -84,6 +84,7 @@ import io.github.lechaosx.padla.CallerRule
 import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.ContactNumber
+import io.github.lechaosx.padla.HourRule
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.insertionIndex
 import io.github.lechaosx.padla.moved
@@ -97,7 +98,7 @@ class RuleContact(val key: String, val name: String, val numbers: List<ContactNu
 
 /** Whether two numbers are one, compared as screening compares them without a SIM: in the network's country. */
 @Composable
-private fun rememberSameNumber(): (String, String) -> Boolean {
+internal fun rememberSameNumber(): (String, String) -> Boolean {
     val context = LocalContext.current
     return remember(context) {
         val country = context.getSystemService(TelephonyManager::class.java).networkCountryIso
@@ -198,7 +199,7 @@ private fun ruleEffect(rule: CallerRule): String = stringResource(
     stringResource(kindName(rule.kind)),
     when (rule.kind) {
         CallerKind.WORK -> stringResource(R.string.effect_work)
-        CallerKind.WORK_OWN_HOURS -> scheduleLabel(rule.hours)
+        CallerKind.WORK_OWN_HOURS -> weekLabel(rule.hours)
         CallerKind.PERSONAL -> stringResource(R.string.effect_personal)
         CallerKind.BLOCKED -> stringResource(R.string.effect_blocked)
     },
@@ -209,7 +210,7 @@ private val RAIL = 36.dp
 
 /** What the contacts say about [rules], or null until it is known for them or without access to contacts. */
 @Composable
-private fun rememberCheck(rules: List<CallerRule>, contactsRead: Int, checkOf: suspend (List<CallerRule>) -> RulesCheck?): RulesCheck? {
+internal fun rememberCheck(rules: List<CallerRule>, contactsRead: Int, checkOf: suspend (List<CallerRule>) -> RulesCheck?): RulesCheck? {
     val check by produceState<Pair<Any, RulesCheck?>?>(null, rules, contactsRead) { value = (rules to contactsRead) to checkOf(rules) }
     return check?.takeIf { it.first == (rules to contactsRead) }?.second
 }
@@ -249,7 +250,15 @@ fun RulesScreen(
     var shown by remember(config.rules) { mutableStateOf(config.rules) }
     var dragged by remember { mutableStateOf<Long?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
-    val check = rememberCheck(shown, contactsRead, checkOf)
+    // The rows' warnings follow the stored rules, and change only while nothing is dragged or touched, so that no row
+    // changes its height under the finger, also when a lookup of the contacts finishes.
+    val fresh = rememberCheck(config.rules, contactsRead, checkOf)
+    val touching = remember { mutableStateOf(false) }
+    var checked by remember { mutableStateOf<Pair<List<CallerRule>, RulesCheck>?>(null) }
+    LaunchedEffect(fresh, touching.value, dragged) {
+        if (fresh != null && !touching.value && dragged == null) checked = config.rules to fresh
+    }
+    val check = checked?.second
     // Keyed by the numbers alone, so that reordering the rules keeps the names of their contacts in place.
     val numbers = shown.mapNotNull { (it.callers as? Callers.Number)?.number }.toSet()
     val owners by produceState(emptyMap<String, RuleContact>(), numbers, contactsRead) {
@@ -307,7 +316,7 @@ fun RulesScreen(
         offset = 0f
     }
 
-    ScreenScaffold(stringResource(R.string.callers_title), onBack, state = list, snackbarHost = { SnackbarHost(snackbar) }) {
+    ScreenScaffold(stringResource(R.string.callers_title), onBack, state = list, snackbarHost = { SnackbarHost(snackbar) }, modifier = Modifier.touching(touching)) {
         item(key = "intro") {
             Text(
                 stringResource(R.string.callers_intro),
@@ -331,7 +340,7 @@ fun RulesScreen(
                 detail = detail,
                 lifted = lifted,
                 missing = missing(rule.callers, contactLabels, check),
-                shadow = check?.let { shadowText(it.shadows[index], shown, it) },
+                shadow = checked?.let { (rules, check) -> rules.indexOfFirst { it.id == rule.id }.takeIf { it >= 0 }?.let { shadowText(check.shadows[it], rules, check) } },
                 now = now,
                 swipe = swipe,
                 onSwiped = { onDelete(rule.id) },
@@ -542,7 +551,7 @@ private fun RuleRow(
                             modifier = Modifier.padding(top = 2.dp),
                         )
                         val span = when {
-                            pending && rule.until != null -> spanText(rule.from, rule.until, now)
+                            pending && rule.until != null -> spanLine(rule.from, rule.until, now)
                             pending -> stringResource(R.string.span_from, moment(rule.from, now))
                             rule.until != null -> stringResource(R.string.status_until, moment(rule.until, now))
                             else -> null
@@ -749,10 +758,16 @@ fun RuleScreen(
         Callers.Unknown -> stringResource(R.string.source_unknown)
     }
     val title = (rule.callers as? Callers.Label)?.title ?: contact?.name ?: ruleName(rule.callers, check)
+    val problem = when {
+        !validSpan(rule.from, rule.until, now) -> stringResource(R.string.span_invalid)
+        else -> missing(rule.callers, null, check) ?: shadow
+    }
+    val outcome = LocalContext.current.callerOutcome(title, rule, index, rules.size, draft.new, problem, now)
     ScreenScaffold(
         title,
         ::close,
         closes = true,
+        bottomBar = { OutcomeBar(outcome) },
         actions = {
             if (number != null && contact == null) {
                 IconButton({ editing = true }) { Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.edit_number)) }
@@ -788,13 +803,8 @@ fun RuleScreen(
     ) {
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
-                Text(
-                    stringResource(if (draft.new) R.string.rule_new_position else R.string.rule_position, index + 1, rules.size),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 if (source != null && (contact?.numbers?.size ?: 0) < 2) {
-                    Row(Modifier.padding(top = 4.dp)) {
+                    Row {
                         Icon(painterResource(sourceGlyph(rule.callers)), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 1.dp, end = 8.dp).size(20.dp))
                         Column {
                             Text(source, style = MaterialTheme.typography.bodyLarge)
@@ -809,8 +819,6 @@ fun RuleScreen(
                         }
                     }
                 }
-                missing(rule.callers, null, check)?.let { Warning(it) }
-                if (shadow != null) Warning(shadow)
             }
         }
         if (contact != null && contact.numbers.size > 1) {
@@ -882,12 +890,12 @@ fun RuleScreen(
         if (rule.kind == CallerKind.WORK_OWN_HOURS) {
             item {
                 Entry(stringResource(R.string.own_hours), { onHours(title) }) {
-                    WeekChart(rule.hours, modifier = Modifier.padding(top = 10.dp))
+                    WeekChart(rule.hours.map { HourRule(it) }, LocalDateTime.now(), Modifier.padding(top = 10.dp))
                 }
             }
         }
         item {
-            WhenSection(rule.from, rule.until, now, config.hours, open = true) { from, until -> onChange(rule.copy(from = from, until = until)) }
+            WhenSection(rule.from, rule.until, now, rulePresets(now), open = true) { from, until -> onChange(rule.copy(from = from, until = until)) }
         }
     }
     if (number != null && editing) {
@@ -912,6 +920,8 @@ fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
 @Composable
 fun NumberDialog(title: String, initial: String, onDismiss: () -> Unit, allowEmpty: Boolean = false, onConfirm: (String) -> Unit) {
     var number by rememberSaveable { mutableStateOf(initial) }
+    // Something typed without a digit is no number.
+    val wrong = number.isNotBlank() && number.none { it.isDigit() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -922,11 +932,14 @@ fun NumberDialog(title: String, initial: String, onDismiss: () -> Unit, allowEmp
                 label = { Text(stringResource(R.string.number_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                isError = wrong,
+                // Always there, so the error takes the help's place and nothing moves.
+                supportingText = { Text(stringResource(if (wrong) R.string.number_wrong else R.string.number_help)) },
                 modifier = Modifier.fillMaxWidth(),
             )
         },
         confirmButton = {
-            TextButton({ onConfirm(number.trim()) }, enabled = allowEmpty || number.isNotBlank()) { Text(stringResource(android.R.string.ok)) }
+            TextButton({ onConfirm(number.trim()) }, enabled = !wrong && (allowEmpty || number.isNotBlank())) { Text(stringResource(android.R.string.ok)) }
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     )

@@ -281,6 +281,7 @@ private fun NameDialog(initial: String, onDismiss: () -> Unit, onConfirm: (Strin
                 value = name,
                 onValueChange = { name = it },
                 label = { Text(stringResource(R.string.sim_name_label)) },
+                supportingText = { Text(stringResource(R.string.sim_name_help)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )

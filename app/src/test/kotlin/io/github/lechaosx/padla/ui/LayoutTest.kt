@@ -1,0 +1,108 @@
+package io.github.lechaosx.padla.ui
+
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import io.github.lechaosx.padla.Config
+import io.github.lechaosx.padla.Once
+import io.github.lechaosx.padla.Weekly
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CHECK
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CONFIG
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CONTACT_OF
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.HOURS
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.LABELS
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.MANY_RULES
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.TUESDAY_MORNING
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config as Robolectric
+
+/** Messages never move the controls being used, and the large title collapses only while the content can scroll. */
+@RunWith(RobolectricTestRunner::class)
+// SDK 36 needs JDK internals that the test JVM does not open.
+@Robolectric(sdk = [35], qualifiers = "w411dp-h914dp-xxhdpi")
+class LayoutTest {
+    @get:org.junit.Rule
+    val compose = createComposeRule()
+
+    private fun y(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+
+    @Test
+    fun `an exception's controls stay in place when its outcome turns into a warning`() {
+        var draft by mutableStateOf(CONFIG.newOnceDraft(TUESDAY_MORNING))
+        compose.setContent { PadlaTheme { HourRuleScreen(CONFIG, draft, TUESDAY_MORNING, {}, {}, {}, {}) } }
+        val before = listOf(y("Effect"), y("When"), y("Whole days"))
+
+        draft = draft.copy(rule = draft.rule.copy(`when` = (draft.rule.`when` as Once).let { it.copy(until = it.from) }))
+        compose.waitForIdle()
+
+        compose.onNodeWithText("The end must come after the start and after now.", substring = true).assertExists()
+        assertEquals(before, listOf(y("Effect"), y("When"), y("Whole days")))
+    }
+
+    @Test
+    fun `working days' controls stay in place when their outcome turns into a warning`() {
+        var draft by mutableStateOf(HOURS.hourDraft(HOURS.hours[7], TUESDAY_MORNING))
+        compose.setContent { PadlaTheme { HourRuleScreen(HOURS, draft, TUESDAY_MORNING, {}, {}, {}, {}) } }
+        val before = listOf(y("Days"), y("Hours"), y("Add hours"))
+
+        draft = draft.copy(rule = draft.rule.copy(`when` = (draft.rule.`when` as Weekly).copy(days = emptySet())))
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Choose at least one day.", substring = true).assertExists()
+        assertEquals(before, listOf(y("Days"), y("Hours"), y("Add hours")))
+    }
+
+    private fun dragUp() {
+        compose.onRoot().performTouchInput { swipeUp(startY = centerY, endY = centerY - 400f) }
+    }
+
+    @Test
+    fun `short lists keep the title expanded and stay in place when dragged`() {
+        compose.setContent {
+            PadlaTheme { WorkingHoursScreen(Config(), TUESDAY_MORNING, {}, remember { SnackbarHostState() }, {}, {}, {}, {}) }
+        }
+        val before = y("The first rule that covers a moment decides.")
+
+        dragUp()
+        compose.waitForIdle()
+
+        assertEquals(before, y("The first rule that covers a moment decides."))
+    }
+
+    @Test
+    fun `a short list of callers stays in place when dragged`() {
+        compose.setContent {
+            PadlaTheme { RulesScreen(CONFIG.copy(rules = CONFIG.rules.take(1)), TUESDAY_MORNING, LABELS, 0, CHECK, {}, CONTACT_OF, remember { SnackbarHostState() }, {}, {}, {}, {}, {}) }
+        }
+        val before = y("The first rule that matches a caller decides.")
+
+        dragUp()
+        compose.waitForIdle()
+
+        assertEquals(before, y("The first rule that matches a caller decides."))
+    }
+
+    @Test
+    fun `long lists scroll and collapse the title when dragged`() {
+        compose.setContent {
+            PadlaTheme { RulesScreen(CONFIG.copy(rules = MANY_RULES), TUESDAY_MORNING, LABELS, 0, CHECK, {}, CONTACT_OF, remember { SnackbarHostState() }, {}, {}, {}, {}, {}) }
+        }
+        val before = y("+420 777 000 105")
+
+        dragUp()
+        compose.waitForIdle()
+
+        assertTrue(y("+420 777 000 105") < before)
+    }
+}

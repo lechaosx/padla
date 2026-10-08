@@ -10,9 +10,15 @@ also while it is out of the phone, and asks for the role of a new card on the
 main screen and with a notification. It shows each card's number, which the
 user can enter when Android does not know it, and the user can name a card.
 
-Padla rejects work calls outside the weekly working hours set in the app.
-Working hours are sets of days that share time intervals, so a day can have
-several intervals with pauses between them.
+Padla rejects work calls outside the working hours set in the app. Working
+hours are one ordered list of hour rules, like the caller rules: the first rule
+that covers a moment says whether work calls ring then, and at any other time
+they are rejected. Working days apply on a set of days during one or more
+intervals, when work calls ring, so a week with a lunch pause is one rule. An
+exception makes the user available or unavailable from one moment until another,
+such as for half an hour or a vacation; a new one goes to the top of the list.
+The working days make the plan, Work or Clocked out, and where exceptions differ
+from it the state is Break or Overtime.
 
 One ordered list of rules says who a caller is: a work caller who follows the
 working hours or their own hours, a personal caller who always rings, or a
@@ -29,16 +35,19 @@ keep from ever deciding is marked.
 
 The main screen, a status notification, and a Quick Settings tile show the
 current state (Work, Break, Clocked out, or Overtime; in Czech Práce, Pauzička,
-Padla, or Přesčas) and can stop or allow work calls until the working hours next
-change. The main screen also plans overrides: available or unavailable from one
-moment until another, such as for half an hour or a vacation. Overrides may
-nest, and the shortest one covering a moment decides. The main screen lists
-them on a two-week timeline, warns about one that never applies, and a swipe
-deletes one with a chance to undo. Ended overrides and rules disappear by
+Padla, or Přesčas) and can stop or allow work calls until the plan next
+changes, with an exception on top. The main screen shows today's timeline under
+the state. On the Working hours screen, a week chart of the coming days with the
+exceptions hatched in heads the list, where rules are added and edited in an
+editor, reordered by dragging, and deleted by a swipe with a chance to undo. An
+exception's presets suit its effect, and a warning marks a rule that never
+applies or changes nothing. The main screen previews the working hours with the
+same week chart and a line on the exceptions, and the callers by what they get:
+who always rings, who follows the working hours or their own, and who never
+rings. Ended exceptions and caller rules disappear by
 themselves. The switch beside the state on the main screen turns Padla on and
-off. The tile is lit while work calls are rejected. The main screen also shows
-today's working time, and the working hours and the own hours of rules are
-edited on a screen that shows the resulting week. Tapping the tile while Padla
+off. The tile is lit while work calls are rejected. The own hours of caller
+rules are edited on a screen that shows the resulting week. Tapping the tile while Padla
 is off switches it on, and a long press opens the app. When work calls ring
 again, a notification lists the calls rejected since the last one. Padla keeps
 the rejected calls of the last 30 days, grouped by the stretches of work, break,

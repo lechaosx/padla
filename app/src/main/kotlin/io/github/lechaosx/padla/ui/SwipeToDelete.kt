@@ -1,5 +1,10 @@
 package io.github.lechaosx.padla.ui
 
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.MutableState
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
 import androidx.compose.foundation.gestures.AnchoredDraggableState
@@ -39,6 +44,21 @@ import io.github.lechaosx.padla.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
+
+/**
+ * Sets [touching] while a finger is on this element, seen before anything inside handles it, so that what it shows can
+ * wait to change until it is let go.
+ */
+fun Modifier.touching(touching: MutableState<Boolean>): Modifier = pointerInput(touching) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        touching.value = true
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+        } while (event.changes.any { it.pressed })
+        touching.value = false
+    }
+}
 
 /** A row's swipe either way, so that it suits either hand, which deletes the row. */
 @Stable

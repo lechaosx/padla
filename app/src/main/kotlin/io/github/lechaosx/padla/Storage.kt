@@ -17,10 +17,10 @@ import java.io.OutputStream
 data class Config(
     val sims: List<SimCard> = emptyList(),
     val enabled: Boolean = false,
-    val hours: Schedule = Schedule.DEFAULT,
-    val overrides: List<Override> = emptyList(),
+    /** The hour rules in the order that decides between them; at any time none covers, work calls are rejected. */
+    val hours: List<HourRule> = listOf(HourRule(TEN_TO_THREE, id = 1)),
     val rules: List<CallerRule> = emptyList(),
-    val nextId: Long = 1,
+    val nextId: Long = 2,
 )
 
 @Serializable

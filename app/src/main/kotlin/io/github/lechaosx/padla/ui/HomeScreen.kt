@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +30,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
@@ -43,7 +43,6 @@ import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -59,6 +58,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -70,26 +70,25 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -103,34 +102,36 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.navigation3.runtime.NavKey
+import io.github.lechaosx.padla.CallerKind
 import io.github.lechaosx.padla.CallerRule
+import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.Duty
 import io.github.lechaosx.padla.GlobalState
-import io.github.lechaosx.padla.MINUTES_PER_DAY
+import io.github.lechaosx.padla.Journal
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.Readiness
-import io.github.lechaosx.padla.Journal
 import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.Sim
 import io.github.lechaosx.padla.SimCard
 import io.github.lechaosx.padla.SimCards
-import io.github.lechaosx.padla.canToggle
-import io.github.lechaosx.padla.covers
+import io.github.lechaosx.padla.dayPlan
 import io.github.lechaosx.padla.dutyName
 import io.github.lechaosx.padla.fateChange
 import io.github.lechaosx.padla.globalState
-import io.github.lechaosx.padla.noWorkSimReason
+import io.github.lechaosx.padla.inactiveSummary
+import io.github.lechaosx.padla.inactiveText
+import io.github.lechaosx.padla.outcomes
 import io.github.lechaosx.padla.recent
 import io.github.lechaosx.padla.ringing
 import io.github.lechaosx.padla.simCards
 import io.github.lechaosx.padla.simName
 import io.github.lechaosx.padla.slotName
+import io.github.lechaosx.padla.toggleAction
+import io.github.lechaosx.padla.untilSwitchedBack
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -154,8 +155,10 @@ fun HomeScreen(
     onNotificationSettings: () -> Unit,
     onAppSettings: () -> Unit,
     snackbar: SnackbarHostState,
-    onDeleteOverride: (id: Long) -> Unit,
     navigate: (NavKey) -> Unit,
+    contactsRead: Int = 0,
+    checkOf: suspend (List<CallerRule>) -> RulesCheck? = { null },
+    contactOf: suspend (Callers) -> RuleContact? = { null },
 ) {
     // Undo belongs to this screen; once the user leaves it, the deletion stands.
     DisposableEffect(snackbar) { onDispose { snackbar.currentSnackbarData?.dismiss() } }
@@ -195,14 +198,7 @@ fun HomeScreen(
                 // They may have been in view already, so they light up to show where to choose.
                 simsLit = true
                 try {
-                    if (ValueAnimator.areAnimatorsEnabled()) {
-                        simsEmphasis.animateTo(1f, tween(250))
-                        simsEmphasis.animateTo(0f, tween(900, delayMillis = 600))
-                    } else {
-                        simsEmphasis.snapTo(1f)
-                        delay(1500)
-                        simsEmphasis.snapTo(0f)
-                    }
+                    simsEmphasis.lightUp()
                 } finally {
                     simsLit = false
                 }
@@ -222,35 +218,11 @@ fun HomeScreen(
                         state = state,
                         now = now,
                         readiness = readiness,
-                        noWorkSim = if (config.enabled && readiness.withoutWorkSim) LocalResources.current.noWorkSimReason(cards) else null,
+                        inactive = LocalResources.current.inactiveText(config.enabled, readiness, cards),
                         onEnabled = { enabled -> update { it.copy(enabled = enabled) } },
                         onToggle = onToggle,
-                        onPlan = { navigate(OverrideEditor) },
                         onSimRoles = onSimRoles,
                     )
-                }
-                val covers = config.overrides.covers(now)
-                val current = config.overrides.indices.filter { config.overrides[it].until > now }.sortedBy { config.overrides[it].from }
-                if (current.isNotEmpty()) {
-                    item {
-                        Column(Modifier.padding(horizontal = 20.dp).padding(top = 28.dp, bottom = 4.dp)) {
-                            Text(stringResource(R.string.overrides_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-                            OverrideTimeline(config.overrides, covers, now, Modifier.padding(top = 12.dp))
-                        }
-                    }
-                    items(current, key = { config.overrides[it].id }) { index ->
-                        val delete = stringResource(R.string.delete)
-                        OverrideRow(
-                            config.overrides,
-                            index,
-                            covers[index],
-                            now,
-                            onDelete = { onDeleteOverride(config.overrides[index].id) },
-                            Modifier
-                                .animateItem(fadeOutSpec = null)
-                                .semantics { customActions = listOf(CustomAccessibilityAction(delete) { onDeleteOverride(config.overrides[index].id); true }) },
-                        )
-                    }
                 }
                 if (showSetup) {
                     item {
@@ -271,17 +243,25 @@ fun HomeScreen(
                 }
                 item {
                     Entry(stringResource(R.string.hours_title), { navigate(Hours()) }) {
-                        WeekChart(config.hours, modifier = Modifier.padding(top = 10.dp))
+                        // One line whatever it says, so that the toggle moves nothing below it.
+                        Text(
+                            hoursLine(config, now),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        WeekChart(config.hours, now, Modifier.padding(top = 10.dp))
                     }
                 }
-                item { HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant) }
                 item {
-                    Entry(stringResource(R.string.callers_title), { navigate(Rules) }) { RulesPreview(config.rules) }
+                    Entry(stringResource(R.string.callers_title), { navigate(Rules) }) { CallersPreview(config.rules, now, contactsRead, checkOf, contactOf) }
                 }
                 item {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 28.dp),
+                        // The button is taller than the heading, so the heading sits as far below the section above as others.
+                        modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp),
                     ) {
                         Text(
                             stringResource(R.string.journal_title),
@@ -341,8 +321,8 @@ private fun SimCards(
     lit: Boolean,
     emphasis: () -> Float,
 ) {
-    Column(Modifier.padding(top = 16.dp).semantics { simCardsLit = lit }) {
-        HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    // Call rows end in 12dp of their own, so with the heading's 18dp the gap matches the other sections' 36dp.
+    Column(Modifier.padding(top = 6.dp).semantics { simCardsLit = lit }) {
         Text(
             stringResource(R.string.sims_title),
             style = MaterialTheme.typography.titleLarge,
@@ -403,10 +383,9 @@ private fun Hero(
     state: GlobalState,
     now: LocalDateTime,
     readiness: Readiness,
-    noWorkSim: String?,
+    inactive: String,
     onEnabled: (Boolean) -> Unit,
     onToggle: (seen: Duty) -> Unit,
-    onPlan: () -> Unit,
     onSimRoles: (() -> Unit)?,
 ) {
     val colors = LocalPadlaColors.current.of(state.duty)
@@ -418,9 +397,8 @@ private fun Hero(
             .padding(WindowInsets.statusBars.asPaddingValues())
             .padding(start = 24.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
     ) {
-        val canEnable = readiness == Readiness.READY
-        val switchEnabled = config.enabled || canEnable
-        val attention = !config.enabled && canEnable
+        // Live while Padla cannot screen calls, so the user decides whether it starts by itself once it can.
+        val attention = !config.enabled && readiness == Readiness.READY
         val accent = LocalPadlaColors.current.work
         val glow = if (attention) pulse() else null
         val padla = stringResource(R.string.app_name)
@@ -432,13 +410,7 @@ private fun Hero(
                 Text(
                     stringResource(
                         R.string.state_name,
-                        stringResource(
-                            when {
-                                noWorkSim != null -> R.string.status_no_work_sim
-                                config.enabled && readiness != Readiness.READY -> R.string.status_not_screening
-                                else -> dutyName(state.duty)
-                            },
-                        ),
+                        stringResource(dutyName(state.duty)),
                     ),
                     style = StateNameStyle,
                     color = content,
@@ -450,7 +422,6 @@ private fun Hero(
             Switch(
                 checked = config.enabled,
                 onCheckedChange = onEnabled,
-                enabled = switchEnabled,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = colors.container,
                     checkedTrackColor = content,
@@ -458,9 +429,6 @@ private fun Hero(
                     uncheckedThumbColor = content.copy(alpha = 0.7f),
                     uncheckedTrackColor = Color.Transparent,
                     uncheckedBorderColor = content.copy(alpha = 0.7f),
-                    disabledUncheckedThumbColor = content.copy(alpha = 0.3f),
-                    disabledUncheckedTrackColor = Color.Transparent,
-                    disabledUncheckedBorderColor = content.copy(alpha = 0.3f),
                 ),
                 modifier = Modifier
                     .padding(start = 12.dp)
@@ -485,24 +453,26 @@ private fun Hero(
         }
         val fateUntil = config.fateChange(now)
         val fate = when {
-            noWorkSim != null -> noWorkSim
-            state.duty == Duty.INACTIVE -> stringResource(R.string.status_inactive_summary)
+            state.duty == Duty.INACTIVE -> stringResource(inactiveSummary(config.enabled, readiness))
+            config.untilSwitchedBack(now, fateUntil) -> stringResource(if (state.duty.ringing) R.string.notification_ringing_switch else R.string.notification_rejected_switch)
             fateUntil == null -> stringResource(if (state.duty.ringing) R.string.notification_ringing else R.string.notification_rejected)
             else -> stringResource(if (state.duty.ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil, now))
         }
         val context = when {
-            noWorkSim != null -> null
             state.duty == Duty.WORK || state.duty == Duty.BREAK -> stringResource(R.string.duty_work_summary)
             state.duty == Duty.OFF || state.duty == Duty.OVERTIME -> stringResource(R.string.duty_off_summary)
-            readiness == Readiness.SETUP -> stringResource(R.string.inactive_setup)
-            readiness == Readiness.NO_SIM -> stringResource(R.string.inactive_no_sim)
-            readiness == Readiness.NO_WORK_SIM -> stringResource(R.string.inactive_no_work_sim)
-            else -> stringResource(R.string.master_summary)
+            else -> inactive
         }
         val type = MaterialTheme.typography
         // Room for the tallest fate, with its time on any weekday, and the tallest context of the states that follow the
         // working hours, measured at this width, keeps the button and the day in place across those states.
-        val fates = listOf(R.string.notification_ringing, R.string.notification_rejected, R.string.status_inactive_summary).map { stringResource(it) } +
+        val fates = listOf(
+            R.string.notification_ringing,
+            R.string.notification_rejected,
+            R.string.notification_ringing_switch,
+            R.string.notification_rejected_switch,
+            R.string.status_inactive_summary,
+        ).map { stringResource(it) } +
             (0L..6L).map { moment(WIDEST_MOMENT.plusDays(it), WIDEST_MOMENT.minusDays(1)) }.flatMap {
                 listOf(stringResource(R.string.notification_ringing_until, it), stringResource(R.string.notification_rejected_until, it))
             }
@@ -519,16 +489,11 @@ private fun Hero(
             val steady = state.duty != Duty.INACTIVE || onSimRoles != null
             Column(Modifier.heightIn(min = if (steady) with(density) { (reserve + 8.dp.roundToPx() + 2.dp.roundToPx()).toDp() } else 0.dp)) {
                 Text(fate, style = type.titleMedium, color = content, modifier = Modifier.padding(top = 8.dp))
-                if (context != null) Text(context, style = type.bodyMedium, color = content.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp))
+                Text(context, style = type.bodyMedium, color = content.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp))
             }
         }
 
-        val action = when (state.duty) {
-            Duty.INACTIVE -> null
-            Duty.WORK -> R.string.override_break
-            Duty.OFF -> R.string.override_overtime
-            Duty.BREAK, Duty.OVERTIME -> R.string.override_cancel
-        }?.takeIf { config.canToggle(state.duty, now) }
+        val action = toggleAction(config, state.duty, now)
         if (onSimRoles != null) {
             Button(
                 onClick = onSimRoles,
@@ -539,36 +504,28 @@ private fun Hero(
                 Text(stringResource(R.string.choose_sim_roles), style = MaterialTheme.typography.titleMedium)
             }
         }
-        if (state.duty != Duty.INACTIVE) {
-            FlowRow(itemVerticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 20.dp)) {
-                if (action != null) {
-                    Button(
-                        onClick = { onToggle(state.duty) },
-                        colors = ButtonDefaults.buttonColors(containerColor = content, contentColor = colors.container),
-                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-                    ) {
-                        Text(stringResource(action), style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-                TextButton(onPlan, colors = ButtonDefaults.textButtonColors(contentColor = content)) {
-                    Text(stringResource(R.string.override_plan), style = MaterialTheme.typography.titleMedium)
-                }
+        if (action != null) {
+            Button(
+                onClick = { onToggle(state.duty) },
+                colors = ButtonDefaults.buttonColors(containerColor = content, contentColor = colors.container),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
+                modifier = Modifier.padding(top = 20.dp),
+            ) {
+                Text(stringResource(action), style = MaterialTheme.typography.titleMedium)
             }
         }
         if (state.duty != Duty.INACTIVE) {
-            val minute = now.hour * 60 + now.minute
-            val override = state.takeIf { it.duty == Duty.BREAK || it.duty == Duty.OVERTIME }?.until?.let { until ->
-                minute to (minute + Duration.between(now, until).toMinutes().toInt()).coerceAtMost(MINUTES_PER_DAY)
-            }
+            val today = config.dayPlan(now.toLocalDate())
             DayBar(
-                spans = config.hours.workedMinutes(now.toLocalDate()),
-                color = content,
+                today,
                 track = content.copy(alpha = 0.16f),
-                now = minute,
+                worked = content,
+                height = 16.dp,
+                now = now.hour * 60 + now.minute,
+                marker = content,
                 gap = colors.container,
-                description = dayLabel(config.hours, now.dayOfWeek),
-                override = override,
                 axis = content.copy(alpha = 0.75f),
+                description = planLabel(today),
                 modifier = Modifier.padding(top = 28.dp, end = 8.dp),
             )
         }
@@ -620,17 +577,88 @@ fun MarkRow(leading: @Composable () -> Unit, modifier: Modifier = Modifier, trai
     }
 }
 
-/** How many rules there are, and the kind of each in the order Padla checks them. */
+/**
+ * How many rules there are, and what they add up to as of [now]: for each kind of caller, the callers of the rules that
+ * can decide, named as the list of rules names them, with the contacts as read [contactsRead].
+ */
 @Composable
-private fun RulesPreview(rules: List<CallerRule>) {
+private fun CallersPreview(
+    rules: List<CallerRule>,
+    now: LocalDateTime,
+    contactsRead: Int,
+    checkOf: suspend (List<CallerRule>) -> RulesCheck?,
+    contactOf: suspend (Callers) -> RuleContact?,
+) {
     Text(
         if (rules.isEmpty()) stringResource(R.string.callers_none) else LocalResources.current.getQuantityString(R.plurals.rules_count, rules.size, rules.size),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    if (rules.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 10.dp)) {
-            rules.forEach { KindMark(it.kind, 20.dp) }
+    val check = rememberCheck(rules, contactsRead, checkOf)
+    val numbers = rules.mapNotNull { (it.callers as? Callers.Number)?.number }.toSet()
+    val owners by produceState(emptyMap<String, RuleContact>(), numbers, contactsRead) {
+        value = numbers.mapNotNull { number -> contactOf(Callers.Number(number))?.let { number to it } }.toMap()
+    }
+    val sameNumber = rememberSameNumber()
+    val groups = outcomes(rules, check?.shadows, now)
+    if (groups.isEmpty()) return
+    val labels = groups.map { (kind, _) -> stringResource(outcomeName(kind)) }
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.bodyMedium
+    val labelWidth = with(LocalDensity.current) { labels.maxOf { measurer.measure(it, style).size.width }.toDp() }
+    Column(Modifier.padding(top = 6.dp)) {
+        groups.zip(labels).forEach { (group, label) ->
+            val (kind, kindRules) = group
+            val names = kindRules.map { rule ->
+                val number = (rule.callers as? Callers.Number)?.number
+                val owner = number?.let { owners[it] }
+                val name = when {
+                    owner != null -> owner.numbers.find { sameNumber(it.number, number) }?.let { stringResource(R.string.contact_with_type, owner.name, it.type) } ?: owner.name
+                    rule.callers is Callers.Label -> rule.callers.title
+                    else -> ruleName(rule.callers, check)
+                }
+                rule.until?.let { stringResource(R.string.name_until, name, moment(it, now)) } ?: name
+            }
+            val spoken = "$label: ${names.joinToString()}"
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 6.dp).clearAndSetSemantics { contentDescription = spoken },
+            ) {
+                KindMark(kind, 20.dp)
+                Text(label, style = style, maxLines = 1, modifier = Modifier.padding(start = 10.dp).width(labelWidth))
+                FittedNames(names, style, Modifier.weight(1f).padding(start = 12.dp))
+            }
+        }
+    }
+}
+
+/** What callers of [kind] get, from the user's point of view. */
+private fun outcomeName(kind: CallerKind) = when (kind) {
+    CallerKind.PERSONAL -> R.string.outcome_personal
+    CallerKind.WORK -> R.string.outcome_work
+    CallerKind.WORK_OWN_HOURS -> R.string.outcome_own_hours
+    CallerKind.BLOCKED -> R.string.outcome_blocked
+}
+
+/** As many of [names] as fit one line, then how many more there are. */
+@Composable
+private fun FittedNames(names: List<String>, style: TextStyle, modifier: Modifier) {
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    BoxWithConstraints(modifier) {
+        val measurer = rememberTextMeasurer()
+        val width = constraints.maxWidth
+        fun more(shown: Int) = if (shown < names.size) " +${names.size - shown}" else ""
+        val shown = (names.size downTo 1).firstOrNull { count ->
+            measurer.measure(names.take(count).joinToString(", ") + more(count), style, maxLines = 1, constraints = Constraints(maxWidth = Int.MAX_VALUE)).size.width <= width
+        }
+        if (shown != null) {
+            Text(names.take(shown).joinToString(", ") + more(shown), style = style, color = color, maxLines = 1)
+        } else {
+            // Not even the first name fits whole, so it gives way to the count.
+            Row {
+                Text(names.first(), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (names.size > 1) Text(more(1), style = style, color = color, maxLines = 1)
+            }
         }
     }
 }

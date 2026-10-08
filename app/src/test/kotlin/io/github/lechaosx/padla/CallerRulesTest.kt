@@ -147,4 +147,32 @@ class CallerRulesTest {
         assertEquals(4, rules.insertionIndex(tonight(family)))
         assertEquals(0, rules.insertionIndex(tonight(boss)))
     }
+
+    @Test
+    fun `what the rules add up to groups the callers by kind in list order, without rules that never decide or have not started`() {
+        val now = at(SATURDAY, "12:00")
+        val rules = listOf(
+            CallerRule(boss, CallerKind.PERSONAL, id = 1),
+            CallerRule(clients, CallerKind.WORK, id = 2),
+            CallerRule(jana, CallerKind.PERSONAL, until = at(SATURDAY, "21:00"), id = 3),
+            CallerRule(family, CallerKind.BLOCKED, from = at(SATURDAY, "18:00"), id = 4),
+            CallerRule(stranger, CallerKind.WORK_OWN_HOURS, id = 5),
+            CallerRule(gone, CallerKind.WORK, id = 6),
+            CallerRule(Callers.Unknown, CallerKind.BLOCKED, id = 7),
+        )
+        val unreachable = listOf(null, null, null, null, null, 1, null)
+
+        assertEquals(
+            listOf(
+                CallerKind.PERSONAL to listOf(rules[0], rules[2]),
+                CallerKind.WORK to listOf(rules[1]),
+                CallerKind.WORK_OWN_HOURS to listOf(rules[4]),
+                CallerKind.BLOCKED to listOf(rules[6]),
+            ),
+            outcomes(rules, unreachable, now),
+        )
+        // Until the contacts are read, no rule counts as never deciding.
+        assertEquals(listOf(rules[1], rules[5]), outcomes(rules, null, now).toMap()[CallerKind.WORK])
+        assertEquals(emptyList<Pair<CallerKind, List<CallerRule>>>(), outcomes(emptyList(), emptyList(), now))
+    }
 }

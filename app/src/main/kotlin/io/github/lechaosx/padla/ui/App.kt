@@ -35,7 +35,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
@@ -47,7 +46,6 @@ import io.github.lechaosx.padla.CallerRule
 import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.Journal
-import io.github.lechaosx.padla.Override
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.ScreenedCall
 import io.github.lechaosx.padla.Setup
@@ -62,7 +60,6 @@ import io.github.lechaosx.padla.toggle
 import io.github.lechaosx.padla.unreachable
 import io.github.lechaosx.padla.updateConfig
 import io.github.lechaosx.padla.withCalls
-import io.github.lechaosx.padla.withNewOverride
 import io.github.lechaosx.padla.withoutCalls
 import io.github.lechaosx.padla.withSeen
 import kotlinx.coroutines.Dispatchers
@@ -88,9 +85,9 @@ data object Rules : NavKey
 @Serializable
 data object RuleEditor : NavKey
 
-/** A new override. */
+/** The hour rule being edited. */
 @Serializable
-data object OverrideEditor : NavKey
+data object HourRuleEditor : NavKey
 
 @Serializable
 data class SimDetail(val subId: Int) : NavKey
@@ -108,6 +105,7 @@ private fun Context.contactLabels(): List<String>? {
 }
 
 internal val DraftSaver = Saver<RuleDraft?, String>({ it?.let(Json::encodeToString) }, { Json.decodeFromString(it) })
+private val HourDraftSaver = Saver<HourDraft?, String>({ it?.let(Json::encodeToString) }, { Json.decodeFromString(it) })
 
 @Composable
 fun PadlaApp() {
@@ -120,7 +118,7 @@ fun PadlaApp() {
     }
 
     var now by remember { mutableStateOf(LocalDateTime.now()) }
-    // Schedule transitions fall on whole minutes.
+    // The rules change what work calls do on whole minutes.
     LaunchedEffect(Unit) {
         while (true) {
             delay(60_000 - System.currentTimeMillis() % 60_000)
@@ -208,6 +206,10 @@ fun PadlaApp() {
         backStack.add(RuleEditor)
     }
     fun addRule(rule: CallerRule) = edit(RuleDraft(rule, rule))
+    // The hour rule editor keeps its draft beside the back stack like the caller rule editor.
+    var hourDraft by rememberSaveable(stateSaver = HourDraftSaver) { mutableStateOf<HourDraft?>(null) }
+    // A new hour rule that the Working hours screen scrolls to and lights up once it is stored.
+    var revealHourRule by rememberSaveable { mutableStateOf<Long?>(null) }
     val pickContact = rememberLauncherForActivityResult(StartActivityForResult()) { result ->
         val uri = result.data?.data ?: return@rememberLauncherForActivityResult
         context.contentResolver.query(uri, arrayOf(Contacts.LOOKUP_KEY, Contacts.DISPLAY_NAME), null, null, null)?.use {
@@ -234,16 +236,28 @@ fun PadlaApp() {
             offerUndo(R.string.rule_deleted) { context.updateConfig { it.withRestoredRule(rule) } }
         }
     }
-    fun deleteOverride(id: Long) {
+    fun deleteHourRule(id: Long) {
         scope.launch {
-            var deleted: Override? = null
+            var deleted: DeletedHourRule? = null
             context.updateConfig {
-                val (without, override) = it.withoutOverride(id)
-                deleted = override
+                val (without, rule) = it.withoutHourRule(id)
+                deleted = rule
                 without
             }
-            val override = deleted ?: return@launch
-            offerUndo(R.string.override_deleted) { context.updateConfig { it.withRestoredOverride(override) } }
+            val rule = deleted ?: return@launch
+            offerUndo(R.string.rule_deleted) { context.updateConfig { it.withRestoredHourRule(rule) } }
+        }
+    }
+    /** Stores [draft], and a new rule is shown where it went. */
+    fun saveHourDraft(draft: HourDraft) {
+        scope.launch {
+            var id: Long? = null
+            context.updateConfig {
+                val (saved, index) = it.withHourDraft(draft)
+                id = saved.hours[index].id
+                saved
+            }
+            if (draft.new) revealHourRule = id
         }
     }
     fun deleteCalls(calls: List<ScreenedCall>, message: Int) {
@@ -260,6 +274,17 @@ fun PadlaApp() {
 
     // The configuration loads within moments; showing a default one first would flash a wrong state.
     val loaded = config ?: return
+    /** Opens [draft] in the hour rule editor. */
+    fun editHours(draft: HourDraft) {
+        // A second tap before the editor opens would stack another one over it.
+        if (backStack.lastOrNull() == HourRuleEditor) return
+        now = LocalDateTime.now()
+        hourDraft = draft
+        backStack.add(HourRuleEditor)
+    }
+    fun editHourRule(id: Long) {
+        loaded.hours.find { it.id == id }?.let { editHours(loaded.hourDraft(it, LocalDateTime.now())) }
+    }
     NavDisplay(
         backStack = backStack,
         entryProvider = entryProvider {
@@ -288,19 +313,25 @@ fun PadlaApp() {
                         context.startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                     },
                     snackbar = snackbar,
-                    onDeleteOverride = ::deleteOverride,
-                    navigate = { key ->
-                        // A second tap before the dialog opens would stack another one over it.
-                        if (key != OverrideEditor || backStack.lastOrNull() != OverrideEditor) backStack.add(key)
-                    },
+                    navigate = { backStack.add(it) },
+                    contactsRead = contactsRead,
+                    checkOf = checkOf,
+                    contactOf = contactOf,
                 )
             }
-            entry<OverrideEditor> { key ->
-                OverrideScreen(
+            entry<HourRuleEditor> { key ->
+                val edited = hourDraft ?: return@entry
+                HourRuleScreen(
                     loaded,
+                    edited,
                     now,
-                    onAdd = { override ->
-                        update { it.withNewOverride(override) }
+                    onChange = { hourDraft = it },
+                    onSave = {
+                        saveHourDraft(edited)
+                        backStack.remove(key)
+                    },
+                    onDelete = {
+                        if (!edited.new) deleteHourRule(edited.initial.id)
                         backStack.remove(key)
                     },
                     onClose = { backStack.remove(key) },
@@ -309,20 +340,24 @@ fun PadlaApp() {
             entry<Hours> { key ->
                 if (key.rule != null) {
                     val rule = draft?.rule ?: return@entry
-                    HoursScreen(
+                    OwnHoursScreen(
                         title = key.rule,
-                        subtitle = stringResource(R.string.own_hours),
-                        schedule = rule.hours,
+                        hours = rule.hours,
                         onChange = { change -> draft = draft?.let { it.copy(rule = it.rule.copy(hours = change(it.rule.hours))) } },
                         onBack = { backStack.remove(key) },
                     )
                 } else {
-                    HoursScreen(
-                        title = stringResource(R.string.hours_title),
-                        subtitle = null,
-                        schedule = loaded.hours,
-                        onChange = { change -> update { it.copy(hours = change(it.hours)) } },
+                    WorkingHoursScreen(
+                        config = loaded,
+                        now = now,
+                        update = ::update,
+                        snackbar = snackbar,
+                        onRule = ::editHourRule,
+                        onNew = ::editHours,
+                        onDelete = ::deleteHourRule,
                         onBack = { backStack.remove(key) },
+                        reveal = revealHourRule,
+                        onRevealed = { revealHourRule = null },
                     )
                 }
             }

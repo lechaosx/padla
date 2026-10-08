@@ -14,7 +14,7 @@ for technical contracts.
 - **[Explicit]** Rejected calls stay in the call history as blocked calls.
 - **[Explicit]** Each SIM card has a role: Personal, Work, or Mixed. Padla
   leaves calls on a Personal SIM alone.
-- **[Explicit]** One working-hours schedule and one global state apply to work
+- **[Explicit]** One list of working hours and one global state apply to work
   calls on all Work and Mixed SIMs.
 - **[Explicit]** Padla remembers the role of each SIM card, so the role applies
   whenever that card is in the phone, whichever slot it is in.
@@ -42,8 +42,9 @@ for technical contracts.
   and the number after it.
 - **[Implicit]** A SIM card's role shows as a SIM card that is empty for
   Personal, full for Work, and half full for Mixed.
-- **[Explicit]** Padla can be switched on while a SIM card in the phone is Work
-  or Mixed and its setup is complete.
+- **[Explicit]** Padla can be switched on and off at any time. It screens calls
+  while it is on, its setup is complete, and a SIM card in the phone is Work or
+  Mixed.
 - **[Explicit]** Work calls outside working hours are rejected.
 - **[Explicit]** Calls from contacts are screened like any other call.
 - **[Explicit]** The user sets when they are available. Caller rules override
@@ -52,8 +53,9 @@ for technical contracts.
   intervals with pauses between them, one set of intervals can apply to several
   days, and any combination is easy to reach.
 - **[Explicit]** Editing the working hours never stacks one dialog on another.
-- **[Explicit]** Every block of working hours keeps at least one interval. Days
-  leave the schedule by deselecting them or deleting their block.
+- **[Explicit]** Every group of days with hours keeps at least one interval.
+  Days leave it by deselecting them, and working days leave the working hours
+  by deleting them.
 - **[Explicit]** A section that opens an editor looks the same on every screen:
   its heading and a preview, and the whole section opens it.
 - **[Explicit]** Rows and sections that open another screen show no chevron.
@@ -63,8 +65,8 @@ for technical contracts.
 - **[Implicit]** The numbered rows of the list of rules align their number,
   mark, name, and handle on the first line instead, where the line through the
   numbers runs, as warnings make some rows tall.
-- **[Implicit]** The working hours are a setting: they change as they are
-  edited, on a screen that shows the resulting week.
+- **[Implicit]** A caller's own hours are a setting of the rule's dialog: they
+  change as they are edited, on a screen that shows the resulting week.
 - **[Explicit]** A rule is created and edited in a full-screen dialog with a
   close button, a title, and Save, or Add for a new rule. Nothing is stored
   until the user confirms.
@@ -78,15 +80,13 @@ for technical contracts.
 - **[Explicit]** Screens other than a rule's dialog go back with a back arrow.
 - **[Explicit]** Week charts of hours show the same hour axis everywhere: on
   the main screen, on a rule, and in the editor.
-- **[Implicit]** Working hours are a weekly schedule in local wall-clock time.
-- **[Implicit]** Working hours are blocks that each apply a list of time
-  intervals to a set of weekdays. Working time is every moment that an interval
-  of any block covers.
+- **[Implicit]** Working hours are in local wall-clock time.
 - **[Implicit]** An interval that ends before its start continues into the next
   day.
 - **[Implicit]** An interval that ends at its start lasts 24 hours.
-- **[Implicit]** The own hours of a rule are a schedule of the same form as the
-  working hours.
+- **[Explicit]** A caller's own hours are groups of weekdays, each with its
+  intervals, and are edited with the same control of days and intervals as a
+  rule of working days, as they are the same thing.
 - **[Explicit]** One ordered list of caller rules applies on all Work and Mixed
   SIMs. Rules never apply on a Personal SIM and are never kept per SIM.
 - **[Explicit]** A rule applies to a contact, to a number the user types, to
@@ -174,7 +174,8 @@ for technical contracts.
   warning that names them.
 - **[Explicit]** The row for everyone else never shows that warning: rules
   that leave no one else are a valid setup.
-- **[Implicit]** A rule's own screen shows its position and its warning.
+- **[Implicit]** A rule's own screen shows its position and its warning in its
+  outcome bar.
 - **[Implicit]** Padla warns only where the rules and the current contacts
   decide it: a rule for the same callers as an earlier one, a label, a contact,
   or a contact's number below all contacts, a contact or its number below a
@@ -267,58 +268,229 @@ for technical contracts.
   rejected meanwhile.
 - **[Implicit]** Only the latest deletion of calls can be undone, and only until
   the user leaves the screen of rejected calls.
-- **[Explicit]** An override makes the user available or unavailable for work
-  calls from one moment until another. It changes only when the user can be
-  reached for work calls and never applies to one caller. Only work callers
-  without own hours follow it.
-- **[Explicit]** An override brings no state of its own: unavailable during
-  working hours is Break, and available outside them is Overtime.
-- **[Explicit]** Overrides may overlap. The shortest override covering a moment
-  decides, and of equally long ones the newer. An override inside a longer one
-  thus decides for its span, and the longer one goes on after it.
+- **[Explicit]** The working hours are one ordered list of hour rules, as the
+  caller rules are: the first rule that covers a moment decides whether work
+  calls ring then.
+- **[Explicit]** The list ends with a fixed row for any other time, when work
+  calls are rejected, as the row for everyone else ends the caller rules.
+- **[Explicit]** An hour rule is either working days (Pracovní dny) or an
+  exception (Výjimka). Hour rules change only when the user can be reached for
+  work calls and never apply to one caller. Only work callers without own hours
+  follow them.
+- **[Explicit]** Working days apply on a set of days during one or more
+  intervals, and are always working time: work calls ring then.
+- **[Explicit]** A pause has one way to be written: it is the gap between the
+  intervals of working days, so a usual week with a lunch pause is one rule.
+- **[Explicit]** An exception makes the user available or unavailable from one
+  moment until another, which can be whole days.
+- **[Explicit]** The plan is every moment that any working days cover: Work
+  then, and Clocked out at any other time. The order of working days among
+  themselves does not change it.
+- **[Explicit]** All the rules together decide what work calls do. Where they
+  differ from the plan, the state is Break, unavailable while the plan says
+  available, or Overtime, available while the plan says unavailable. Hour rules
+  bring no state of their own.
+- **[Explicit]** Working days above an exception still decide during it, such
+  as a call every Friday from nine to ten even on vacation.
+- **[Explicit]** A new rule lands where it takes effect: a new exception at the
+  top of the list, and new working days at the top of the others, just below
+  the last exception.
 - **[Explicit]** The main screen's button, the tile, and the notification stop
   work calls during working hours or allow them outside with one tap, by an
-  override from now until the working hours next start or end. Tapping again
-  while it is in force ends it.
-- **[Implicit]** One tap removes the override that decides now if it ends by the
-  next start or end of the working hours, and again while work calls keep their
-  fate. If they still keep it, it adds an override from that minute until then,
-  which is shorter than the one deciding and so decides. Other overrides stay.
-- **[Explicit]** Plan… beside the main screen's button opens an editor for a
-  new override: available or unavailable, and when, by a preset or a custom
-  range of dates and times.
-- **[Implicit]** A new override starts as the opposite of what work calls do
-  now, for 30 minutes.
-- **[Implicit]** An override is added but not edited; a different one replaces
-  it after deleting it.
-- **[Implicit]** Closing the editor of an override discards it without asking.
-- **[Explicit]** The editor of an override and the dialog of a rule share one
-  control for when they apply, with the same presets and a custom range. A rule
-  can also apply always or have no end.
-- **[Implicit]** The preset until the end of the shift shows only during working
-  hours.
+  exception on top of the list from now until the plan next changes. Tapping
+  again while it decides ends it.
+- **[Implicit]** One tap removes the exception that decides now if it ends by
+  the next change of the plan or has no end, and again while work calls keep
+  their fate. If they still keep it, it adds an exception from that minute until
+  then at the top of the list. Other rules stay.
+- **[Implicit]** When the plan never changes, one tap removes only an exception
+  without an end. Otherwise it adds one on top, so a planned exception, such as
+  a vacation, stays under it and returns when the user switches back. The toggle
+  never deletes a planned exception then, as the tile offers no undo.
+- **[Implicit]** Where the working hours do not apply, the toggle is named by
+  what it does, Allow or Stop work calls, and under an exception without an end
+  Switch back (Přepnout zpět), rather than back to the working hours.
+- **[Explicit]** Without working days, work calls are always rejected, and the
+  main screen says so. The user still controls them by hand with the main
+  screen's button, the tile, and the notification.
+- **[Explicit]** When the plan never changes, as without working days or with
+  working days around the clock, the toggle adds an exception without an end,
+  which lasts until the user switches back.
+- **[Explicit]** Exceptions without an end come only from that manual switch.
+  The editor offers no such end; it shows the end of one as when the user
+  switches back, and once the user gives it a real end, it cannot lose it again.
+- **[Implicit]** An exception without an end reads as since its start in the
+  list, its state says that work calls ring or are rejected until the user
+  switches back, and the week charts hatch it to the end of the week they show.
+- **[Implicit]** An exception without an end is never removed as past.
+- **[Implicit]** An exception without an end is a manual switch rather than a
+  plan, so it decides calls but keeps no rule below it from applying or changing
+  anything in the warnings.
+- **[Explicit]** The Working hours screen keeps the list of hour rules and works
+  as the screen of caller rules: rules are added, edited, reordered by dragging
+  or with the drag handle's menu, and deleted by a swipe either way with a
+  snackbar that offers to undo it.
+- **[Explicit]** The Working hours screen opens with the week chart, without a
+  heading, then a line on how Padla reads the list, the rules, the row for any
+  other time, and Add a rule with Working days (Pracovní dny) and Exception
+  (Výjimka).
+- **[Explicit]** The screens of lists of rules introduce them with one short
+  line: the first rule that covers a moment, or that matches a caller, decides.
+  That calls on a Personal SIM always ring is said where SIM roles are chosen.
+- **[Explicit]** Add a rule, Working days is the one way to add working days.
+  No working days is an ordinary state: an empty chart and the main screen's
+  line, with no card or prompt.
+- **[Explicit]** The rows of hour rules look like those of caller rules: a
+  number on the line through the numbers, a mark, and a line that says when the
+  rule applies. Working days show their intervals below it, and an exception
+  its effect.
+- **[Implicit]** The line of when a rule applies starts with a repeat glyph for
+  working days and a calendar glyph for an exception.
+- **[Explicit]** An hour rule's mark is the time card: in the slot for
+  available and tipped out for unavailable. An exception's mark is filled in the
+  color of the state it brings, Overtime's or Break's, as is its hatch in the
+  week charts. The mark of working days is the card in the slot, neutral and
+  outlined in ink.
+- **[Implicit]** Hour rule marks are round, as they say what work calls do, and
+  caller kinds are rounded squares.
+- **[Implicit]** The row for any other time shows a clock glyph without a
+  container, says that work calls are rejected, and ends with the card tipped
+  out, neutral and outlined in ink.
+- **[Explicit]** A rule that the rules above it leave no moment shows a warning
+  that names them, worded like the warning of a caller rule.
+- **[Explicit]** An exception that the rules above it leave part of shows only a
+  quiet note. Working days show no such note: the week chart's hatch shows where
+  exceptions change the week, and the note would grow with each of them.
+- **[Implicit]** The quiet note names where the rules above with the other
+  effect decide, as one with the same effect changes nothing the user notices. It
+  names an exception above by the part of its span that overlaps, and working
+  days above by their days and intervals.
+- **[Explicit]** A rule that changes nothing, as work calls would ring or be
+  rejected then anyway, shows a warning.
+- **[Implicit]** Only exceptions above take moments from working days, as the
+  order of working days among themselves does not matter. Working days within
+  other working days change nothing, whichever comes first.
+- **[Implicit]** A rule that decides nothing is dimmed, as a caller rule that
+  never decides is.
+- **[Implicit]** Warnings count an exception from now until it ends, and working
+  days over a week after the last exception ends, as after that the rules
+  repeat.
+- **[Explicit]** After a new rule is saved, the list scrolls to it and lights it
+  up briefly, as the main screen shows the SIM cards.
+- **[Explicit]** The editor of new working days offers presets, never when
+  editing them and never on the screen: 10–3, 9–5, and 8–4:30 with lunch, in
+  the phone's time format.
+- **[Explicit]** A new Padla starts with one rule of working days, Monday to
+  Friday from 10:00 to 15:00, a deliberately healthy default that Padla leads
+  with.
+- **[Explicit]** Every list of presets, of working days, exceptions, and spans
+  of caller rules, goes from the shortest to the longest as of when it is
+  shown: by their length for spans, and for working days by their working time
+  and then their span.
+- **[Explicit]** An hour rule is created and edited in a full-screen editor as a
+  caller rule is: a close button, a title, Add or Save, Delete in the overflow
+  menu, its place in the list, and the warnings of where it would land.
+  Closing it asks whether to discard changes only when it would lose edited
+  times.
+- **[Explicit]** The editor's title is Working days or Exception, and New
+  working days or New exception for a new rule.
+- **[Explicit]** The editor of working days has no effect. It opens with a
+  preview of one day from 0:00 to 24:00, as on the main screen, which redraws as
+  the rule is edited: a pause shows as a gap, and what a range carries past
+  midnight shows lighter at the start.
+- **[Explicit]** The editor of working days has a section of days and one of
+  hours, with headings as in the editor of an exception and without a card.
+- **[Explicit]** The editor of an exception shows its effect first, Available or
+  Unavailable as choices with what each does, and when it applies below, as the
+  times offered depend on the effect.
+- **[Explicit]** When the exception being edited overlaps another, the editor
+  notes it, such as that it lies inside a vacation further down the list.
+- **[Implicit]** The overlap note names only exceptions below the one being
+  edited, as the warnings already cover the rules above, and every exception
+  overlaps some working days.
+- **[Explicit]** Days are round single-letter toggles from the locale's first
+  day of the week, as in the system's Clock app, with what they add up to below,
+  such as Mon–Thu, Weekdays, or Every day. TalkBack reads each day's full name
+  and whether it is chosen.
+- **[Explicit]** Hours are plain rows of a start and an end, such as 8:00 AM →
+  12:00 PM, each of which a tap opens in the time picker, with a quiet next day
+  when the end comes before the start, and a cross that removes the row. Add
+  hours (Přidat čas) adds a row.
+- **[Explicit]** The editor of working days says in its outcome bar that at
+  least one day must be chosen or that hours overlap, marks the overlapping
+  hours, and keeps Save disabled until they are fixed.
+- **[Explicit]** Different hours on different days are separate rules of
+  working days; a rule has no grid of hours per day.
+- **[Explicit]** The presets of an exception and the effect a new one starts
+  with suit the chosen effect, and no preset changes nothing.
+- **[Explicit]** Presets for unavailable stop work calls from now for half an
+  hour, for an hour while that ends before the shift does, for the rest of the
+  shift, for the rest of the day, or for the next working day. Presets for
+  available outside working hours start now for half an hour, an hour, or two;
+  during them, they give an hour or two after the day's work ends.
+- **[Implicit]** Presets follow the plan, as the plan says when the shift and
+  the day's work end.
+- **[Explicit]** A new exception starts as the opposite of what work calls do
+  now, with the first preset of that effect. New working days are weekdays ten
+  to three.
+- **[Implicit]** What work calls do now counts all the rules, whether or not
+  Padla is on.
+- **[Explicit]** The editor of an exception and the dialog of a caller rule
+  share one control for when they apply: presets that suit each, and a custom
+  range. A caller rule can also apply always or have no end.
+- **[Implicit]** The presets of a caller rule run from now for a while or the
+  rest of the day, or cover tomorrow, as a caller rule does not follow the
+  working hours.
+- **[Implicit]** A custom range can be whole days, picked as days with the last
+  one included.
 - **[Implicit]** A preset fixes its times when it is chosen, so what the control
   shows is what is stored.
 - **[Implicit]** A span must end after it starts and after now; until it does,
-  Add and Save stay disabled and the control says why.
-- **[Explicit]** Below the state, the main screen lists the overrides that have
-  not ended, while there are any, on a timeline of the next two weeks that shows
-  how they nest. Each row says its span and its effect.
-- **[Implicit]** An override's mark is round in the colors of the state it
-  brings: Overtime's for available and Break's for unavailable.
-- **[Explicit]** An override is deleted by swiping its row either way, or with
-  the Delete action of TalkBack, and a snackbar offers to undo it.
-- **[Implicit]** Undo puts an override back with its age, so that it wins and
-  loses the same ties as before.
-- **[Explicit]** An override that other overrides leave no moment shows a
-  warning that names them. One they leave part of shows only a quiet note.
-- **[Implicit]** The quiet note names only the overrides with the other effect,
-  as one with the same effect changes nothing the user notices.
-- **[Implicit]** The timeline fades an override that never applies.
-- **[Explicit]** Overrides and rules whose span has ended are removed
+  Add and Save stay disabled and the outcome bar says why.
+- **[Implicit]** Working days need days, and hours that do not overlap, to be
+  added or saved. Their last row of hours cannot be removed.
+- **[Implicit]** A span of whole days reads as its first and last day, a span
+  within one day names its day once, and one in force says until when.
+- **[Implicit]** Undo puts an hour rule back in its place in the list.
+- **[Explicit]** Exceptions and caller rules whose span has ended are removed
   automatically.
-- **[Implicit]** Switching Padla off or on keeps the overrides.
-- **[Implicit]** Editing the working hours keeps the overrides and their times.
+- **[Implicit]** Switching Padla off or on keeps the hour rules.
+- **[Explicit]** In a week chart, a hatch in the color of Break or Overtime
+  marks a stretch that an exception decides against the plan. Work by the plan
+  is solid, and a gap between intervals is a pause.
+- **[Explicit]** The week chart of the working hours shows the coming seven
+  days: each moment of a weekday's row is that weekday and time's next
+  occurrence, so today's row before now shows the same weekday next week. It
+  shows the exceptions that change those moments and redraws at once while the
+  rules are edited or dragged. Exceptions further out show only in the list.
+- **[Explicit]** Every week chart is purely the plan with the exceptions
+  hatched in: none marks now or sets today apart.
+- **[Explicit]** Now shows only in the main screen's state, on today's timeline
+  with today's exceptions hatched in.
+- **[Explicit]** The main screen's sections are previews: nothing inside them
+  is tapped on its own, the whole section opens its screen, and changes happen
+  there.
+- **[Implicit]** The main screen's sections are separated by even spacing
+  without dividers, as their display-font headings carry the structure.
+- **[Explicit]** The working hours preview is one line on the exceptions and
+  the week chart.
+- **[Explicit]** The line is always there and one line high: it names the
+  exception running now and until when, or since when for one without an end;
+  otherwise the next exception; without working days, that work calls are
+  rejected; and otherwise that no exceptions are planned.
+- **[Implicit]** The line names a running exception also where working days
+  above it decide, as the exception still runs.
+- **[Implicit]** Without working days, the line says so before naming any
+  exception.
+- **[Explicit]** The callers preview shows who rings and who doesn't, per kind
+  of caller, rather than the list: one line per kind with rules, with its mark,
+  what those callers get, and their names.
+- **[Implicit]** The kinds read Always ring, Working hours, Own hours, and Never
+  ring (Zvoní vždy, Pracovní doba, Vlastní doba, Nezvoní nikdy), in that order.
+  Their callers are named in list order as the list of rules names them, a rule
+  with a span with its end, and as many as fit one line, then how many more.
+- **[Implicit]** The callers preview leaves out rules that never decide and
+  rules whose span has not started, as neither decides now.
 - **[Explicit]** The current state is always visible.
 - **[Explicit]** The current state shows as a status-bar icon and in a Quick
   Settings tile.
@@ -338,9 +510,9 @@ for technical contracts.
   show the card pulled out and tipped over above the slot: clocked out.
 - **[Explicit]** The slot never moves, and the card is the same card in every
   state.
-- **[Explicit]** While Padla screens no calls, because it is off or cannot
-  screen them, the status-bar and tile icons show the card alone, struck
-  through.
+- **[Explicit]** The tile shows the card alone, struck through, while Padla
+  screens no calls, because it is off or cannot screen them. The status bar
+  shows it while Padla is switched on but cannot screen calls.
 - **[Explicit]** The launcher icon shows the card pulled out over the slot, an
   amber card and a cream slot on navy. Its themed version has the same shape.
 - **[Explicit]** The launcher icon stays the same in every state.
@@ -356,42 +528,46 @@ for technical contracts.
 - **[Implicit]** Tapping the tile while Padla is off switches Padla on.
 - **[Explicit]** Tapping the tile while Padla is on stops or allows work calls
   as the app does.
-- **[Implicit]** When the working hours never change, the tile shows the state
-  but cannot be tapped, because work calls cannot be stopped or allowed until a
-  change. An override in force can still be ended with a tap.
+- **[Implicit]** The tile can always be tapped while Padla can screen calls.
+  Under an exception without an end, it says until the user switches back.
 - **[Explicit]** The tile follows the working hours by itself.
 - **[Implicit]** A long press on the tile opens Padla.
 - **[Implicit]** The status notification is silent and says what happens to
   work calls and until when.
 - **[Explicit]** "Until when" is the next moment work calls switch between
-  ringing and being rejected, across changes of state and overrides: overtime
+  ringing and being rejected, across changes of state and exceptions: overtime
   runs on into the working hours after it, and a break into the time outside
   them. The main screen, the notification, and the tile say the same.
-- **[Explicit]** Below that, the main screen only says where the schedule is:
+- **[Explicit]** Below that, the main screen only says where the plan is:
   in working hours during Work and Break, and outside them during Clocked out
   and Overtime.
 - **[Explicit]** The main screen keeps its layout in every state: the state's
   name has a box of one line at its largest size, so the controls below never
   move when the state changes.
+- **[Explicit]** The main screen keeps its layout when the toggle is used or the
+  state changes by itself: nothing between the state and the rejected calls
+  appears, disappears, or changes its height.
 - **[Implicit]** Dismissing the status notification hides the status-bar icon
   only until Padla next refreshes it: when the state changes, a call is
   screened, a SIM card is added or removed, Padla is opened, or midnight
   passes while it names a time on another day.
 - **[Implicit]** On a locked phone, changing the state from the tile or the
   notification requires unlocking first.
-- **[Explicit]** While Padla cannot screen calls, because setup is incomplete
-  or no SIM card in the phone is Work or Mixed, the main screen, the tile, and
-  the status notification show no state.
-- **[Explicit]** While setup is incomplete, or while Padla is off and no SIM
-  card in the phone is Work or Mixed, they say that calls are not rejected and
-  what to do.
-- **[Implicit]** While Padla is on but setup is incomplete, the main screen
-  names that state Not screening (Mimo provoz).
-- **[Explicit]** While Padla is on and no SIM card in the phone is Work or
-  Mixed, the main screen, the tile, and the status notification name that
-  situation No work SIM (Bez pracovní SIM). The main screen and the
-  notification say why in one line: every SIM card is Personal, a SIM card has
-  no role yet, or there is no SIM card.
+- **[Explicit]** Padla shows Inactive (Neaktivní) whenever it cannot screen
+  calls, on the main screen and the tile whether it is switched on or off, and
+  in the status notification while it is switched on: while setup is
+  incomplete, without a SIM card, or while no SIM card in the phone is Work or
+  Mixed. It says why and what to do.
+- **[Explicit]** While Padla is switched off, there is no status notification.
+- **[Explicit]** The switch keeps working while Padla is Inactive, and the text
+  says whether screening will start by itself: switched on, work calls are not
+  rejected yet and Padla starts once it can; switched off, work calls are not
+  rejected. So the user decides, also after a SIM card swap, whether screening
+  resumes by itself.
+- **[Implicit]** The reason names what Padla lacks: setup, a SIM card, or a
+  Work or Mixed SIM card, then whether every SIM card is Personal or one has no
+  role yet. The tile says Inactive, and that it starts by itself while switched
+  on.
 - **[Implicit]** While every SIM card in the phone is Personal, the main
   screen's button for SIM roles opens the SIM card if there is one. Otherwise
   it scrolls until the SIM cards are in view, lights them up briefly, and moves
@@ -408,7 +584,7 @@ for technical contracts.
   they are work callers.
 - **[Implicit]** When work calls start ringing again after being rejected, a
   notification lists the calls rejected since the last summary: when working
-  hours start, a break ends, or overtime starts, also by an override and also if
+  hours start, a break ends, or overtime starts, also by an exception and also if
   Padla was switched off and on in between.
 - **[Implicit]** Each rejected call is in one summary, and there is none if no
   call was rejected.
@@ -416,6 +592,30 @@ for technical contracts.
   times that name no day.
 - **[Implicit]** A call deleted from the rejected calls, also by clearing them,
   is in no summary after its deletion.
+
+## Layout and copy
+
+- **[Explicit]** A message never moves the controls being used: warnings,
+  validation, and notes appear where they take no space from them.
+- **[Explicit]** Every editor of a rule, also of a caller's own hours, has an
+  outcome bar pinned below its content. It always says in one plain sentence
+  what the rule will do, with real times and callers, after the rule's place
+  in the list.
+- **[Explicit]** When something is wrong with the rule, the outcome bar turns to
+  the warning colors with an icon and says what, naming the time where it
+  matters. Validation uses the same bar. The bar grows upward with its text and
+  never moves the controls above it.
+- **[Explicit]** Text fields always show a line of help below them, and an error
+  takes its place.
+- **[Explicit]** The warnings of rows in the lists of rules stay as they are
+  while a row is dragged or the list is touched, and update once it is let go,
+  so no row changes its height under the finger.
+- **[Explicit]** No message pushes a dialog's fields or buttons.
+- **[Explicit]** Scrolling follows Material 3: a large title collapses only while
+  the content can scroll, and short content only stretches when dragged.
+- **[Explicit]** Texts are warm and conversational, and none runs longer than
+  about two short sentences or wraps past about two lines at the default font
+  size.
 
 ## Scope and distribution
 

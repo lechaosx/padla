@@ -9,26 +9,27 @@
     <string name="state_name" translatable="false">%1$s.</string>
 
     <string name="status_inactive">Inactive</string>
-    <string name="status_not_screening">Not screening</string>
-    <string name="status_no_work_sim">No work SIM</string>
     <string name="no_work_sim_new">A SIM card has no role yet.</string>
     <string name="no_work_sim_personal_one">The SIM card is Personal.</string>
     <string name="no_work_sim_personal">Every SIM card is Personal.</string>
     <string name="status_inactive_summary">Work calls are not rejected.</string>
     <string name="duty_work_summary">Working hours</string>
     <string name="duty_off_summary">Outside working hours</string>
-    <string name="tile_fixed">Working hours never change</string>
     <string name="status_until">Until %1$s</string>
     <string name="moment">%1$s %2$s</string>
-    <string name="override_break">Stop work calls now</string>
-    <string name="override_overtime">Allow work calls now</string>
-    <string name="override_cancel">Back to schedule</string>
+    <string name="calls_stop">Stop work calls now</string>
+    <string name="calls_allow">Allow work calls now</string>
+    <string name="calls_switch_back">Switch back</string>
+    <string name="calls_back">Back to working hours</string>
+    <string name="inactive_pending_sim">Work calls are not rejected yet: Padla starts once a SIM card is Work or Mixed.</string>
+    <string name="inactive_pending_setup">Work calls are not rejected yet: Padla starts once setup is finished.</string>
+    <string name="inactive_pending_no_sim">Work calls are not rejected yet: Padla starts once a SIM card is in the phone.</string>
+    <string name="tile_pending">Inactive · starts by itself</string>
     <string name="master_summary">Switch Padla on to reject work calls outside working hours.</string>
     <string name="inactive_setup">Finish setup to screen calls.</string>
     <string name="inactive_no_sim">Insert a SIM card to screen calls.</string>
     <string name="inactive_no_work_sim">Set a SIM card to Work or Mixed to screen calls.</string>
     <string name="choose_sim_roles">Choose SIM roles</string>
-    <string name="no_sim_short">No SIM card</string>
     <string name="back">Back</string>
     <string name="close">Close</string>
 
@@ -68,22 +69,20 @@
     <string name="shift_overnight">%1$s – %2$s (next day)</string>
     <string name="hours_never">No hours</string>
     <string name="add_block">Add days and hours</string>
-    <string name="add_interval">Add interval</string>
     <string name="add_block_custom">Other days</string>
     <string name="day_free">Free</string>
     <string name="interval_start">Start</string>
     <string name="interval_end">End</string>
     <string name="next_day">next day</string>
     <string name="remove_interval">Remove interval</string>
-    <string name="block_no_days">Choose the days these hours apply to.</string>
-    <string name="block_no_intervals">Add an interval, or these days have no hours.</string>
+    <string name="block_no_days">Choose at least one day.</string>
     <string name="copy_block">Copy hours to other days</string>
     <string name="delete_block">Delete these days</string>
     <string name="time_dial">Pick on the dial</string>
     <string name="time_keyboard">Type the time</string>
 
     <string name="callers_title">Callers</string>
-    <string name="callers_intro">For each call on a Work or Mixed SIM card, Padla goes down this list, and the first rule that matches says who the caller is. Calls on a Personal SIM always ring.</string>
+    <string name="callers_intro">The first rule that matches a caller decides.</string>
     <string name="callers_none">No rules. The SIM card decides for everyone.</string>
     <string name="kind_work">Work</string>
     <string name="kind_work_own_hours">Work, own hours</string>
@@ -125,7 +124,7 @@
     <string name="delete_rule" tools:ignore="PluralsCandidate">Delete rule %1$d, %2$s</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
-    <string name="labels_intro">Labels come from your Contacts app, where you add people to them. Padla only reads them. Give a label a rule, and the rule decides for everyone with the label.</string>
+    <string name="labels_intro">Labels come from your Contacts app, and a label\'s rule decides for everyone in it.</string>
     <string name="labels_none">Your Contacts app has no labels. Labels you add there show up here.</string>
     <!-- The number is a position in the list, not a count. -->
     <string name="label_rule" tools:ignore="PluralsCandidate">Rule %1$d · %2$s</string>
@@ -152,30 +151,87 @@
     <string name="rule_deleted">Rule deleted</string>
     <string name="undo">Undo</string>
 
-    <string name="overrides_title">Overrides</string>
-    <string name="override_plan">Plan…</string>
-    <string name="override_new">New override</string>
-    <string name="override_available">Available</string>
-    <string name="override_unavailable">Unavailable</string>
-    <string name="override_available_summary">Work calls ring, also outside working hours.</string>
-    <string name="override_unavailable_summary">Work calls are rejected, also during working hours.</string>
-    <string name="override_overlap">Where overrides overlap, the shortest one decides.</string>
-    <plurals name="override_shadowed">
-        <item quantity="one">Never applies: covered by %1$s</item>
-        <item quantity="other">Never applies: covered by %1$s</item>
-    </plurals>
-    <string name="override_available_mention">Available</string>
-    <string name="override_unavailable_mention">Unavailable</string>
-    <string name="override_named" translatable="false">%1$s %2$s</string>
-    <string name="override_except">Except %1$s</string>
-    <string name="override_deleted">Override deleted</string>
+    <string name="working_days">Working days</string>
+    <string name="working_days_new">New working days</string>
+    <string name="hours_intro">The first rule that covers a moment decides.</string>
+    <string name="exception">Exception</string>
+    <string name="exception_new">New exception</string>
+    <string name="any_other_time">Any other time</string>
+    <string name="available">Available</string>
+    <string name="unavailable">Unavailable</string>
+    <string name="available_summary">Work calls ring.</string>
+    <string name="unavailable_summary">Work calls are rejected.</string>
+    <string name="effect_ring">work calls ring</string>
+    <string name="effect_reject">work calls are rejected</string>
+    <string name="effect_title">Effect</string>
+    <string name="available_mention">available</string>
+    <string name="unavailable_mention">unavailable</string>
+    <string name="hour_named" translatable="false">%1$s, %2$s</string>
+    <!-- The number is a position in the list, not a count. -->
+    <string name="hour_shadowed_one" tools:ignore="PluralsCandidate">Never applies: rule %1$d (%2$s) comes first.</string>
+    <string name="hour_shadowed_many">Never applies: rules %1$s come first.</string>
+    <string name="hour_idle_available">Changes nothing: work calls already ring %1$s.</string>
+    <string name="hour_idle_unavailable">Changes nothing: work calls are already rejected %1$s.</string>
+    <string name="hour_except">Except %1$s</string>
+    <!-- The number is a position in the list, not a count. -->
+    <string name="hour_except_item" tools:ignore="PluralsCandidate">%1$s (rule %2$d)</string>
+    <!-- The number is a position in the list, not a count. -->
+    <string name="hour_inside" tools:ignore="PluralsCandidate">Inside rule %1$d: %2$s</string>
+    <!-- The number is a position in the list, not a count. -->
+    <string name="hour_overlaps" tools:ignore="PluralsCandidate">Overlaps rule %1$d: %2$s</string>
+    <string name="exception_running">Exception until %1$s</string>
+    <string name="exceptions_next">Next exception %1$s</string>
+    <string name="span_switch_back">When you switch back</string>
+    <string name="exception_since">Exception since %1$s</string>
+    <string name="hours_none">No working days: work calls rejected</string>
+    <string name="hours_none_and">No working days · %1$s</string>
+    <string name="notification_ringing_switch">Work calls ring until you switch back</string>
+    <string name="notification_rejected_switch">Work calls are rejected until you switch back</string>
+    <string name="tile_switch_back">Until you switch back</string>
+    <string name="exceptions_none">No exceptions planned</string>
+    <string name="outcome_personal">Always ring</string>
+    <string name="outcome_work">Working hours</string>
+    <string name="outcome_own_hours">Own hours</string>
+    <string name="outcome_blocked">Never ring</string>
+    <string name="name_until">%1$s until %2$s</string>
+    <string name="contact_with_type" translatable="false">%1$s (%2$s)</string>
+    <string name="days_title">Days</string>
+    <string name="hours_section">Hours</string>
+    <string name="add_hours">Add hours</string>
+    <string name="days_every">Every day</string>
+    <string name="days_weekdays">Weekdays</string>
+    <string name="hours_overlap">Some hours overlap.</string>
+    <string name="preset_with_lunch">%1$s with lunch</string>
+    <string name="outcome_line" translatable="false">%1$s · %2$s</string>
+    <string name="outcome_span" translatable="false">%1$s %2$s.</string>
+    <string name="outcome_ring">Work calls ring %1$s.</string>
+    <string name="outcome_reject">Work calls are rejected %1$s.</string>
+    <string name="outcome_ring_switch">Work calls ring from %1$s until you switch back.</string>
+    <string name="outcome_reject_switch">Work calls are rejected from %1$s until you switch back.</string>
+    <string name="outcome_working_days">%1$s: work calls ring %2$s.</string>
+    <string name="caller_outcome_work">%1$s is a work caller: rings during working hours.</string>
+    <string name="caller_outcome_own_hours">%1$s is a work caller with own hours: rings %2$s.</string>
+    <string name="caller_outcome_personal">%1$s is personal: always rings.</string>
+    <string name="caller_outcome_blocked">%1$s is blocked: never rings.</string>
+    <string name="number_help">With the country code for numbers from abroad.</string>
+    <string name="number_wrong">Enter a phone number.</string>
+    <string name="sim_name_help">Shown before the number.</string>
+    <string name="own_hours_outcome">Rings %1$s.</string>
+    <string name="own_hours_never">Never rings.</string>
     <string name="when_title">When</string>
     <string name="span_always">Always</string>
     <string name="preset_half_hour">30 min</string>
     <string name="preset_hour">1 h</string>
-    <string name="preset_shift">Until end of shift</string>
+    <string name="preset_two_hours">2 h</string>
+    <string name="preset_hour_after">1 h after work</string>
+    <string name="preset_two_hours_after">2 h after work</string>
+    <string name="preset_shift">Rest of the shift</string>
     <string name="preset_day">Rest of the day</string>
     <string name="preset_tomorrow">Tomorrow</string>
+    <string name="preset_next_day">Next working day</string>
+    <string name="span_whole_days">Whole days</string>
+    <string name="span_first_day">First day</string>
+    <string name="span_last_day">Last day</string>
     <string name="span_start">From</string>
     <string name="span_end">Until</string>
     <string name="span_now">Now</string>

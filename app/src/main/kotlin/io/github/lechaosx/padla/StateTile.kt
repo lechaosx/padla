@@ -53,28 +53,27 @@ class StateTile : TileService() {
         val tile = qsTile ?: return
         // The state the last refresh stored, so that a tap on a stale tile toggles nothing and that refresh corrects it.
         val state = observed.data.first().state ?: GlobalState(Duty.INACTIVE, null)
-        // Without a SIM to screen, Padla would show a state but reject nothing.
         val current = config.data.first()
         val readiness = Setup.of(this).readiness(current.sims)
         val ready = readiness == Readiness.READY
         val now = LocalDateTime.now()
-        val togglable = ready && current.canToggle(state.duty, now)
-        shown = state.duty.takeIf { togglable }
+        shown = state.duty.takeIf { ready }
         tile.state = when {
-            !togglable -> Tile.STATE_UNAVAILABLE
+            !ready -> Tile.STATE_UNAVAILABLE
             state.duty.rejecting -> Tile.STATE_ACTIVE
             else -> Tile.STATE_INACTIVE
         }
         tile.icon = Icon.createWithResource(this, dutyIcon(if (ready) state.duty else Duty.INACTIVE))
-        if (!ready) {
+        if (!ready || state.duty == Duty.INACTIVE) {
             tile.label = getString(R.string.app_name)
-            tile.subtitle = getString(if (current.enabled && readiness.withoutWorkSim) R.string.status_no_work_sim else readinessName(readiness))
-        } else if (state.duty == Duty.INACTIVE) {
-            tile.label = getString(R.string.app_name)
-            tile.subtitle = getString(R.string.status_inactive)
+            tile.subtitle = getString(if (current.enabled) R.string.tile_pending else R.string.status_inactive)
         } else {
             tile.label = getString(dutyName(state.duty))
-            tile.subtitle = current.fateChange(now)?.let { getString(R.string.status_until, moment(it, now)) } ?: getString(R.string.tile_fixed)
+            val fateUntil = current.fateChange(now)
+            tile.subtitle = when {
+                current.untilSwitchedBack(now, fateUntil) -> getString(R.string.tile_switch_back)
+                else -> fateUntil?.let { getString(R.string.status_until, moment(it, now)) }
+            }
         }
         tile.updateTile()
     }

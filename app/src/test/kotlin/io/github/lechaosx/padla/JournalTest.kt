@@ -19,7 +19,7 @@ class JournalTest {
     private val zone = ZoneOffset.UTC
 
     /** Weekdays nine to five. */
-    private val config = Config(enabled = true)
+    private val config = nineToFive(enabled = true)
 
     private fun ms(time: LocalDateTime) = time.toInstant(zone).toEpochMilli()
 
@@ -94,12 +94,12 @@ class JournalTest {
     }
 
     @Test
-    fun `a planned override starts and ends its period when it says, also when no refresh saw it`() {
+    fun `a planned Once rule starts and ends its period when it says, also when no refresh saw it`() {
         val planned = config.copy(
-            overrides = listOf(
-                Override(available = false, at(MONDAY, "12:00"), at(MONDAY, "14:00")),
-                Override(available = true, at(MONDAY, "17:00"), at(MONDAY, "19:00")),
-            ),
+            hours = listOf(
+                unavailable(at(MONDAY, "12:00"), at(MONDAY, "14:00")),
+                available(at(MONDAY, "17:00"), at(MONDAY, "19:00")),
+            ) + config.hours,
         )
 
         val journal = Journal().refreshes(at(MONDAY, "09:00") to planned, at(MONDAY, "20:00") to planned).first
@@ -128,7 +128,7 @@ class JournalTest {
 
     @Test
     fun `editing the hours afterwards keeps the periods as they were`() {
-        val earlier = schedule(block(MONDAY, TUESDAY, intervals = listOf(interval("09:00", "16:00"))))
+        val earlier = hours(weekly(MONDAY, TUESDAY, intervals = listOf(interval("09:00", "16:00"))))
         val edited = config.copy(hours = earlier)
         val night = call(at(MONDAY, "18:00"))
         val (worked, seen) = Journal().refreshes(at(MONDAY, "09:00") to config, at(MONDAY, "17:00") to config)

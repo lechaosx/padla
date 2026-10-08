@@ -33,8 +33,8 @@ suspend fun Context.updateConfig(change: (Config) -> Config) = withContext(NonCa
 private val refreshLock = Mutex()
 
 /**
- * Shows the current state, records its period in the journal, posts a summary that is due, removes the overrides and
- * rules whose spans ended, and schedules the next refresh for when the state changes or one of those ends, or for
+ * Shows the current state, records its period in the journal, posts a summary that is due, removes the exceptions and
+ * caller rules whose spans ended, and schedules the next refresh for when the state changes or one of those ends, or for
  * midnight while the status names another day.
  */
 suspend fun Context.refresh() = withContext(NonCancellable) {
@@ -48,7 +48,7 @@ suspend fun Context.refresh() = withContext(NonCancellable) {
         val state = current.globalState(local)
         val previous = observed.data.first()
         val calls = journal.updateData { it.refreshed(current, previous.state, now, zone) }.calls
-        // Only after the journal, which follows the overrides through the changes of state that no refresh saw.
+        // Only after the journal, which follows the exceptions through the changes of state that no refresh saw.
         config.updateData { it.withoutPast(local) }
         val (observing, summary) = previous.observe(state.duty, now.toEpochMilli(), calls)
         val cards = simCards(current.sims, setup.sims)
@@ -57,7 +57,7 @@ suspend fun Context.refresh() = withContext(NonCancellable) {
         val asked = if (observing.unannounced(newIds).isNotEmpty() && showNewSims(newSims)) newIds else emptySet()
         observed.updateData { observing.announced(asked, current.sims.filter { it.role != null }.map { it.subId }.toSet()).copy(state = state) }
         val fateUntil = current.fateChange(local)
-        showStatus(state, fateUntil, local, current.canToggle(state.duty, local), setup.readiness(current.sims), cards)
+        showStatus(state, fateUntil, current.untilSwitchedBack(local, fateUntil), toggleAction(current, state.duty, local), local, setup.readiness(current.sims), cards)
         TileService.requestListeningState(this@refresh, ComponentName(this@refresh, StateTile::class.java))
         if (summary.isNotEmpty()) showSummary(summary, local)
         if (newSims.isEmpty()) cancelNewSims()
@@ -76,7 +76,7 @@ suspend fun Context.refresh() = withContext(NonCancellable) {
     }
 }
 
-/** Refreshes on the alarm and on the system events in the manifest, and toggles the override from the notification. */
+/** Refreshes on the alarm and on the system events in the manifest, and toggles the state from the notification. */
 class RefreshReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val result = goAsync()
@@ -98,7 +98,7 @@ class RefreshReceiver : BroadcastReceiver() {
         private const val TOGGLE = "io.github.lechaosx.padla.TOGGLE"
         private const val SEEN = "seen"
 
-        /** Toggles the override for a user who saw the state [seen]. */
+        /** Toggles the state for a user who saw the state [seen]. */
         fun toggle(context: Context, seen: Duty): PendingIntent = PendingIntent.getBroadcast(
             context,
             0,
@@ -133,13 +133,13 @@ class SimReceiver : BroadcastReceiver() {
 fun alarmTime(next: LocalDateTime, now: Instant, zone: ZoneId): Instant = ZonedDateTime.ofLocal(next, zone, now.atZone(zone).offset).toInstant()
 
 /**
- * When to refresh after [now]: when the global state changes, when a rule's span starts so that it counts as permanent,
- * when an override or a rule's span ends so that it is removed, or before those at midnight while the time the status
- * shows is on another day, so that it drops its weekday on that day.
+ * When to refresh after [now]: when the global state changes, when a caller rule's span starts so that it counts as
+ * permanent, when an exception or a caller rule's span ends so that it is removed, or before those at midnight while the
+ * time the status shows is on another day, so that it drops its weekday on that day.
  */
 fun Config.nextRefresh(now: LocalDateTime): LocalDateTime? {
     val fateUntil = fateChange(now)
     val midnight = now.toLocalDate().plusDays(1).atStartOfDay().takeIf { fateUntil != null && fateUntil.toLocalDate() > now.toLocalDate() }
-    val ends = overrides.map { it.until } + rules.flatMap { listOfNotNull(it.from, it.until) }
+    val ends = hours.mapNotNull { it.once?.until } + rules.flatMap { listOfNotNull(it.from, it.until) }
     return (listOfNotNull(globalState(now).until, midnight) + ends.filter { it > now }).minOrNull()
 }
