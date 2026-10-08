@@ -49,7 +49,7 @@ class PolicyTest {
     private fun Config.toggleAt(now: LocalDateTime) = toggle(now, seen = globalState(now).duty)
 
     private fun Config.verdictFor(number: String, now: LocalDateTime, known: Boolean = false, subId: Int? = work, labels: Set<String> = emptySet()) =
-        decide(this, subId, number, Caller(known, labels = labels), now, digitsMatch)
+        decide(this, Readiness.READY, subId, number, Caller(known, labels = labels), now, digitsMatch)
 
     private fun Config.decideFor(number: String, now: LocalDateTime, known: Boolean = false, subId: Int? = work, labels: Set<String> = emptySet()) =
         verdictFor(number, now, known, subId, labels).decision
@@ -57,6 +57,14 @@ class PolicyTest {
     @Test
     fun `nothing is rejected while Padla is off`() {
         assertEquals(Decision.PADLA_OFF, on.copy(enabled = false).decideFor(stranger, weekend))
+    }
+
+    @Test
+    fun `nothing is rejected while Padla cannot screen calls, as when the access to the phone or the contacts is revoked`() {
+        for (readiness in Readiness.entries - Readiness.READY) {
+            assertEquals(Decision.PADLA_OFF, decide(on, readiness, work, stranger, Caller(known = false), weekend, digitsMatch).decision)
+        }
+        assertEquals(Decision.OFF_DUTY, on.decideFor(stranger, weekend))
     }
 
     @Test
@@ -137,8 +145,8 @@ class PolicyTest {
         val config = on.copy(rules = listOf(rule(Callers.Contact("jana", "Jana"), CallerKind.PERSONAL)))
         val jana = Caller(known = true, contacts = setOf("jana"))
 
-        assertEquals(Verdict(Decision.PERSONAL, Callers.Contact("jana", "Jana")), decide(config, work, boss, jana, weekend, digitsMatch))
-        assertEquals(Verdict(Decision.PERSONAL, Callers.Contact("jana", "Jana")), decide(config, work, stranger, jana, weekend, digitsMatch))
+        assertEquals(Verdict(Decision.PERSONAL, Callers.Contact("jana", "Jana")), decide(config, Readiness.READY, work, boss, jana, weekend, digitsMatch))
+        assertEquals(Verdict(Decision.PERSONAL, Callers.Contact("jana", "Jana")), decide(config, Readiness.READY, work, stranger, jana, weekend, digitsMatch))
         assertEquals(Verdict(Decision.OFF_DUTY), config.verdictFor(boss, weekend, known = true))
     }
 
@@ -154,7 +162,8 @@ class PolicyTest {
     fun `withheld numbers count as unknown and match no number rule`() {
         val config = on.copy(rules = listOf(rule(Callers.Number(boss), CallerKind.BLOCKED), rule(Callers.Unknown, CallerKind.PERSONAL)))
 
-        assertEquals(Verdict(Decision.PERSONAL, Callers.Unknown), decide(config, work, "", Caller(known = false), weekend) { _, _ -> true })
+        assertEquals(Verdict(Decision.PERSONAL, Callers.Unknown), decide(config, Readiness.READY, work, "", Caller(known = false), weekend) { _, _ -> true })
+        assertEquals(Verdict(Decision.PERSONAL, Callers.Unknown), decide(config, Readiness.READY, work, "", Caller(known = true, labels = setOf("Clients")), weekend) { _, _ -> true })
     }
 
     @Test

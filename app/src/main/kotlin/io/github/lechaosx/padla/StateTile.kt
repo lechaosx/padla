@@ -65,8 +65,8 @@ class StateTile : TileService() {
         }
         tile.icon = Icon.createWithResource(this, dutyIcon(if (ready) state.duty else Duty.INACTIVE))
         if (!ready || state.duty == Duty.INACTIVE) {
-            tile.label = getString(R.string.app_name)
-            tile.subtitle = getString(if (current.enabled) R.string.tile_pending else R.string.status_inactive)
+            tile.label = getString(R.string.status_inactive)
+            tile.subtitle = getString(if (current.enabled) R.string.tile_pending else R.string.tile_inactive)
         } else {
             tile.label = getString(dutyName(state.duty))
             val fateUntil = current.fateChange(now)

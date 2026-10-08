@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a refresh observed belongs to this phone: restored on another, it would end first setup there before it began. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/observed.json" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/observed.json" />
+    </device-transfer>
+</data-extraction-rules>

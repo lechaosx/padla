@@ -40,8 +40,19 @@ class HomeScreenTest {
 
     private val navigated = mutableListOf<NavKey>()
 
-    private fun home(config: Config, setup: Setup = SETUP, journal: Journal = journalAt(TUESDAY_EVENING)) = compose.setContent {
-        PadlaTheme { HomeScreen(config, journal, setup, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, navigated::add) }
+    private val actions = mutableListOf<String>()
+
+    private fun home(config: Config, setup: Setup = SETUP, journal: Journal = journalAt(TUESDAY_EVENING), deniedForGood: Boolean = false) = compose.setContent {
+        PadlaTheme {
+            HomeScreen(
+                config, journal, setup, true, TUESDAY_EVENING, deniedForGood, {}, {},
+                onScreening = { actions += "role" },
+                onAccess = { actions += "permissions" },
+                onSettings = { actions += "settings" },
+                snackbar = remember { SnackbarHostState() },
+                navigate = navigated::add,
+            )
+        }
     }
 
     @Test
@@ -59,7 +70,7 @@ class HomeScreenTest {
     fun `using the toggle keeps the sections below the state in place`() {
         var config by mutableStateOf(CONFIG)
         compose.setContent {
-            PadlaTheme { HomeScreen(config, journalAt(TUESDAY_EVENING), SETUP, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, navigated::add) }
+            PadlaTheme { HomeScreen(config, journalAt(TUESDAY_EVENING), SETUP, true, TUESDAY_EVENING, false, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, navigated::add) }
         }
         fun callers() = compose.onNodeWithText("Callers").fetchSemanticsNode().positionInRoot.y
 
@@ -74,7 +85,7 @@ class HomeScreenTest {
     fun `a change of state by the working hours keeps the sections below the state in place`() {
         var now by mutableStateOf(TUESDAY_EVENING.withHour(16).withMinute(20))
         compose.setContent {
-            PadlaTheme { HomeScreen(CONFIG, journalAt(TUESDAY_EVENING), SETUP, now, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, navigated::add) }
+            PadlaTheme { HomeScreen(CONFIG, journalAt(TUESDAY_EVENING), SETUP, true, now, false, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, navigated::add) }
         }
         fun callers() = compose.onNodeWithText("Callers").fetchSemanticsNode().positionInRoot.y
 
@@ -115,6 +126,41 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `without call screening, the hero's button asks for it`() {
+        home(CONFIG, SETUP.copy(screening = false))
+
+        compose.onNodeWithText("Allow").performClick()
+
+        assertEquals(listOf("role"), actions)
+    }
+
+    @Test
+    fun `call screening refused for good opens the settings`() {
+        home(CONFIG, SETUP.copy(screening = false), deniedForGood = true)
+
+        compose.onNodeWithText("Open settings").performClick()
+
+        assertEquals(listOf("settings"), actions)
+    }
+
+    @Test
+    fun `without the phone and contacts, the hero's button asks for them`() {
+        home(CONFIG, SETUP.copy(access = false, sims = emptyList()))
+        compose.onNodeWithText("Allow").performClick()
+
+        assertEquals(listOf("permissions"), actions)
+    }
+
+    @Test
+    fun `the phone and contacts denied for good open the app settings`() {
+        home(CONFIG, SETUP.copy(access = false, sims = emptyList()), deniedForGood = true)
+
+        compose.onNodeWithText("Open settings").performClick()
+
+        assertEquals(listOf("settings"), actions)
+    }
+
+    @Test
     fun `Choose SIM roles opens the SIM cards while several SIMs are Personal`() {
         home(CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), SETUP)
 
@@ -133,11 +179,30 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `the setup step opens the new SIM`() {
-        home(CONFIG.copy(sims = CONFIG.sims.take(1)), SETUP.copy(sims = SETUP.sims.take(1) + NEW_SIM))
+    fun `Choose SIM roles opens the SIM without a role before the Personal ones`() {
+        home(CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL))), SETUP.copy(sims = SETUP.sims.take(1) + NEW_SIM))
 
-        compose.onNodeWithText("SIM 2 · O2 CZ").performClick()
+        compose.onNodeWithText("Choose SIM roles").performClick()
 
         assertEquals(listOf<NavKey>(SimDetail(NEW_SIM.subId)), navigated)
+    }
+
+    @Test
+    fun `switching Padla on or off while it is Inactive keeps the sections below the hero in place`() {
+        var config by mutableStateOf(CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))))
+        var setUp by mutableStateOf(true)
+        compose.setContent {
+            PadlaTheme { HomeScreen(config, journalAt(TUESDAY_EVENING), SETUP, setUp, TUESDAY_EVENING, false, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, navigated::add) }
+        }
+        fun callers() = compose.onNodeWithText("Callers").fetchSemanticsNode().positionInRoot.y
+        val before = callers()
+
+        config = config.copy(enabled = false)
+        compose.waitForIdle()
+        assertEquals(before, callers())
+
+        setUp = false
+        compose.waitForIdle()
+        assertEquals(before, callers())
     }
 }

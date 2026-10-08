@@ -21,35 +21,27 @@
     <string name="calls_allow">Allow work calls now</string>
     <string name="calls_switch_back">Switch back</string>
     <string name="calls_back">Back to working hours</string>
-    <string name="inactive_pending_sim">Work calls are not rejected yet: Padla starts once a SIM card is Work or Mixed.</string>
-    <string name="inactive_pending_setup">Work calls are not rejected yet: Padla starts once setup is finished.</string>
-    <string name="inactive_pending_no_sim">Work calls are not rejected yet: Padla starts once a SIM card is in the phone.</string>
-    <string name="tile_pending">Inactive · starts by itself</string>
-    <string name="master_summary">Switch Padla on to reject work calls outside working hours.</string>
-    <string name="inactive_setup">Finish setup to screen calls.</string>
-    <string name="inactive_no_sim">Insert a SIM card to screen calls.</string>
-    <string name="inactive_no_work_sim">Set a SIM card to Work or Mixed to screen calls.</string>
+    <string name="tile_pending">Not rejected yet</string>
+    <string name="tile_inactive">Not rejected</string>
+    <string name="inactive_pending">Work calls are not rejected yet.</string>
+    <string name="inactive_switched_off">Padla is switched off.</string>
+    <string name="inactive_screening">Padla needs to screen your calls.</string>
+    <string name="inactive_access">Padla needs your phone and contacts.</string>
+    <string name="setup_progress">%1$s ·\u00A0%2$d\u00A0of\u00A03</string>
+    <string name="inactive_no_sim">No SIM card in the phone.</string>
     <string name="choose_sim_roles">Choose SIM roles</string>
     <string name="back">Back</string>
     <string name="close">Close</string>
 
-    <string name="setup_title">Finish setup</string>
-    <string name="setup_screening">Let Padla screen your calls</string>
-    <string name="setup_permissions">Allow access to contacts and phone</string>
     <string name="setup_app_settings">Open settings</string>
-    <string name="setup_notifications">Allow notifications</string>
-    <string name="setup_notifications_denied">If no dialog appears, allow notifications in Settings.</string>
-    <string name="setup_permissions_denied">If no dialog appears, allow the permissions in Settings.</string>
-    <string name="setup_sims">Choose roles for your SIM cards</string>
     <string name="setup_allow">Allow</string>
-    <string name="setup_done">Done</string>
+    <string name="notifications_off">Notifications are off, so the status bar doesn\'t show what Padla does.</string>
+    <string name="notifications_turn_on">Turn on</string>
 
     <string name="sims_title">SIM cards</string>
     <string name="sims_none">No SIM card in the phone.</string>
     <string name="sim_card">SIM card</string>
     <string name="sim_absent">Not in the phone</string>
-    <string name="sim_name">Name this SIM</string>
-    <string name="sim_name_label">Name</string>
     <string name="sim_forget">Forget this SIM</string>
     <string name="role_new">Choose a role</string>
     <string name="role_none">No role yet</string>
@@ -64,6 +56,7 @@
     <string name="sim_name_number" translatable="false">%1$s · %2$s</string>
 
     <string name="sim_label">SIM %1$d · %2$s</string>
+    <string name="sim_label_no_slot" translatable="false">SIM · %1$s</string>
 
     <string name="hours_title">Working hours</string>
     <string name="shift_range">%1$s – %2$s</string>
@@ -216,7 +209,6 @@
     <string name="caller_outcome_blocked">%1$s is blocked: never rings.</string>
     <string name="number_help">With the country code for numbers from abroad.</string>
     <string name="number_wrong">Enter a phone number.</string>
-    <string name="sim_name_help">Shown before the number.</string>
     <string name="own_hours_outcome">Rings %1$s.</string>
     <string name="own_hours_never">Never rings.</string>
     <string name="when_title">When</string>

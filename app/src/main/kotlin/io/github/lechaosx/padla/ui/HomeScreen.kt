@@ -2,12 +2,12 @@ package io.github.lechaosx.padla.ui
 
 import android.animation.ValueAnimator
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -25,20 +25,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -70,9 +66,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -98,20 +93,17 @@ import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.Readiness
 import io.github.lechaosx.padla.Recent
 import io.github.lechaosx.padla.Setup
-import io.github.lechaosx.padla.Sim
-import io.github.lechaosx.padla.SimCard
 import io.github.lechaosx.padla.dayPlan
 import io.github.lechaosx.padla.dutyName
 import io.github.lechaosx.padla.fateChange
 import io.github.lechaosx.padla.globalState
-import io.github.lechaosx.padla.inactiveSummary
+import io.github.lechaosx.padla.inactiveConsequence
 import io.github.lechaosx.padla.inactiveText
 import io.github.lechaosx.padla.outcomes
 import io.github.lechaosx.padla.recent
+import io.github.lechaosx.padla.setupStep
 import io.github.lechaosx.padla.ringing
 import io.github.lechaosx.padla.simCards
-import io.github.lechaosx.padla.simName
-import io.github.lechaosx.padla.slotName
 import io.github.lechaosx.padla.toggleAction
 import io.github.lechaosx.padla.untilSwitchedBack
 import java.time.LocalDateTime
@@ -126,21 +118,21 @@ fun HomeScreen(
     config: Config,
     journal: Journal,
     setup: Setup,
+    setUp: Boolean,
     now: LocalDateTime,
-    notificationsDenied: Boolean,
-    permissionsDenied: Boolean,
+    deniedForGood: Boolean,
     update: ((Config) -> Config) -> Unit,
     onToggle: (seen: Duty) -> Unit,
     onScreening: () -> Unit,
-    onPermissions: () -> Unit,
-    onNotifications: () -> Unit,
-    onNotificationSettings: () -> Unit,
-    onAppSettings: () -> Unit,
+    onAccess: () -> Unit,
+    onSettings: () -> Unit,
     snackbar: SnackbarHostState,
     navigate: (NavKey) -> Unit,
     contactsRead: Int = 0,
     checkOf: suspend (List<CallerRule>) -> RulesCheck? = { null },
     contactOf: suspend (Callers) -> RuleContact? = { null },
+    notificationsOff: Boolean = false,
+    onNotificationSettings: () -> Unit = {},
 ) {
     // Undo belongs to this screen; once the user leaves it, the deletion stands.
     DisposableEffect(snackbar) { onDispose { snackbar.currentSnackbarData?.dismiss() } }
@@ -148,7 +140,6 @@ fun HomeScreen(
     val cards = simCards(config.sims, setup.sims)
     // Without a SIM to screen, Padla shows that it is inactive rather than a state that rejects nothing.
     val state = if (readiness == Readiness.READY) config.globalState(now) else GlobalState(Duty.INACTIVE, null)
-    val showSetup = !setup.complete || !setup.phoneNumbers || !setup.notifications || cards.new.isNotEmpty()
     val hero = LocalPadlaColors.current.of(state.duty).container
     val window = LocalActivity.current?.window
     val view = LocalView.current
@@ -159,8 +150,14 @@ fun HomeScreen(
         onDispose { if (light != null) bars.isAppearanceLightStatusBars = light }
     }
     val recent = journal.recent(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
-    // SIM cards without a role have their own setup step, so the button shows only while every SIM card is Personal.
-    val onSimRoles: (() -> Unit)? = if (readiness != Readiness.NO_WORK_SIM || cards.new.isNotEmpty()) null else fun() = navigate(chooseRoles(cards.present.map { it.first.subId }))
+    // The one fix for what Padla lacks first; the SIM cards without a role need one before those that are Personal.
+    val fix: Pair<Int, () -> Unit>? = when (readiness) {
+        // Once Android no longer asks, only the settings can grant what Padla lacks.
+        Readiness.SCREENING -> if (deniedForGood) R.string.setup_app_settings to onSettings else R.string.setup_allow to onScreening
+        Readiness.ACCESS -> if (deniedForGood) R.string.setup_app_settings to onSettings else R.string.setup_allow to onAccess
+        Readiness.NO_WORK_SIM -> R.string.choose_sim_roles to { navigate(chooseRoles(cards.new.ifEmpty { cards.present.map { it.first } }.map { it.subId })) }
+        Readiness.NO_SIM, Readiness.READY -> null
+    }
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Box {
             LazyColumn(
@@ -173,28 +170,11 @@ fun HomeScreen(
                         state = state,
                         now = now,
                         readiness = readiness,
-                        inactive = LocalResources.current.inactiveText(config.enabled, readiness, cards),
+                        reason = LocalResources.current.inactiveText(config.enabled, readiness, cards, setupStep(readiness, setUp)),
+                        fix = fix,
                         onEnabled = { enabled -> update { it.copy(enabled = enabled) } },
                         onToggle = onToggle,
-                        onSimRoles = onSimRoles,
                     )
-                }
-                if (showSetup) {
-                    item {
-                        SetupSteps(
-                            setup = setup,
-                            newSims = cards.new,
-                            stored = config.sims,
-                            notificationsDenied = notificationsDenied,
-                            permissionsDenied = permissionsDenied,
-                            onScreening = onScreening,
-                            onPermissions = onPermissions,
-                            onNotifications = onNotifications,
-                            onNotificationSettings = onNotificationSettings,
-                            onAppSettings = onAppSettings,
-                            onSim = { navigate(SimDetail(it)) },
-                        )
-                    }
                 }
                 item {
                     Entry(stringResource(R.string.hours_title), { navigate(Hours()) }) {
@@ -215,9 +195,23 @@ fun HomeScreen(
                 item {
                     Entry(stringResource(R.string.journal_title), { navigate(Calls) }) { RecentCalls(journal, recent, now) }
                 }
-                if (setup.permissions) {
+                if (setup.access) {
                     item {
                         Entry(stringResource(R.string.sims_title), { navigate(Sims) }) { SimsPreview(LocalContext.current.simLines(cards)) }
+                    }
+                }
+                // Last and quiet, once Padla screens calls, so that a user who declined is offered notifications again without being pressed.
+                if (notificationsOff && state.duty != Duty.INACTIVE) {
+                    item {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp)) {
+                            Text(
+                                stringResource(R.string.notifications_off),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(onNotificationSettings) { Text(stringResource(R.string.notifications_turn_on)) }
+                        }
                     }
                 }
             }
@@ -234,16 +228,18 @@ private fun Hero(
     state: GlobalState,
     now: LocalDateTime,
     readiness: Readiness,
-    inactive: String,
+    reason: String?,
+    fix: Pair<Int, () -> Unit>?,
     onEnabled: (Boolean) -> Unit,
     onToggle: (seen: Duty) -> Unit,
-    onSimRoles: (() -> Unit)?,
 ) {
     val colors = LocalPadlaColors.current.of(state.duty)
     val content = colors.content
     Column(
         Modifier
             .fillMaxWidth()
+            // Between Inactive and the states, and between the steps of setup, the hero changes its height, briefly animated.
+            .animateContentSize(tween(200))
             .background(colors.container, RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
             .padding(WindowInsets.statusBars.asPaddingValues())
             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
@@ -304,25 +300,25 @@ private fun Hero(
         }
         val fateUntil = config.fateChange(now)
         val fate = when {
-            state.duty == Duty.INACTIVE -> stringResource(inactiveSummary(config.enabled, readiness))
+            state.duty == Duty.INACTIVE -> stringResource(inactiveConsequence(config.enabled))
             config.untilSwitchedBack(now, fateUntil) -> stringResource(if (state.duty.ringing) R.string.notification_ringing_switch else R.string.notification_rejected_switch)
             fateUntil == null -> stringResource(if (state.duty.ringing) R.string.notification_ringing else R.string.notification_rejected)
             else -> stringResource(if (state.duty.ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil, now))
         }
-        val context = when {
-            state.duty == Duty.WORK || state.duty == Duty.BREAK -> stringResource(R.string.duty_work_summary)
-            state.duty == Duty.OFF || state.duty == Duty.OVERTIME -> stringResource(R.string.duty_off_summary)
-            else -> inactive
+        val context = when (state.duty) {
+            Duty.WORK, Duty.BREAK -> stringResource(R.string.duty_work_summary)
+            Duty.OFF, Duty.OVERTIME -> stringResource(R.string.duty_off_summary)
+            Duty.INACTIVE -> reason.orEmpty()
         }
         val type = MaterialTheme.typography
-        // Room for the tallest fate, with its time on any weekday, and the tallest context of the states that follow the
-        // working hours, measured at this width, keeps the button and the day in place across those states.
+        val screening = state.duty != Duty.INACTIVE
+        // While Padla screens calls, room for the tallest fate, with its time on any weekday, and the tallest context,
+        // measured at this width, keeps the button and the day in place when the toggle is used or the state changes.
         val fates = listOf(
             R.string.notification_ringing,
             R.string.notification_rejected,
             R.string.notification_ringing_switch,
             R.string.notification_rejected_switch,
-            R.string.status_inactive_summary,
         ).map { stringResource(it) } +
             (0L..6L).map { moment(WIDEST_MOMENT.plusDays(it), WIDEST_MOMENT.minusDays(1)) }.flatMap {
                 listOf(stringResource(R.string.notification_ringing_until, it), stringResource(R.string.notification_rejected_until, it))
@@ -336,36 +332,25 @@ private fun Hero(
                 tallest(fates, type.titleMedium) + tallest(contexts, type.bodyMedium)
             }
             val density = LocalDensity.current
-            // Without the day or a button below, nothing needs to stay in place, so the hero ends after its text.
-            val steady = state.duty != Duty.INACTIVE || onSimRoles != null
-            Column(Modifier.heightIn(min = if (steady) with(density) { (reserve + 8.dp.roundToPx() + 2.dp.roundToPx()).toDp() } else 0.dp)) {
-                Text(fate, style = type.titleMedium, color = content, modifier = Modifier.padding(top = 8.dp))
-                Text(context, style = type.bodyMedium, color = content.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp))
+            Column(Modifier.heightIn(min = if (screening) with(density) { (reserve + 8.dp.roundToPx() + 2.dp.roundToPx()).toDp() } else 0.dp)) {
+                Text(fate, style = type.titleMedium, color = content, modifier = Modifier.padding(top = 8.dp).testTag(HERO_FATE))
+                Text(context, style = type.bodyMedium, color = content.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp).testTag(HERO_CONTEXT))
             }
         }
 
         val action = toggleAction(config, state.duty, now)
-        if (onSimRoles != null) {
+        val button = fix?.let { (label, onClick) -> stringResource(label) to onClick } ?: action?.let { stringResource(it) to { onToggle(state.duty) } }
+        if (button != null) {
             Button(
-                onClick = onSimRoles,
+                onClick = button.second,
                 colors = ButtonDefaults.buttonColors(containerColor = content, contentColor = colors.container),
                 contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
                 modifier = Modifier.padding(top = 20.dp),
             ) {
-                Text(stringResource(R.string.choose_sim_roles), style = MaterialTheme.typography.titleMedium)
+                Text(button.first, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             }
         }
-        if (action != null) {
-            Button(
-                onClick = { onToggle(state.duty) },
-                colors = ButtonDefaults.buttonColors(containerColor = content, contentColor = colors.container),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
-                modifier = Modifier.padding(top = 20.dp),
-            ) {
-                Text(stringResource(action), style = MaterialTheme.typography.titleMedium)
-            }
-        }
-        if (state.duty != Duty.INACTIVE) {
+        if (screening) {
             val today = config.dayPlan(now.toLocalDate())
             DayBar(
                 today,
@@ -382,6 +367,10 @@ private fun Hero(
         }
     }
 }
+
+/** Test tags of the hero's two lines: what happens to work calls, and where the plan is or why Padla is inactive. */
+internal const val HERO_FATE = "hero-fate"
+internal const val HERO_CONTEXT = "hero-context"
 
 /**
  * The largest size from [max] down to [wrap] at which the text fits its box on one line, or else the largest size from
@@ -555,125 +544,41 @@ private fun RecentCalls(journal: Journal, recent: Recent, now: LocalDateTime) {
     }
 }
 
-/** One line for each SIM card in the phone: its mark, its name, and its role, the roles lined up while the names fit. */
+/**
+ * One line for each SIM card in the phone: its mark, its slot and carrier, its number while it fits, and its role at the
+ * end, where the roles line up.
+ */
 @Composable
 private fun SimsPreview(lines: List<SimLine>) {
     val style = MaterialTheme.typography.bodyMedium
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     if (lines.isEmpty()) {
-        Text(stringResource(R.string.sims_none), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.sims_none), style = style, color = muted)
         return
     }
-    val measurer = rememberTextMeasurer()
-    val nameWidth = with(LocalDensity.current) { lines.maxOf { measurer.measure(it.name, style).size.width }.toDp() }
     Column(Modifier.padding(top = 2.dp)) {
         lines.forEach { line ->
+            val name = line.number?.let { stringResource(R.string.sim_name_number, line.name, it) } ?: line.name
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 6.dp).clearAndSetSemantics { contentDescription = "${line.name}: ${line.roleName}" },
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp).clearAndSetSemantics { contentDescription = "$name: ${line.roleName}" },
             ) {
                 SimMark(line.role, 20.dp)
-                Text(
-                    line.name,
-                    style = style,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).padding(start = 10.dp).width(nameWidth),
-                )
-                Text(line.roleName, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun SetupSteps(
-    setup: Setup,
-    newSims: List<Sim>,
-    stored: List<SimCard>,
-    notificationsDenied: Boolean,
-    permissionsDenied: Boolean,
-    onScreening: () -> Unit,
-    onPermissions: () -> Unit,
-    onNotifications: () -> Unit,
-    onNotificationSettings: () -> Unit,
-    onAppSettings: () -> Unit,
-    onSim: (Int) -> Unit,
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
-    ) {
-        Column(Modifier.padding(vertical = 16.dp)) {
-            Text(
-                stringResource(R.string.setup_title),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 4.dp).semantics { heading() },
-            )
-            SetupStep(1, stringResource(R.string.setup_screening), setup.screening, onScreening)
-            SetupStep(2, stringResource(R.string.setup_permissions), setup.permissions && setup.phoneNumbers, onPermissions) {
-                if (permissionsDenied) {
-                    Text(stringResource(R.string.setup_permissions_denied), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onAppSettings, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.setup_app_settings)) }
-                }
-            }
-            SetupStep(3, stringResource(R.string.setup_notifications), setup.notifications, onNotifications) {
-                if (notificationsDenied) {
-                    Text(stringResource(R.string.setup_notifications_denied), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onNotificationSettings, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.setup_app_settings)) }
-                }
-            }
-            if (setup.permissions && setup.sims.isNotEmpty()) {
-                SetupStep(4, stringResource(R.string.setup_sims), newSims.isEmpty(), null) {
-                    val context = LocalContext.current
-                    newSims.forEach { sim ->
-                        val card = stored.find { it.subId == sim.subId }
-                        MarkRow(
-                            leading = { SimMark(null) },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onSim(sim.subId) },
-                        ) {
-                            Text(context.simName(sim, card), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if ((sim.number ?: card?.number) != null) {
-                                Text(context.slotName(sim), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+                Row(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text(line.name, style = style, maxLines = 1)
+                    if (line.number != null) {
+                        Text(
+                            " · ${line.number}",
+                            style = style,
+                            color = muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
                     }
                 }
+                Text(line.roleName, style = style, color = muted, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
             }
-        }
-    }
-}
-
-@Composable
-private fun SetupStep(number: Int, text: String, done: Boolean, onClick: (() -> Unit)?, details: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 4.dp, bottom = 4.dp)) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .padding(vertical = 10.dp)
-                .size(28.dp)
-                .background(if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-        ) {
-            if (done) {
-                Icon(painterResource(R.drawable.ic_check), stringResource(R.string.setup_done), tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
-            } else {
-                Text("$number", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-            }
-        }
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(
-                    text,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                if (!done && onClick != null) {
-                    FilledTonalButton(onClick, modifier = Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.setup_allow)) }
-                }
-            }
-            if (!done) details()
         }
     }
 }

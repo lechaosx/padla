@@ -3,18 +3,22 @@ package io.github.lechaosx.padla.ui
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.Manifest.permission.READ_CONTACTS
 import android.app.role.RoleManager
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.Groups
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
+import android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS
 import android.provider.Settings.EXTRA_APP_PACKAGE
 import android.telephony.PhoneNumberUtils
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
@@ -27,6 +31,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,6 +53,7 @@ import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.EXTRA_SIMS
 import io.github.lechaosx.padla.Journal
 import io.github.lechaosx.padla.R
+import io.github.lechaosx.padla.Readiness
 import io.github.lechaosx.padla.ScreenedCall
 import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.config
@@ -57,6 +63,7 @@ import io.github.lechaosx.padla.contactsWith
 import io.github.lechaosx.padla.journal
 import io.github.lechaosx.padla.labels
 import io.github.lechaosx.padla.numbers
+import io.github.lechaosx.padla.observed
 import io.github.lechaosx.padla.toggle
 import io.github.lechaosx.padla.unreachable
 import io.github.lechaosx.padla.updateConfig
@@ -135,6 +142,7 @@ fun PadlaApp(opened: NavKey? = null, onOpened: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val config by context.config.data.collectAsStateWithLifecycle(null)
     val journal by context.journal.data.collectAsStateWithLifecycle(Journal())
+    val observed by context.observed.data.collectAsStateWithLifecycle(null)
     fun update(change: (Config) -> Config) {
         scope.launch { context.updateConfig(change) }
     }
@@ -151,11 +159,14 @@ fun PadlaApp(opened: NavKey? = null, onOpened: () -> Unit = {}) {
     // Granting a role or permission pauses this activity, so resuming re-reads the setup and refreshes what depends on it.
     var setup by remember { mutableStateOf(Setup.of(context)) }
     var contactLabels by remember { mutableStateOf(context.contactLabels()) }
+    fun notifying() = context.checkSelfPermission(POST_NOTIFICATIONS) == PERMISSION_GRANTED
+    var notifications by remember { mutableStateOf(notifying()) }
     // Contacts change while Padla is in the background, so who calls from a number is looked up again after each resume.
     var contactsRead by remember { mutableIntStateOf(0) }
     fun reread() {
         setup = Setup.of(context)
         contactLabels = context.contactLabels()
+        notifications = notifying()
         contactsRead++
         val sims = setup.sims
         scope.launch { context.updateConfig { it.withSeen(sims) } }
@@ -173,46 +184,73 @@ fun PadlaApp(opened: NavKey? = null, onOpened: () -> Unit = {}) {
         subscriptions.addOnSubscriptionsChangedListener(context.mainExecutor, listener)
         onDispose { subscriptions.removeOnSubscriptionsChangedListener(listener) }
     }
-    val roleRequest = rememberLauncherForActivityResult(StartActivityForResult()) {}
-    // After repeated denials, Android denies permissions without a dialog.
-    var permissionsDenied by rememberSaveable { mutableStateOf(false) }
-    val permissionRequest = rememberLauncherForActivityResult(RequestMultiplePermissions()) { results -> permissionsDenied = !results.values.all { it } }
-    // After repeated denials, Android denies notifications without a dialog.
-    var notificationsDenied by rememberSaveable { mutableStateOf(false) }
-    val notificationRequest = rememberLauncherForActivityResult(RequestPermission()) { granted -> notificationsDenied = !granted }
+    // What Android showed before the pending request: the permissions it had a rationale for, and when it was asked. They
+    // outlive a recreated activity, as the request's result does.
+    val activity = LocalActivity.current
+    fun rationale(permission: String) = activity?.shouldShowRequestPermissionRationale(permission) == true
+    var rationaleBefore by rememberSaveable { mutableStateOf("") }
+    var askedAt by rememberSaveable { mutableLongStateOf(0L) }
+    fun asking(permissions: List<String>) {
+        rationaleBefore = permissions.filter(::rationale).joinToString(",")
+        askedAt = SystemClock.elapsedRealtime()
+    }
+    // A person takes longer than this to answer a dialog, so an answer this quick came without one.
+    fun atOnce() = SystemClock.elapsedRealtime() - askedAt < 500
+    fun deniedForGood(permission: String, granted: Boolean) =
+        deniedForGood(!granted, permission in rationaleBefore.split(","), rationale(permission), atOnce())
+    var screeningDenied by rememberSaveable { mutableStateOf(false) }
+    val roleRequest = rememberLauncherForActivityResult(StartActivityForResult()) { result ->
+        val held = context.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
+        screeningDenied = deniedForGood(result.resultCode == Activity.RESULT_CANCELED && !held, before = false, after = false, atOnce = atOnce())
+    }
+    var accessDenied by rememberSaveable { mutableStateOf(false) }
+    val accessRequest = rememberLauncherForActivityResult(RequestMultiplePermissions()) { results ->
+        accessDenied = results.any { (permission, granted) -> deniedForGood(permission, granted) }
+    }
+    val notificationRequest = rememberLauncherForActivityResult(RequestPermission()) {}
+    fun appSettings() = context.startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
 
-    // Contact lookups would block the main thread, so the rules are checked on the IO dispatcher.
+    // Contact lookups would block the main thread, so the rules are checked on the IO dispatcher. Contacts that cannot be
+    // read tell nothing, as without access to them.
     val byNumber = remember(contactsRead) { ConcurrentHashMap<String, Pair<Set<Long>, Set<String>>>() }
     val country = remember { context.getSystemService(TelephonyManager::class.java).networkCountryIso }
     val sameNumber = { a: String, b: String -> PhoneNumberUtils.areSamePhoneNumber(a, b, country) }
     val checkOf: suspend (List<CallerRule>) -> RulesCheck? = { rules ->
         if (context.checkSelfPermission(READ_CONTACTS) != PERMISSION_GRANTED) null else withContext(Dispatchers.IO) {
-            val found = rules.mapNotNull { (it.callers as? Callers.Contact)?.key }.distinct().mapNotNull { key -> context.contact(key)?.let { key to it } }.toMap()
-            val contacts = found.mapValues { (key, contact) -> RuleContact(key, contact.name, context.numbers(contact.id)) }
-            val ruleIds = found.mapValues { it.value.id }
-            val shadows = unreachable(
-                rules,
-                { number ->
-                    val (ids, labels) = byNumber.getOrPut(number) { context.contactsWith(number).map { it.id }.toSet().let { it to context.labels(it) } }
-                    caller(ids, labels, ruleIds)
-                },
-                { key -> contacts[key]?.numbers.orEmpty().map { it.number } },
-                sameNumber,
-            )
-            RulesCheck(contacts, shadows)
+            try {
+                val found = rules.mapNotNull { (it.callers as? Callers.Contact)?.key }.distinct().mapNotNull { key -> context.contact(key)?.let { key to it } }.toMap()
+                val contacts = found.mapValues { (key, contact) -> RuleContact(key, contact.name, context.numbers(contact.id)) }
+                val ruleIds = found.mapValues { it.value.id }
+                val shadows = unreachable(
+                    rules,
+                    { number ->
+                        val (ids, labels) = byNumber.getOrPut(number) { context.contactsWith(number).map { it.id }.toSet().let { it to context.labels(it) } }
+                        caller(ids, labels, ruleIds)
+                    },
+                    { key -> contacts[key]?.numbers.orEmpty().map { it.number } },
+                    sameNumber,
+                )
+                RulesCheck(contacts, shadows)
+            } catch (_: IllegalStateException) {
+                null
+            }
         }
     }
 
     val contactOf: suspend (Callers) -> RuleContact? = { callers ->
         withContext(Dispatchers.IO) {
-            when (callers) {
-                is Callers.Contact -> context.contact(callers.key)?.let { RuleContact(callers.key, it.name, context.numbers(it.id)) }
-                // The provider's lookup is looser than screening, so only a contact with the number by screening's measure counts.
-                is Callers.Number -> context.contactsWith(callers.number).firstNotNullOfOrNull { contact ->
-                    context.numbers(contact.id).takeIf { numbers -> numbers.any { sameNumber(it.number, callers.number) } }
-                        ?.let { RuleContact(contact.key, contact.name, it) }
+            try {
+                when (callers) {
+                    is Callers.Contact -> context.contact(callers.key)?.let { RuleContact(callers.key, it.name, context.numbers(it.id)) }
+                    // The provider's lookup is looser than screening, so only a contact with the number by screening's measure counts.
+                    is Callers.Number -> context.contactsWith(callers.number).firstNotNullOfOrNull { contact ->
+                        context.numbers(contact.id).takeIf { numbers -> numbers.any { sameNumber(it.number, callers.number) } }
+                            ?.let { RuleContact(contact.key, contact.name, it) }
+                    }
+                    else -> null
                 }
-                else -> null
+            } catch (_: IllegalStateException) {
+                null
             }
         }
     }
@@ -301,6 +339,18 @@ fun PadlaApp(opened: NavKey? = null, onOpened: () -> Unit = {}) {
 
     // The configuration loads within moments; showing a default one first would flash a wrong state.
     val loaded = config ?: return
+    val setUp = observed?.setUp ?: return
+    // Padla asks to notify when it starts screening in front of the user, as then the status shows what it does. Android
+    // shows the dialog only until the user denies it twice, so asking at each start never turns into nagging.
+    val screening = loaded.enabled && setup.readiness(loaded.sims) == Readiness.READY
+    var screened by remember { mutableStateOf(screening) }
+    LaunchedEffect(screening) {
+        if (screening && !screened && context.checkSelfPermission(POST_NOTIFICATIONS) != PERMISSION_GRANTED) {
+            notificationRequest.launch(POST_NOTIFICATIONS)
+            context.observed.updateData { it.copy(askedToNotify = true) }
+        }
+        screened = screening
+    }
     /** Opens [draft] in the hour rule editor. */
     fun editHours(draft: HourDraft) {
         // A second tap before the editor opens would stack another one over it.
@@ -320,24 +370,33 @@ fun PadlaApp(opened: NavKey? = null, onOpened: () -> Unit = {}) {
                     config = loaded,
                     journal = journal,
                     setup = setup,
+                    setUp = setUp,
                     now = now,
-                    notificationsDenied = notificationsDenied,
-                    permissionsDenied = permissionsDenied,
+                    deniedForGood = when (setup.readiness(loaded.sims)) {
+                        Readiness.SCREENING -> screeningDenied
+                        Readiness.ACCESS -> accessDenied
+                        else -> false
+                    },
                     update = ::update,
                     onToggle = { seen ->
                         now = LocalDateTime.now()
                         update { it.toggle(now, seen) }
                     },
                     onScreening = {
+                        asking(emptyList())
                         roleRequest.launch(context.getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
                     },
-                    onPermissions = { permissionRequest.launch(Setup.PERMISSIONS) },
-                    onNotifications = { notificationRequest.launch(POST_NOTIFICATIONS) },
+                    onAccess = {
+                        asking(Setup.ACCESS_PERMISSIONS.toList())
+                        accessRequest.launch(Setup.ACCESS_PERMISSIONS)
+                    },
+                    // The call-screening role is chosen among the default apps.
+                    onSettings = {
+                        if (setup.readiness(loaded.sims) == Readiness.SCREENING) context.startActivity(Intent(ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) else appSettings()
+                    },
+                    notificationsOff = !notifications && observed?.askedToNotify == true,
                     onNotificationSettings = {
                         context.startActivity(Intent(ACTION_APP_NOTIFICATION_SETTINGS).putExtra(EXTRA_APP_PACKAGE, context.packageName))
-                    },
-                    onAppSettings = {
-                        context.startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
                     },
                     snackbar = snackbar,
                     navigate = { backStack.add(it) },
@@ -451,3 +510,10 @@ fun PadlaApp(opened: NavKey? = null, onOpened: () -> Unit = {}) {
         },
     )
 }
+
+/**
+ * Whether Android no longer asks for a permission or role that it [denied]: it denied it again after showing a rationale
+ * [before] and has none to show [after], or it answered [atOnce], without a dialog. A first dialog that is dismissed
+ * counts as neither.
+ */
+internal fun deniedForGood(denied: Boolean, before: Boolean, after: Boolean, atOnce: Boolean) = denied && !after && (before || atOnce)

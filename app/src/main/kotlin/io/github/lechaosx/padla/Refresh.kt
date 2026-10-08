@@ -55,9 +55,15 @@ suspend fun Context.refresh() = withContext(NonCancellable) {
         val newSims = cards.new
         val newIds = newSims.map { it.subId }.toSet()
         val asked = if (observing.unannounced(newIds).isNotEmpty() && showNewSims(newSims)) newIds else emptySet()
-        observed.updateData { observing.announced(asked, current.sims.filter { it.role != null }.map { it.subId }.toSet()).copy(state = state) }
+        val readiness = setup.readiness(current.sims)
+        val setUp = previous.seenReady(readiness).setUp
+        // The app notes that it asked to notify without this lock, so that note is kept from the record as written.
+        observed.updateData { written ->
+            observing.announced(asked, current.sims.filter { it.role != null }.map { it.subId }.toSet())
+                .copy(state = state, setUp = setUp, askedToNotify = written.askedToNotify)
+        }
         val fateUntil = current.fateChange(local)
-        showStatus(state, fateUntil, current.untilSwitchedBack(local, fateUntil), toggleAction(current, state.duty, local), local, setup.readiness(current.sims), cards)
+        showStatus(state, fateUntil, current.untilSwitchedBack(local, fateUntil), toggleAction(current, state.duty, local), local, readiness, cards, setupStep(readiness, setUp))
         TileService.requestListeningState(this@refresh, ComponentName(this@refresh, StateTile::class.java))
         if (summary.isNotEmpty()) showSummary(summary, local)
         if (newSims.isEmpty()) cancelNewSims()

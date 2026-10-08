@@ -74,11 +74,11 @@ class SimsTest {
 
     @Test
     fun `an absent SIM keeps what was last seen of it`() {
-        val config = Config(sims = listOf(SimCard(1, SimRole.WORK, label = "Office", number = "+420 777 000 111", carrier = "Old", slot = 1)))
+        val config = Config(sims = listOf(SimCard(1, SimRole.WORK, number = "+420 777 000 111", carrier = "Old", slot = 1)))
 
         assertEquals(config, config.withSeen(listOf(personal)))
         assertEquals(
-            listOf(SimCard(1, SimRole.WORK, label = "Office", number = "+420 777 000 111", carrier = "T-Mobile CZ", slot = 0)),
+            listOf(SimCard(1, SimRole.WORK, number = "+420 777 000 111", carrier = "T-Mobile CZ", slot = 0)),
             config.withSeen(listOf(work.copy(number = null))).sims,
         )
     }

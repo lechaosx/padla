@@ -76,4 +76,11 @@ class SummaryTest {
             assertEquals(observed, Json.decodeFromString(Observed.serializer(), Json.encodeToString(Observed.serializer(), observed)))
         }
     }
+
+    @Test
+    fun `first setup ends only once Padla can screen calls, not when a switched-on Padla sees a duty`() {
+        assertEquals(false, Observed(duty = Duty.WORK).seenReady(Readiness.ACCESS).setUp)
+        assertEquals(true, Observed().seenReady(Readiness.READY).setUp)
+        assertEquals(true, Observed(setUp = true).seenReady(Readiness.NO_SIM).setUp)
+    }
 }

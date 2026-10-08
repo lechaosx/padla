@@ -27,9 +27,11 @@ fun dutyName(duty: Duty) = when (duty) {
     Duty.OVERTIME -> R.string.duty_overtime
 }
 
-/** Why Padla is inactive and what to do, as one text; see [inactiveReason]. */
-fun Resources.inactiveText(enabled: Boolean, readiness: Readiness, cards: SimCards): String =
-    inactiveReason(enabled, readiness, cards).joinToString(" ") { getString(it) }
+/** Why Padla is inactive, see [inactiveReason], with the [step] of first setup it is; null while it screens calls. */
+fun Resources.inactiveText(enabled: Boolean, readiness: Readiness, cards: SimCards, step: Int?): String? {
+    val reason = getString(inactiveReason(enabled, readiness, cards) ?: return null)
+    return if (step == null) reason else getString(R.string.setup_progress, reason, step)
+}
 
 /**
  * What the toggle does for a user who sees [duty] at [now], or null while it has nothing to toggle: stop or allow work
@@ -68,10 +70,10 @@ fun Context.openPadla(): PendingIntent =
 
 /**
  * Shows the global state, and until when work calls keep ringing or being rejected as of [now], as an ongoing
- * notification while Padla is active, or what keeps it from screening calls, which lasts [untilSwitchedBack] when an
- * exception without an end decides it. It offers the toggle by its [action] while Padla can screen calls.
+ * notification while Padla is active, or what keeps it from screening calls with the [step] of first setup it is, which
+ * lasts [untilSwitchedBack] when an exception without an end decides it. It offers the toggle by its [action] while Padla can screen calls.
  */
-fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, untilSwitchedBack: Boolean, action: Int?, now: LocalDateTime, readiness: Readiness, cards: SimCards) {
+fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, untilSwitchedBack: Boolean, action: Int?, now: LocalDateTime, readiness: Readiness, cards: SimCards, step: Int?) {
     val ready = readiness == Readiness.READY
     val notifications = getSystemService(NotificationManager::class.java)
     if (state.duty == Duty.INACTIVE) {
@@ -90,8 +92,8 @@ fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, untilSwitc
         notification
             .setSmallIcon(dutyIcon(Duty.INACTIVE))
             .setContentTitle(getString(R.string.status_inactive))
-            .setContentText(getString(inactiveSummary(true, readiness)))
-            .setStyle(Notification.BigTextStyle().bigText("${getString(inactiveSummary(true, readiness))} ${resources.inactiveText(true, readiness, cards)}"))
+            .setContentText(getString(inactiveConsequence(enabled = true)))
+            .setStyle(Notification.BigTextStyle().bigText("${getString(inactiveConsequence(enabled = true))}\n${resources.inactiveText(true, readiness, cards, step)}"))
     } else {
         val ringing = state.duty.ringing
         notification
@@ -154,7 +156,8 @@ fun Context.showNewSims(sims: List<Sim>): Boolean {
     val notification = Notification.Builder(this, SIMS_CHANNEL)
         .setSmallIcon(R.drawable.ic_sim_new)
         .setContentTitle(resources.getQuantityString(R.plurals.new_sims_title, sims.size))
-        .setContentText(sims.joinToString { simName(it, null) })
+        // The number last, so that it is what a short line cuts off.
+        .setContentText(sims.joinToString { sim -> sim.number?.let { getString(R.string.sim_name_number, simName(sim, null), it) } ?: simName(sim, null) })
         // Its own request code and the current extras, as a pending intent that differs from another only in its extras is the same one.
         .setContentIntent(PendingIntent.getActivity(this, NEW_SIMS_ID, newSimsIntent(sims), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         .setAutoCancel(true)

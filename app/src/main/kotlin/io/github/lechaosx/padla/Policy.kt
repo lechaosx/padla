@@ -201,23 +201,26 @@ enum class Decision(val reject: Boolean) {
 data class Verdict(val decision: Decision, val rule: Callers? = null)
 
 /**
- * Decides a call from [number], empty if withheld, by [caller] that arrives on [subId], null if the SIM is
- * unidentified. The first rule that matches the caller decides; everyone else is a work caller on a Work SIM and a
- * personal one on a Mixed SIM.
+ * Decides a call from [number], empty if withheld, by [caller] that arrives on [subId], null if the SIM is unidentified,
+ * while Padla has the [readiness] to screen calls. The first rule that matches the caller decides; everyone else is a
+ * work caller on a Work SIM and a personal one on a Mixed SIM.
  */
 fun decide(
     config: Config,
+    readiness: Readiness,
     subId: Int?,
     number: String,
     caller: Caller,
     now: LocalDateTime,
     sameNumber: (String, String) -> Boolean,
 ): Verdict {
-    if (!config.enabled) return Verdict(Decision.PADLA_OFF)
+    if (!config.enabled || readiness != Readiness.READY) return Verdict(Decision.PADLA_OFF)
     if (subId == null) return Verdict(Decision.SIM_UNKNOWN)
     val role = config.sims.find { it.subId == subId }?.role ?: return Verdict(Decision.NEW_SIM)
     if (role == SimRole.PERSONAL) return Verdict(Decision.PERSONAL_SIM)
-    val rule = config.rules.firstOrNull { it.appliesAt(now) && it.callers.matches(number, caller, sameNumber) }
+    // A withheld number is no contact's.
+    val who = if (number.isEmpty()) Caller(known = false) else caller
+    val rule = config.rules.firstOrNull { it.appliesAt(now) && it.callers.matches(number, who, sameNumber) }
     val decision = when (rule?.kind ?: if (role == SimRole.WORK) CallerKind.WORK else CallerKind.PERSONAL) {
         CallerKind.WORK -> when (config.globalState(now).duty) {
             Duty.INACTIVE -> Decision.PADLA_OFF

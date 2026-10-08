@@ -22,7 +22,8 @@ Screening behavior needs a real phone with the call-screening role
 and a second phone to place calls from. Padla's rejected calls show why each
 was rejected and the SIM it arrived on; a call missing from them rang.
 
-The notifications, the tile, and the refresh alarm also need a real phone. On
+The notifications, the tile, the refresh alarm, and the system permission
+dialogs also need a real phone. On
 HyperOS, check that Autostart is allowed for Padla in its app settings.
 `adb shell dumpsys alarm | grep -A3 io.github.lechaosx.padla` shows when the
 next refresh is due.
@@ -60,7 +61,8 @@ keytool -genkeypair -keystore padla.jks -storetype PKCS12 -alias padla -keyalg R
 | When a summary is due and what it lists | [Summary](app/src/main/kotlin/io/github/lechaosx/padla/Summary.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SummaryTest.kt) |
 | Status, summary, and new-SIM notifications, and what the toggle is called | [Notifications](app/src/main/kotlin/io/github/lechaosx/padla/Notifications.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/NotificationsTest.kt) |
 | Quick Settings tile | [StateTile](app/src/main/kotlin/io/github/lechaosx/padla/StateTile.kt) |
-| Setup steps and whether Padla can screen calls | [Setup](app/src/main/kotlin/io/github/lechaosx/padla/Setup.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SetupTest.kt) |
+| Whether Padla can screen calls, what it lacks first, the step of first setup, and why it is inactive | [Setup](app/src/main/kotlin/io/github/lechaosx/padla/Setup.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SetupTest.kt) |
+| The hero: the state, its lines, the switch, and the button that toggles or fixes what Padla lacks | [HomeScreen](app/src/main/kotlin/io/github/lechaosx/padla/ui/HomeScreen.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/HomeScreenTest.kt), [line tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/HeroTextTest.kt) |
 | Configuration and journal | [Storage](app/src/main/kotlin/io/github/lechaosx/padla/Storage.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/StorageTest.kt) |
 | Periods of rejected calls, retention, what the main screen shows of them, and undoing their deletion | [Journal](app/src/main/kotlin/io/github/lechaosx/padla/Journal.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/JournalTest.kt) |
 | The Working hours screen, the line on exceptions in the main screen's preview, the hour rule editor and its presets, and undoing a rule's deletion | [HourRules](app/src/main/kotlin/io/github/lechaosx/padla/ui/HourRules.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/HourDraftTest.kt), [list tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/WorkingHoursScreenTest.kt) |
@@ -69,7 +71,7 @@ keytool -genkeypair -keystore padla.jks -storetype PKCS12 -alias padla -keyalg R
 | Week charts, the day bar, the control of days and intervals, and own hours | [Week](app/src/main/kotlin/io/github/lechaosx/padla/ui/Week.kt) |
 | The screen of SIM cards and the main screen's preview of them | [Sims](app/src/main/kotlin/io/github/lechaosx/padla/ui/Sims.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/SimsScreenTest.kt) |
 | Swiping a rule or a call away | [SwipeToDelete](app/src/main/kotlin/io/github/lechaosx/padla/ui/SwipeToDelete.kt), [rule tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/RulesScreenTest.kt), [call tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/CallsScreenTest.kt) |
-| Screens and navigation, where choosing SIM roles and a notification open, and opening Padla from one | [App](app/src/main/kotlin/io/github/lechaosx/padla/ui/App.kt), [back stack tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/BackStackTest.kt), [activity tests](app/src/test/kotlin/io/github/lechaosx/padla/MainActivityTest.kt), [renders](app/src/test/kotlin/io/github/lechaosx/padla/ui/ScreenRenders.kt) |
+| Screens and navigation, where choosing SIM roles and a notification open, opening Padla from one, and asking for permissions | [App](app/src/main/kotlin/io/github/lechaosx/padla/ui/App.kt), [back stack tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/BackStackTest.kt), [activity tests](app/src/test/kotlin/io/github/lechaosx/padla/MainActivityTest.kt), [renders](app/src/test/kotlin/io/github/lechaosx/padla/ui/ScreenRenders.kt) |
 | UI | [HomeScreen](app/src/main/kotlin/io/github/lechaosx/padla/ui/HomeScreen.kt), [Week](app/src/main/kotlin/io/github/lechaosx/padla/ui/Week.kt), [Rules](app/src/main/kotlin/io/github/lechaosx/padla/ui/Rules.kt), [HourRules](app/src/main/kotlin/io/github/lechaosx/padla/ui/HourRules.kt), [Sims](app/src/main/kotlin/io/github/lechaosx/padla/ui/Sims.kt), [Calls](app/src/main/kotlin/io/github/lechaosx/padla/ui/Calls.kt) |
 | Colors, type, and the state colors | [Theme](app/src/main/kotlin/io/github/lechaosx/padla/ui/Theme.kt) |
 | Strings and translations | [English](app/src/main/res/values/strings.xml), [Czech](app/src/main/res/values-cs/strings.xml) |

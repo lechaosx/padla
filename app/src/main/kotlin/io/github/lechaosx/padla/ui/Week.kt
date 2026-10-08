@@ -41,6 +41,7 @@ import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -161,8 +162,13 @@ fun ScreenScaffold(
     bottomBar: @Composable () -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
-    // The large title collapses only while the content can scroll, as Material 3 does.
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(canScroll = { state.canScrollForward || state.canScrollBackward })
+    // The large title collapses only while the content can scroll, as Material 3 does. Content that fits only below the
+    // collapsed title can no longer scroll once it collapsed, so a collapsed title counts too, or it could never expand.
+    val bar = rememberTopAppBarState()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
+        bar,
+        canScroll = { state.canScrollForward || state.canScrollBackward || bar.collapsedFraction > 0f },
+    )
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,

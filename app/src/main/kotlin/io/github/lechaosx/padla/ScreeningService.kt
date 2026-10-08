@@ -39,13 +39,16 @@ class ScreeningService : CallScreeningService() {
             // Telecom waits for a response, so a call that cannot be decided is allowed.
             val (contact, verdict) = try {
                 val config = config.data.first()
-                val contacts = contactsWith(number)
+                val setup = Setup.of(this@ScreeningService, sims)
+                // Without the access, Padla is not ready and decides nothing, so it looks up no contacts.
+                val contacts = if (setup.access) contactsWith(number) else emptyList()
                 val ids = contacts.map { it.id }.toSet()
                 val labels = if (config.rules.any { it.callers is Callers.Label }) labels(ids) else emptySet()
                 val ruleContacts = if (ids.isEmpty()) emptyMap() else ruleContacts(config.rules, contacts)
                 val countryIso = countryIso(subId)
                 val verdict = decide(
                     config = config,
+                    readiness = setup.readiness(config.sims),
                     subId = subId,
                     number = number,
                     caller = caller(ids, labels, ruleContacts),

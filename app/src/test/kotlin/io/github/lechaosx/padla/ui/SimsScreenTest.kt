@@ -31,14 +31,14 @@ class SimsScreenTest {
     private val context get() = RuntimeEnvironment.getApplication()
 
     @Test
-    fun `the preview names each SIM in the phone with its role, or says it has none yet`() {
+    fun `the preview names each SIM in the phone by its slot and carrier, with its number if known, and its role or that it has none yet`() {
         val cards = simCards(CONFIG.sims.drop(1) + REMOVED, SETUP.sims + NEW_SIM)
 
         assertEquals(
             listOf(
-                SimLine(null, "+420 731 000 111", "No role yet"),
-                SimLine(SimRole.WORK, "Office", "Work"),
-                SimLine(null, "SIM 2 · O2 CZ", "No role yet"),
+                SimLine(null, "SIM 1 · Vodafone CZ", "+420 731 000 111", "No role yet"),
+                SimLine(SimRole.WORK, "SIM 2 · T-Mobile CZ", "+420 605 111 222", "Work"),
+                SimLine(null, "SIM 3 · O2 CZ", null, "No role yet"),
             ),
             context.simLines(cards),
         )
@@ -49,9 +49,9 @@ class SimsScreenTest {
         val opened = mutableListOf<Int>()
         compose.setContent { PadlaTheme { SimsScreen(CONFIG.copy(sims = CONFIG.sims + REMOVED), SETUP.sims, opened::add, {}) } }
 
-        compose.onNodeWithText("Office").performClick()
+        compose.onNodeWithText("SIM 2 · T-Mobile CZ").performClick()
         compose.onNodeWithText("1 removed SIM card").performClick()
-        compose.onNodeWithText("+420 605 000 333").performClick()
+        compose.onNodeWithText("SIM · O2 CZ").performClick()
 
         assertEquals(listOf(2, REMOVED.subId), opened)
     }

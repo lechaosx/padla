@@ -1,12 +1,26 @@
 package io.github.lechaosx.padla
 
+import android.Manifest.permission.POST_NOTIFICATIONS
+import android.Manifest.permission.READ_CONTACTS
+import android.Manifest.permission.READ_PHONE_STATE
+import android.app.role.RoleManager
+import android.os.Process
+import android.telephony.SubscriptionManager
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric.buildActivity
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.shadows.ShadowRoleManager
+import org.robolectric.shadows.ShadowSubscriptionManager.SubscriptionInfoBuilder
 import org.robolectric.annotation.Config as Robolectric
 
 @RunWith(RobolectricTestRunner::class)
@@ -18,7 +32,7 @@ class MainActivityTest {
 
     private val sims = listOf(Sim(1, slot = 0, carrier = "Vodafone CZ", number = null), Sim(2, slot = 1, carrier = "O2 CZ", number = null))
 
-    private fun shows(text: String) = compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    private fun shows(text: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
     @Test
     fun `the notification about new SIM cards opens them`() {
@@ -35,5 +49,45 @@ class MainActivityTest {
         padla.newIntent(RuntimeEnvironment.getApplication().newSimsIntent(sims))
 
         shows("SIM cards")
+    }
+
+    /** A phone where Padla holds the role and access to the phone and the contacts, with one SIM card. */
+    private fun phone() {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app).grantPermissions(READ_PHONE_STATE, READ_CONTACTS)
+        ShadowRoleManager.addRoleHolder(RoleManager.ROLE_CALL_SCREENING, app.packageName, Process.myUserHandle())
+        shadowOf(app.getSystemService(SubscriptionManager::class.java)).setActiveSubscriptionInfoList(
+            listOf(SubscriptionInfoBuilder.newBuilder().setId(1).setSimSlotIndex(0).setDisplayName("Vodafone CZ").buildSubscriptionInfo()),
+        )
+    }
+
+    /** Switches Padla on and makes its SIM card Work, as a user finishing setup does, so that Padla starts screening. */
+    private fun startScreening() {
+        shows("Choose SIM roles")
+        compose.onNodeWithContentDescription("Padla.").performClick()
+        compose.onNodeWithText("Choose SIM roles").performClick()
+        shows("Mixed")
+        compose.onNodeWithText("Work").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        shows("Callers")
+    }
+
+    private fun askedToNotify(padla: ActivityController<MainActivity>) =
+        shadowOf(padla.get()).lastRequestedPermission?.requestedPermissions?.toList() == listOf(POST_NOTIFICATIONS)
+
+    // One test, as the stored configuration outlives a test: the second activity opens on what the first stored.
+    @Test
+    fun `Padla asks to notify when it starts screening, and not when it is opened while it already screens`() {
+        phone()
+        val first = buildActivity(MainActivity::class.java).setup()
+
+        startScreening()
+
+        compose.waitUntil(5_000) { askedToNotify(first) }
+        first.pause().stop().destroy()
+        val second = buildActivity(MainActivity::class.java).setup()
+        shows("Callers")
+        compose.waitForIdle()
+        assertFalse(askedToNotify(second))
     }
 }

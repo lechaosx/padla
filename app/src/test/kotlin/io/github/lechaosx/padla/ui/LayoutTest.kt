@@ -1,24 +1,34 @@
 package io.github.lechaosx.padla.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
 import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.Once
 import io.github.lechaosx.padla.Weekly
+import io.github.lechaosx.padla.withNumber
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CHECK
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CONFIG
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CONTACT_OF
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.HOURS
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.LABELS
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.MANY_RULES
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.NEW_SIM
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.SETUP
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.TUESDAY_MORNING
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -63,6 +73,22 @@ class LayoutTest {
         assertEquals(before, listOf(y("Days"), y("Hours"), y("Add hours")))
     }
 
+    @Test
+    fun `a new SIM's screen stays in place when it gets a role and a number`() {
+        var config by mutableStateOf(CONFIG)
+        compose.setContent { PadlaTheme { SimScreen(config, SETUP.sims + NEW_SIM, NEW_SIM.subId, { config = it(config) }, {}) } }
+        fun roles() = listOf(y("Personal"), y("Work"), y("Mixed"))
+        val before = listOf(y("Enter this SIM's number")) + roles()
+
+        compose.onNodeWithText("Work").performClick()
+        compose.waitForIdle()
+        assertEquals(before, listOf(y("Enter this SIM's number")) + roles())
+
+        config = config.withNumber(NEW_SIM.subId, "+420 605 333 444", NEW_SIM)
+        compose.waitForIdle()
+        assertEquals(before, listOf(y("Edit this SIM's number")) + roles())
+    }
+
     private fun dragUp() {
         compose.onRoot().performTouchInput { swipeUp(startY = centerY, endY = centerY - 400f) }
     }
@@ -91,6 +117,21 @@ class LayoutTest {
         compose.waitForIdle()
 
         assertEquals(before, y("The first rule that matches a caller decides."))
+    }
+
+    @Test
+    fun `content just taller than the screen collapses the title when dragged up and expands it again when dragged down`() {
+        // Taller than the screen below the expanded title, shorter than below the collapsed one.
+        compose.setContent { PadlaTheme { ScreenScaffold("Title", {}) { item { Text("Top", Modifier.fillMaxWidth().height(780.dp)) } } } }
+        val top = y("Top")
+
+        compose.onRoot().performTouchInput { swipeUp(startY = centerY, endY = centerY - 500f) }
+        compose.waitForIdle()
+        assertTrue(y("Top") < top)
+
+        compose.onRoot().performTouchInput { swipeDown(startY = centerY - 300f, endY = centerY + 500f) }
+        compose.waitForIdle()
+        assertEquals(top, y("Top"))
     }
 
     @Test

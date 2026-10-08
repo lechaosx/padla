@@ -9,6 +9,8 @@ for technical contracts.
 
 ## Experience
 
+- **[Explicit]** When Padla is unsure, the call rings: wrongly rejecting a call
+  is a deal breaker, while wrongly letting one ring is only annoying.
 - **[Explicit]** Outside working hours, a work call neither rings nor shows a
   missed-call notification.
 - **[Explicit]** Rejected calls stay in the call history as blocked calls.
@@ -30,25 +32,26 @@ for technical contracts.
 - **[Explicit]** SIM roles are chosen on a screen of SIM cards of their own,
   which the main screen previews. Each card opens its own screen.
 - **[Explicit]** The SIM cards preview shows one line per SIM card in the phone,
-  as the callers preview does per kind: its mark, its name, and its role, or
-  that it has no role yet.
-- **[Explicit]** The main screen's button for SIM roles, the setup step, and the
-  notification about new SIM cards open the SIM card in question, or the screen
-  of SIM cards when several apply.
-- **[Explicit]** Padla shows a SIM card's phone number wherever it names the
-  card. A card without a known number shows its slot and carrier name.
+  as the callers preview does per kind: its mark, its slot and carrier, its
+  number while it fits, and at the end its role, or that it has no role yet,
+  lined up with the other cards' roles.
+- **[Explicit]** The hero's button for SIM roles and the notification about new
+  SIM cards open the SIM card in question, or the screen of SIM cards when
+  several apply.
+- **[Explicit]** While Padla is Inactive, the hero's button is the main
+  screen's only prompt to choose SIM roles.
+- **[Explicit]** The SIM cards section stays the general way to choose SIM
+  roles.
+- **[Implicit]** The hero's button for SIM roles opens the SIM cards without a
+  role first, and otherwise the Personal ones.
+- **[Explicit]** A SIM card is identified everywhere by its slot and carrier,
+  such as SIM 1 · Vodafone CZ, with its number when there is room.
 - **[Explicit]** When Android knows no number for a SIM card, the user can
-  enter it once on the card's screen. Padla remembers it with the card, like
-  its name.
+  enter it once on the card's screen. Padla remembers it with the card.
 - **[Implicit]** The user can enter a SIM card's number also before choosing its
   role.
-- **[Explicit]** Padla asks for access to phone numbers in the same setup step
-  as contacts and phone, without a separate control for it.
-- **[Implicit]** The setup step for permissions stays open until access to
-  phone numbers is granted, and offers the app settings once Android stops
-  asking.
-- **[Implicit]** The user can name a SIM card. Padla then shows the name first
-  and the number after it.
+- **[Explicit]** Padla asks for access to phone numbers together with the phone
+  and contacts, without a separate control for it.
 - **[Implicit]** A SIM card's role shows as a SIM card that is empty for
   Personal, full for Work, and half full for Mixed.
 - **[Explicit]** Padla can be switched on and off at any time. It screens calls
@@ -570,20 +573,54 @@ for technical contracts.
   calls, on the main screen and the tile whether it is switched on or off, and
   in the status notification while it is switched on: while setup is
   incomplete, without a SIM card, or while no SIM card in the phone is Work or
-  Mixed. It says why and what to do.
+  Mixed.
+- **[Explicit]** Inactive says three things, each once: the first line what
+  happens to work calls, the second line why, and the button the fix. The
+  action is never repeated in the text.
+- **[Explicit]** Each of the hero's two lines fits one line at the default font
+  size on a typical phone, in English and Czech.
 - **[Explicit]** While Padla is switched off, there is no status notification.
-- **[Explicit]** The switch keeps working while Padla is Inactive, and the text
-  says whether screening will start by itself: switched on, work calls are not
-  rejected yet and Padla starts once it can; switched off, work calls are not
-  rejected. So the user decides, also after a SIM card swap, whether screening
-  resumes by itself.
-- **[Implicit]** The reason names what Padla lacks: setup, a SIM card, or a
-  Work or Mixed SIM card, then whether every SIM card is Personal or one has no
-  role yet. The tile says Inactive, and that it starts by itself while switched
-  on.
-- **[Implicit]** The main screen's button for SIM roles shows while every SIM
-  card in the phone is Personal, as the setup step lists the cards without a
-  role.
+- **[Explicit]** The switch keeps working while Padla is Inactive, and the
+  first line says whether screening will start by itself: switched on, work
+  calls are not rejected yet; switched off, they are not rejected. So the user
+  decides, also after a SIM card swap, whether screening resumes by itself.
+- **[Implicit]** The reason names the first thing Padla lacks: call screening,
+  the phone and contacts, a SIM card, or a Work or Mixed SIM card, saying whether one has
+  no role yet or every one is Personal. While Padla could screen calls but is
+  switched off, the reason is that.
+- **[Implicit]** The tile says Inactive and what happens to work calls. The
+  status notification adds the reason below.
+- **[Explicit]** Setup lives in the hero: while Padla is Inactive, the hero
+  shows the first thing missing, one line of why, and a single button that
+  fixes exactly that.
+- **[Explicit]** First setup and anything that breaks later, such as a revoked
+  permission or a new SIM card, use the same mechanism.
+- **[Explicit]** Setup asks only for what screening needs, in this order: call
+  screening, access to the phone and contacts, and a Work or Mixed SIM card.
+- **[Explicit]** Access to the contacts is required, as Android passes no call
+  from a contact to a screening app without it, so every saved colleague would
+  ring.
+- **[Explicit]** Notifications are optional and asked for in context.
+- **[Explicit]** While first setup is incomplete, the reason ends with a quiet
+  progress, such as 1 of 3.
+- **[Implicit]** First setup ends the first time Padla can screen calls, so
+  what breaks later shows no progress.
+- **[Explicit]** A permission or role that Android no longer asks for opens
+  its settings, and the button says so.
+- **[Implicit]** Android counts as no longer asking once it denies again after
+  a rationale or answers without a dialog. A first dialog that is dismissed
+  leaves the button asking.
+- **[Explicit]** The hero never jumps in place. While Padla screens calls, it
+  keeps one height, so nothing below moves when the toggle is used or the state
+  changes by itself.
+- **[Explicit]** While Padla is Inactive, also during setup, the hero has its
+  natural height. Between Inactive and screening, and between the steps of
+  setup, it changes its height with a brief animation.
+- **[Implicit]** Padla asks to notify when it starts screening while the user
+  watches, so the status icon can appear.
+- **[Implicit]** Once Padla has asked to notify and notifications are off, the
+  main screen ends with a quiet line that opens the notification settings, and
+  nothing else asks.
 - **[Implicit]** While Padla cannot screen calls, the tile cannot be tapped.
 - **[Implicit]** Tapping the status notification opens Padla.
 - **[Explicit]** The current state is one of Work (working hours), Break
@@ -625,6 +662,8 @@ for technical contracts.
 - **[Explicit]** No message pushes a dialog's fields or buttons.
 - **[Explicit]** Scrolling follows Material 3: a large title collapses only while
   the content can scroll, and short content only stretches when dragged.
+- **[Implicit]** A collapsed large title always expands again when the content
+  is dragged back, also when the content fits only below the collapsed title.
 - **[Explicit]** Texts are warm and conversational, and none runs longer than
   about two short sentences or wraps past about two lines at the default font
   size.

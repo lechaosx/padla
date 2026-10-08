@@ -49,14 +49,27 @@ to find implementation and verification details.
 
 - **[Explicit]** Padla holds the call-screening role and rejects calls from a
   `CallScreeningService`.
+- **[Implicit]** Screening needs the call-screening role, `READ_PHONE_STATE`,
+  which lists the SIM cards in the phone and tells the one a call rings on, and
+  `READ_CONTACTS`.
 - **[Implicit]** Padla holds `READ_CONTACTS` so that Telecom also passes calls
   from contacts to the screening service.
+- **[Implicit]** A contacts query that returns no cursor fails the lookup, so
+  the screening service allows the call rather than take a contact it could not
+  read for a caller without one.
+- **[Implicit]** The screening service checks the same readiness as the main
+  screen, from the SIM cards it reads for the call, and allows every call while
+  Padla cannot screen calls.
 - **[Implicit]** Padla holds `READ_PHONE_NUMBERS` only to show the SIM cards'
   numbers. It screens calls without it. On a Poco X7 Pro with HyperOS 3
   (Android 16), Android knows the numbers of both SIM cards.
 - **[Implicit]** Padla requests `READ_PHONE_NUMBERS` in one request with
-  `READ_CONTACTS` and `READ_PHONE_STATE`. It shares the Phone permission group
-  with `READ_PHONE_STATE`, so one system dialog grants both.
+  `READ_PHONE_STATE` and `READ_CONTACTS`. It shares the Phone permission group
+  with `READ_PHONE_STATE`, so it adds no dialog of its own.
+- **[Implicit]** Padla tells that Android no longer asks from each request: the
+  rationale flag before and after it, and an answer quicker than a person
+  gives. What the pending request needs survives a recreated activity, as its
+  result does.
 - **[Implicit]** If Telecom provides the call's phone account, that identifies
   the SIM. Otherwise the SIM is the only one whose telephony stack reports
   ringing, because AOSP withholds the account from screening apps. A call whose
@@ -171,6 +184,13 @@ to find implementation and verification details.
   broadcasts, and telephony sends it whenever a SIM loads or is removed,
   including a SIM that loads late after boot. The phone process sends it, so its
   receiver is exported and checks the protected action.
+- **[Implicit]** First setup ends when a refresh first sees that Padla can
+  screen calls, which Padla stores with what the refresh observed. A duty the
+  refresh saw does not end it, as a switched-on Padla has one also before.
+- **[Implicit]** Padla stores that it asked to notify with what the refresh
+  observed, so the quiet line that offers notifications survives a restart.
+- **[Implicit]** What the refresh observed stays out of backups and device
+  transfers, as it describes this phone.
 - **[Implicit]** Padla stores which SIM cards without a role it has asked about
   with a posted notification, so it asks once per card, and again after the user
   forgets a card.

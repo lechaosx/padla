@@ -8,10 +8,22 @@ val Duty.rejecting get() = this == Duty.BREAK || this == Duty.OFF
 /**
  * What the last refresh saw: the [state] the surfaces show, null before the first refresh; the last [duty]
  * other than [Duty.INACTIVE], null until a refresh sees Padla enabled; [summarizedUntil], the epoch
- * milliseconds up to which rejected calls are summarized; and the SIMs without a role already [announced].
+ * milliseconds up to which rejected calls are summarized; the SIMs without a role already [announced]; whether
+ * Padla is [setUp], as a refresh saw that it could screen calls once, which ends its first setup; and whether Padla
+ * [askedToNotify].
  */
 @Serializable
-data class Observed(val duty: Duty? = null, val summarizedUntil: Long = 0, val state: GlobalState? = null, val announced: Set<Int> = emptySet())
+data class Observed(
+    val duty: Duty? = null,
+    val summarizedUntil: Long = 0,
+    val state: GlobalState? = null,
+    val announced: Set<Int> = emptySet(),
+    val setUp: Boolean = false,
+    val askedToNotify: Boolean = false,
+)
+
+/** Notes that Padla has the [readiness] to screen calls, which ends first setup for good; a seen duty does not, as a switched-on Padla has one also before. */
+fun Observed.seenReady(readiness: Readiness) = copy(setUp = setUp || readiness == Readiness.READY)
 
 /**
  * Observes [duty] at [now], in epoch milliseconds. When work calls ring again after being rejected,

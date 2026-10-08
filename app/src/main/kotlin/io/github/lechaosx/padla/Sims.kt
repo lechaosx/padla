@@ -15,15 +15,14 @@ data class Sim(val subId: Int, val slot: Int, val carrier: String, val number: S
 enum class SimRole { PERSONAL, WORK, MIXED }
 
 /**
- * The user's [role] for the SIM card with [subId], null until they choose one, and their optional [label] for it. The [number] is the one Android
- * last reported or, while Android knows none, the one the user entered. It, the [carrier], and the [slot] last seen
- * name the card while it is out of the phone.
+ * The user's [role] for the SIM card with [subId], null until they choose one. The [number] is the one Android last
+ * reported or, while Android knows none, the one the user entered. It, the [carrier], and the [slot] last seen name the
+ * card while it is out of the phone.
  */
 @Serializable
 data class SimCard(
     val subId: Int,
     val role: SimRole?,
-    val label: String? = null,
     val number: String? = null,
     val carrier: String? = null,
     val slot: Int? = null,
@@ -80,17 +79,12 @@ fun Observed.unannounced(new: Set<Int>): Set<Int> = new - announced
 /** Notes the SIMs Padla [asked] about. One that has a role, one of [withRole], is asked about again if it is forgotten. */
 fun Observed.announced(asked: Set<Int>, withRole: Set<Int>): Observed = copy(announced = announced - withRole + asked)
 
-/**
- * The user's label for a SIM, else its number, else its slot and carrier, as last seen while [sim] is null because the
- * card is out of the phone.
- */
+/** A SIM's slot and carrier, as last seen while [sim] is null because the card is out of the phone. */
 fun Context.simName(sim: Sim?, card: SimCard?): String {
-    card?.label?.let { return it }
-    (sim?.number ?: card?.number)?.let { return it }
     if (sim != null) return slotName(sim)
     val slot = card?.slot
     val carrier = card?.carrier ?: return getString(R.string.sim_card)
-    return if (slot == null) carrier else getString(R.string.sim_label, slot + 1, carrier)
+    return if (slot == null) getString(R.string.sim_label_no_slot, carrier) else getString(R.string.sim_label, slot + 1, carrier)
 }
 
 fun Context.slotName(sim: Sim): String = getString(R.string.sim_label, sim.slot + 1, sim.carrier)

@@ -113,8 +113,18 @@ class ScreenRenders(private val variant: String) {
         captureScreenRoboImage("build/outputs/roborazzi/$variant/$name.png")
     }
 
-    private fun home(name: String, config: Config, now: LocalDateTime, setup: Setup = SETUP, journal: Journal = journalAt(now), full: Boolean = false) =
-        render("home-$name", full) { HomeScreen(config, journal, setup, now, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, {}, 0, CHECK, CONTACT_OF) }
+    private fun home(
+        name: String,
+        config: Config,
+        now: LocalDateTime,
+        setup: Setup = SETUP,
+        journal: Journal = journalAt(now),
+        full: Boolean = false,
+        setUp: Boolean = true,
+        deniedForGood: Boolean = false,
+    ) = render("home-$name", full) {
+        HomeScreen(config, journal, setup, setUp, now, deniedForGood, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, {}, 0, CHECK, CONTACT_OF)
+    }
 
     @Test fun homeWork() = home("1-prace", CONFIG, TUESDAY_MORNING)
 
@@ -125,16 +135,40 @@ class ScreenRenders(private val variant: String) {
     @Test fun homeOvertime() =
         home("4-prescas", CONFIG.withOnce(HourRule(Once(TUESDAY_EVENING, TUESDAY_EVENING.plusDays(1).with(LocalTime.of(8, 0)), true), id = 30)), TUESDAY_EVENING)
 
-    @Test fun homeInactive() = home("5-inactive", CONFIG.copy(enabled = false), TUESDAY_EVENING)
+    @Test fun homeOffSwitch() = home("5-switched-off", CONFIG.copy(enabled = false), TUESDAY_EVENING)
 
-    @Test fun homeSetup() =
-        home("6-setup", CONFIG.copy(enabled = false, sims = emptyList()), TUESDAY_EVENING, SETUP.copy(screening = false, notifications = false))
+    /** First setup from a fresh Padla: call screening, phone access, then a Work or Mixed SIM card. */
+    private val fresh = Config()
+
+    @Test fun homeSetupScreening() =
+        home("6-setup-1-screening", fresh, TUESDAY_EVENING, SETUP.copy(screening = false, access = false, sims = emptyList()), setUp = false)
+
+    @Test fun homeSetupPhone() =
+        home("6-setup-2-phone", fresh, TUESDAY_EVENING, SETUP.copy(access = false, sims = emptyList()), setUp = false)
+
+    @Test fun homeSetupPhoneDenied() =
+        home("6-setup-2-phone-denied", fresh, TUESDAY_EVENING, SETUP.copy(access = false, sims = emptyList()), setUp = false, deniedForGood = true)
+
+    @Test fun homeSetupSims() = home("6-setup-3-sims", fresh, TUESDAY_EVENING, setUp = false)
+
+    @Test fun homeSetupSimsOn() = home("6-setup-3-sims-on", fresh.copy(enabled = true), TUESDAY_EVENING, setUp = false)
+
+    @Test fun homeSetupNoSim() = home("6-setup-3-no-sim", fresh, TUESDAY_EVENING, SETUP.copy(sims = emptyList()), setUp = false)
+
+    @Test fun homeScreeningRefused() =
+        home("6-setup-1-screening-refused", fresh, TUESDAY_EVENING, SETUP.copy(screening = false, access = false, sims = emptyList()), setUp = false, deniedForGood = true)
+
+    @Test fun homeScreeningLost() = home("7-screening-lost", CONFIG, TUESDAY_EVENING, SETUP.copy(screening = false))
+
+    @Test fun homeScreeningLostOff() = home("7-screening-lost-off", CONFIG.copy(enabled = false), TUESDAY_EVENING, SETUP.copy(screening = false))
+
+    @Test fun homePhoneRevoked() = home("7-phone-revoked", CONFIG, TUESDAY_EVENING, SETUP.copy(access = false, sims = emptyList()))
 
     @Test fun homeNewSim() =
-        home("7-new-sim", CONFIG.copy(sims = CONFIG.sims.take(1)), TUESDAY_EVENING, SETUP.copy(sims = SETUP.sims.take(1) + NEW_SIM))
+        home("8-new-sim", CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL))), TUESDAY_EVENING, SETUP.copy(sims = SETUP.sims.take(1) + NEW_SIM))
 
     @Test fun homeNothingScreenable() =
-        home("8-nothing-screenable", CONFIG.copy(sims = listOf(SimCard(2, SimRole.PERSONAL))), TUESDAY_EVENING, SETUP.copy(sims = SETUP.sims.drop(1)))
+        home("8-one-personal", CONFIG.copy(sims = listOf(SimCard(2, SimRole.PERSONAL))), TUESDAY_EVENING, SETUP.copy(sims = SETUP.sims.drop(1)))
 
     @Test fun homeNoSim() = home("9-no-sim", CONFIG, TUESDAY_EVENING, SETUP.copy(sims = emptyList()))
 
@@ -143,8 +177,6 @@ class ScreenRenders(private val variant: String) {
 
     @Test fun homeAllPersonalOff() =
         home("10-all-personal-off", CONFIG.copy(enabled = false, sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), TUESDAY_EVENING)
-
-    @Test fun homeUnassigned() = home("11-unassigned", CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL))), TUESDAY_EVENING)
 
     @Composable
     private fun WorkingHours(config: Config = CONFIG, now: LocalDateTime = TUESDAY_MORNING) =
@@ -172,6 +204,10 @@ class ScreenRenders(private val variant: String) {
     }
 
     @Test fun homeFull() = home("full", CONFIG, TUESDAY_MORNING, full = true)
+
+    @Test fun homeNotificationsOff() = render("home-notifications-off", full = true) {
+        HomeScreen(CONFIG, journalAt(TUESDAY_MORNING), SETUP, true, TUESDAY_MORNING, false, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, {}, 0, CHECK, CONTACT_OF, notificationsOff = true)
+    }
 
     @Test fun homeCallersMany() = home("17-callers-many", CONFIG.copy(rules = MANY_RULES + SPAN_RULES), TUESDAY_EVENING)
 
@@ -228,8 +264,7 @@ class ScreenRenders(private val variant: String) {
 
     @Test fun homeSimOne() = home("sims-one", CONFIG.copy(sims = CONFIG.sims.take(1)), TUESDAY_MORNING, SETUP.copy(sims = SETUP.sims.take(1)), full = true)
 
-    @Test fun homeSimNoRole() =
-        home("sims-no-role", CONFIG.copy(sims = CONFIG.sims.take(1)), TUESDAY_MORNING, SETUP.copy(sims = SETUP.sims.take(1) + NEW_SIM), full = true)
+    @Test fun homeSimNoRole() = home("sims-no-role", CONFIG, TUESDAY_MORNING, SETUP.copy(sims = SETUP.sims + NEW_SIM), full = true)
 
     @Composable
     private fun Rules(config: Config = CONFIG, labels: List<String>? = LABELS, snackbar: SnackbarHostState = remember { SnackbarHostState() }) =
@@ -471,7 +506,7 @@ class ScreenRenders(private val variant: String) {
         private fun interval(start: Int, startMinute: Int, end: Int, endMinute: Int) = Interval(LocalTime.of(start, startMinute), LocalTime.of(end, endMinute))
 
         val CONFIG = Config(
-            sims = listOf(SimCard(1, SimRole.MIXED), SimCard(2, SimRole.WORK, label = "Office", number = "+420 605 111 222")),
+            sims = listOf(SimCard(1, SimRole.MIXED), SimCard(2, SimRole.WORK, number = "+420 605 111 222")),
             enabled = true,
             hours = listOf(
                 HourRule(Weekly(WEEKDAYS, listOf(interval(8, 0, 12, 0), interval(12, 30, 16, 30))), id = 11),
@@ -525,13 +560,11 @@ class ScreenRenders(private val variant: String) {
             RulesCheck(CONTACTS, unreachable(rules, CALLER, { key -> CONTACTS[key]?.numbers.orEmpty().map { it.number } }, DIGITS_MATCH))
         }
         val LABELS = listOf("Clients", "Family", "Former clients", "Suppliers")
-        val NEW_SIM = Sim(5, slot = 1, carrier = "O2 CZ", number = null)
+        val NEW_SIM = Sim(5, slot = 2, carrier = "O2 CZ", number = null)
         val REMOVED = SimCard(3, SimRole.WORK, number = "+420 605 000 333", carrier = "O2 CZ")
         val SETUP = Setup(
             screening = true,
-            permissions = true,
-            phoneNumbers = true,
-            notifications = true,
+            access = true,
             sims = listOf(Sim(1, slot = 0, carrier = "Vodafone CZ", number = "+420 731 000 111"), Sim(2, slot = 1, carrier = "T-Mobile CZ", number = null)),
         )
         val TUESDAY_MORNING: LocalDateTime = LocalDateTime.of(2026, 10, 6, 10, 15)

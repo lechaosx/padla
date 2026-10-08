@@ -8,8 +8,8 @@ Each SIM card is Personal, Work, or Mixed. Padla leaves a Personal SIM alone
 and screens calls on Work and Mixed SIMs. Roles are chosen on the SIM cards
 screen. Padla remembers the role of each card, also while it is out of the
 phone, and asks for the role of a new card on the main screen and with a
-notification that opens it. It shows each card's number, which the user can
-enter when Android does not know it, and the user can name a card.
+notification that opens it. A card shows as its slot and carrier, with its
+number, which the user can enter when Android does not know it.
 
 Padla rejects work calls outside the working hours set in the app. Working
 hours are one ordered list of hour rules, like the caller rules: the first rule
@@ -47,7 +47,9 @@ same week chart and a line on the exceptions, the callers by what they get:
 who always rings, who follows the working hours or their own, and who never
 rings, and each SIM card's role. Each section opens its screen. Ended
 exceptions and caller rules disappear by themselves. The switch beside the
-state on the main screen turns Padla on and off. The tile is lit while work calls are rejected. The own hours of caller
+state on the main screen turns Padla on and off. While Padla cannot screen
+calls, the main screen says what happens to work calls, the first thing Padla
+lacks, and offers the one fix for it. The tile is lit while work calls are rejected. The own hours of caller
 rules are edited on a screen that shows the resulting week. Tapping the tile while Padla
 is off switches it on, and a long press opens the app. When work calls ring
 again, a notification lists the calls rejected since the last one. Padla keeps
@@ -63,9 +65,10 @@ the first day of the week.
 Download the APK from the latest tagged GitHub release and open it on the phone
 to install or update Padla. In Padla:
 
-1. Allow call screening, the requested permissions, and notifications.
-2. Choose the role of each SIM card. Set the working hours and turn on
-   **Padla.**
+1. Follow the main screen: it asks for call screening, the phone and contacts,
+   and a Work or Mixed SIM card, one at a time.
+2. Set the working hours and turn on **Padla.** It asks to notify once it
+   starts.
 
 ## Start here
 

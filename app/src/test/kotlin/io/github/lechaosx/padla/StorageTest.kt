@@ -28,7 +28,7 @@ class StorageTest {
     @Test
     fun `configuration survives serialization`() {
         val config = Config(
-            sims = listOf(SimCard(1, SimRole.WORK, label = "Office", number = "+420 777 000 111", carrier = "T-Mobile CZ"), SimCard(2, SimRole.MIXED)),
+            sims = listOf(SimCard(1, SimRole.WORK, number = "+420 777 000 111", carrier = "T-Mobile CZ"), SimCard(2, SimRole.MIXED)),
             enabled = true,
             hours = listOf(
                 available(LocalDateTime.of(2026, 10, 6, 17, 0), LocalDateTime.of(2026, 10, 7, 9, 0), id = 6),
