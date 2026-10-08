@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -158,6 +159,62 @@ class RangeFlowTest {
         row("13:00 to 15:00").performCustomAccessibilityActionWithLabel("Remove")
         compose.waitForIdle()
         assertEquals(listOf(interval(10, 12)), intervals)
+    }
+
+    private fun addHours() {
+        compose.onNodeWithText("Add hours").performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `Add hours picks a new interval's start and then its end, and adds it once both are picked`() {
+        hours()
+        addHours()
+
+        showing("From")
+        notShowing("Until")
+        hour(17)
+        ok()
+        showing("Until")
+        assertEquals(listOf(interval(10, 15)), intervals)
+        hour(21)
+        ok()
+        notShowing("Until")
+        assertEquals(listOf(interval(10, 15), interval(17, 21)), intervals)
+    }
+
+    @Test
+    fun `Add hours opens its dials at the suggested interval`() {
+        hours()
+        addHours()
+        ok()
+        ok()
+
+        assertEquals(listOf(interval(10, 15), interval(16, 20)), intervals)
+    }
+
+    @Test
+    fun `cancelling either of Add hours' dials adds nothing`() {
+        hours()
+        addHours()
+        cancel()
+        notShowing("From")
+        assertEquals(listOf(interval(10, 15)), intervals)
+
+        addHours()
+        ok()
+        cancel()
+        notShowing("Until")
+        assertEquals(listOf(interval(10, 15)), intervals)
+    }
+
+    @Test
+    fun `TalkBack reads Add hours as a button that picks the start and end`() {
+        hours()
+
+        val node = compose.onNodeWithText("Add hours").fetchSemanticsNode().config
+        assertEquals(Role.Button, node[SemanticsProperties.Role])
+        assertEquals("Choose start and end", node[SemanticsActions.OnClick].label)
     }
 
     @Test

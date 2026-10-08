@@ -428,7 +428,14 @@ for technical contracts.
   such as Mon–Thu, Weekdays, or Every day. TalkBack reads each day's full name
   and whether it is chosen.
 - **[Explicit]** Repeating hours, the intervals of working days and of own
-  hours, are edited as range rows. Add hours (Přidat čas) adds an interval.
+  hours, are edited as range rows.
+- **[Explicit]** Add hours (Přidat čas) is a full-width row below the range
+  rows, as tall as they are, with a plus and its name as an action.
+- **[Explicit]** Add hours picks a new interval's start and then its end, as a
+  tap on a range row does, and adds the interval once the end is confirmed.
+  Cancelling either adds nothing.
+- **[Implicit]** The dials of Add hours open at a suggested interval: after the
+  last one where the day has room for it, and 9:00 – 17:00 otherwise.
 - **[Explicit]** A range row reads start – end as two chips in the body font
   with figures of one width, then its length, muted, and a cross where the
   interval can be removed. In 12-hour locales each chip has its own AM or PM.

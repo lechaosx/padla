@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -455,10 +456,10 @@ private fun OwnHoursCard(week: Weekly, onChange: ((Weekly) -> Weekly) -> Unit, o
 }
 
 /**
- * Which interval the time picker changes, and which of its times: the start, the end, or the start before the end, which
- * holds the picked [start] until the end is picked too.
+ * Which interval the time picker changes, or a new one after the others while [interval] is null, and which of its times:
+ * the start, the end, or the start before the end, which holds the picked [start] until the end is picked too.
  */
-private data class Picking(val interval: Int, val step: RangePick, val start: LocalTime? = null)
+private data class Picking(val interval: Int?, val step: RangePick, val start: LocalTime? = null)
 
 /**
  * The [days] as round single-letter toggles from the locale's first day of the week, as the system's Clock app shows
@@ -499,7 +500,7 @@ fun DaysPicker(days: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit, modifier: Mo
 
 /**
  * The [intervals] as range rows, with those that [overlapping] names as errors. A row can be removed while there are
- * more, and Add hours adds one. Each edit reaches [onChange] as a change to apply.
+ * more, and Add hours picks a new one after them. Each edit reaches [onChange] as a change to apply.
  */
 @Composable
 fun HoursList(intervals: List<Interval>, overlapping: Set<Int>, onChange: ((List<Interval>) -> List<Interval>) -> Unit, modifier: Modifier = Modifier) {
@@ -519,14 +520,21 @@ fun HoursList(intervals: List<Interval>, overlapping: Set<Int>, onChange: ((List
                 },
             )
         }
-        TextButton({ onChange { it + suggestedInterval(it.lastOrNull()) } }) {
-            Icon(painterResource(R.drawable.ic_add), null, modifier = Modifier.size(18.dp))
-            Text(stringResource(R.string.add_hours), modifier = Modifier.padding(start = 8.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .clickable(onClickLabel = stringResource(R.string.add_hours_pick), role = Role.Button) { picking = Picking(null, RangePick.BOTH) },
+        ) {
+            // In line with the times in the pills above.
+            Icon(painterResource(R.drawable.ic_add), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 12.dp).size(18.dp))
+            Text(stringResource(R.string.add_hours), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
         }
     }
 
     picking?.let { pick ->
-        val interval = intervals.getOrNull(pick.interval) ?: return@let
+        val interval = if (pick.interval == null) suggestedInterval(intervals.lastOrNull()) else intervals.getOrNull(pick.interval) ?: return@let
         val end = pick.step == RangePick.END
         // A dialog of its own for each step, so that the end's starts afresh after the start's.
         key(pick) {
@@ -539,7 +547,8 @@ fun HoursList(intervals: List<Interval>, overlapping: Set<Int>, onChange: ((List
                     picking = pick.copy(step = RangePick.END, start = time)
                 } else {
                     onChange { stored ->
-                        stored.mapIndexed { i, it -> if (i != pick.interval) it else if (end) it.copy(start = pick.start ?: it.start, end = time) else it.copy(start = time) }
+                        if (pick.interval == null) stored + Interval(pick.start ?: interval.start, time)
+                        else stored.mapIndexed { i, it -> if (i != pick.interval) it else if (end) it.copy(start = pick.start ?: it.start, end = time) else it.copy(start = time) }
                     }
                     picking = null
                 }

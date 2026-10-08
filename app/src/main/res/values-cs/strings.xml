@@ -167,6 +167,7 @@
     <string name="days_title">Dny</string>
     <string name="hours_section">Hodiny</string>
     <string name="add_hours">Přidat čas</string>
+    <string name="add_hours_pick">Vybrat začátek a konec</string>
     <string name="days_every">Každý den</string>
     <string name="days_weekdays">Všední dny</string>
     <string name="hours_overlap">Některé časy se překrývají.</string>

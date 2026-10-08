@@ -184,6 +184,7 @@
     <string name="days_title">Days</string>
     <string name="hours_section">Hours</string>
     <string name="add_hours">Add hours</string>
+    <string name="add_hours_pick">Choose start and end</string>
     <string name="days_every">Every day</string>
     <string name="days_weekdays">Weekdays</string>
     <string name="hours_overlap">Some hours overlap.</string>
