@@ -454,8 +454,11 @@ private fun OwnHoursCard(week: Weekly, onChange: ((Weekly) -> Weekly) -> Unit, o
     }
 }
 
-/** Which interval the time picker changes, and which of its times: the start, the end, or the start before the end. */
-private data class Picking(val interval: Int, val step: RangePick)
+/**
+ * Which interval the time picker changes, and which of its times: the start, the end, or the start before the end, which
+ * holds the picked [start] until the end is picked too.
+ */
+private data class Picking(val interval: Int, val step: RangePick, val start: LocalTime? = null)
 
 /**
  * The [days] as round single-letter toggles from the locale's first day of the week, as the system's Clock app shows
@@ -532,8 +535,14 @@ fun HoursList(intervals: List<Interval>, overlapping: Set<Int>, onChange: ((List
                 time = if (end) interval.end else interval.start,
                 onDismiss = { picking = null },
             ) { time ->
-                onChange { stored -> stored.mapIndexed { i, it -> if (i != pick.interval) it else if (end) it.copy(end = time) else it.copy(start = time) } }
-                picking = if (pick.step == RangePick.BOTH) pick.copy(step = RangePick.END) else null
+                if (pick.step == RangePick.BOTH) {
+                    picking = pick.copy(step = RangePick.END, start = time)
+                } else {
+                    onChange { stored ->
+                        stored.mapIndexed { i, it -> if (i != pick.interval) it else if (end) it.copy(start = pick.start ?: it.start, end = time) else it.copy(start = time) }
+                    }
+                    picking = null
+                }
             }
         }
     }
@@ -591,23 +600,17 @@ private fun suggestedInterval(last: Interval?): Interval {
     return Interval(start, if (start < LocalTime.of(19, 0)) start.plusHours(4) else LocalTime.of(23, 0))
 }
 
-/** Picks a time on the dial or by typing it, starting at [time], or offers a [shortcut] beside Cancel. */
+/** Picks a time on the dial or by typing it, starting at [time]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TimeDialog(title: String, time: LocalTime, onDismiss: () -> Unit, shortcut: (@Composable () -> Unit)? = null, onConfirm: (LocalTime) -> Unit) {
+fun TimeDialog(title: String, time: LocalTime, onDismiss: () -> Unit, onConfirm: (LocalTime) -> Unit) {
     val state = rememberTimePickerState(time.hour, time.minute, DateFormat.is24HourFormat(LocalContext.current))
     var typing by rememberSaveable { mutableStateOf(false) }
     TimePickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        confirmButton = {
-            // One row that wraps, so that a shortcut beside Cancel and OK never squeezes them at a larger font.
-            FlowRow(horizontalArrangement = Arrangement.End) {
-                shortcut?.invoke()
-                TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) }
-                TextButton({ onConfirm(LocalTime.of(state.hour, state.minute)) }) { Text(stringResource(android.R.string.ok)) }
-            }
-        },
+        confirmButton = { TextButton({ onConfirm(LocalTime.of(state.hour, state.minute)) }) { Text(stringResource(android.R.string.ok)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },
         modeToggleButton = {
             IconButton({ typing = !typing }) {
                 Icon(

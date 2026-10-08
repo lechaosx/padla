@@ -434,35 +434,50 @@ for technical contracts.
   interval can be removed. In 12-hour locales each chip has its own AM or PM.
 - **[Explicit]** An interval past midnight reads by its times alone, such as
   22:00 – 6:00, and its length shows that it runs into the next day.
-- **[Explicit]** Every tap on a chip opens exactly one picker: the date picker
-  for a date, and the time picker's dial for a time.
-- **[Explicit]** A tap elsewhere on an interval's row picks its start and then
-  its end on the dial.
+- **[Explicit]** A chip changes only its own value: a date chip opens the date
+  picker, and a time chip the time picker's dial.
+- **[Explicit]** A tap elsewhere on a row picks all its values in turn, left to
+  right: an interval's start and then its end on the dial, and the date and then
+  the time of From or Until.
+- **[Explicit]** A row's pickers in turn change it only once the last of them is
+  confirmed. Cancelling any of them leaves the row as it was.
+- **[Explicit]** Each picker in turn opens at what the one before it gave, so it
+  shows what will be stored.
 - **[Explicit]** TalkBack reads a range row as one element with the actions
   Edit start, Edit end, and Remove.
 - **[Explicit]** A range row that is wrong, such as overlapping hours, is
   tinted in the error color.
-- **[Explicit]** Only intervals have a cross. A caller rule loses its span
-  through Always, and an exception always has one.
+- **[Explicit]** A cross removes a row's value, and shows only where the value
+  can be removed.
 - **[Explicit]** One-off spans, of exceptions and of caller rules, are edited
   as in Google Calendar: a From row and an Until row, each with a date chip and
   a time chip.
 - **[Explicit]** A From of now is one Now chip, and a caller rule's Until
-  without an end is one No end chip. Either opens the date picker.
-- **[Explicit]** Both pickers of From offer Now, and both pickers of a caller
-  rule's Until offer No end, as a button beside Cancel and OK.
-- **[Explicit]** Only a caller rule's Until offers No end.
+  without an end is one No end chip.
+- **[Explicit]** A row of one chip picks its date and then its time, from the
+  chip as from the rest of the row.
+- **[Explicit]** The cross of From makes the start now again.
+- **[Explicit]** The cross of a caller rule's Until clears its end to No end.
+- **[Explicit]** An exception's Until has no cross, as the exception editor
+  offers no way to clear an end.
 - **[Explicit]** An exception without an end reads When you switch back (Až
-  přepnete zpět) on its Until chip, which opens the date picker.
+  přepnete zpět) on its one Until chip.
 - **[Explicit]** Picking a date keeps that end's time. From Now, the start
   becomes the start of the picked day; from No end, the end becomes the end of
   the picked day.
 - **[Explicit]** Moving From moves Until with it, so the span keeps its length.
 - **[Implicit]** A From picked at or before now starts now, and Until moves as
-  far as the shown From does.
+  far as the shown From does. So does the cross of From.
+- **[Implicit]** When From's date gives a moment that has passed, the time dial
+  after it opens at now.
 - **[Implicit]** The earliest day Until offers is the start's date, or today.
-- **[Implicit]** TalkBack reads each chip of a span with its row, such as From,
-  Now, and says whether a tap changes the date or the time.
+- **[Explicit]** TalkBack reads each row of a span, and each of its chips with
+  the row, such as From, Mon 12. The row says that a tap changes the date and
+  time, and each chip whether it changes the date or the time.
+- **[Implicit]** TalkBack reads a cross as what it does: Start now (Začít teď)
+  on From, and Remove end (Odebrat konec) on Until.
+- **[Implicit]** TalkBack reads a row of one chip as one element, as the chip
+  and the row do the same.
 - **[Explicit]** An Until before its From or before now is tinted in the error
   color.
 - **[Explicit]** An end at midnight reads as the end of the day it closes, such

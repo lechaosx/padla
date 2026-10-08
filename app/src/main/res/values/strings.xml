@@ -217,6 +217,9 @@
     <string name="span_end">Until</string>
     <string name="span_change_date">Change date</string>
     <string name="span_change_time">Change time</string>
+    <string name="span_change_both">Change date and time</string>
+    <string name="span_start_now">Start now</string>
+    <string name="span_remove_end">Remove end</string>
     <string name="span_now">Now</string>
     <!-- Midnight as the end of a day after Until or a dash, in the form a language uses there. -->
     <string name="midnight">midnight</string>

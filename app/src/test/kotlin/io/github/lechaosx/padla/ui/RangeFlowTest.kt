@@ -40,8 +40,8 @@ import java.util.Locale
 import org.robolectric.annotation.Config as Robolectric
 
 /**
- * An interval's row with its three targets, the start, the end, and the rest of the row, and what TalkBack offers in their
- * place, and a span's chips, each with its one picker.
+ * An interval's row and a span's From and Until rows: each chip with its one picker, the rest of a row with its pickers in
+ * turn that change it once at the end, the cross where a value can be removed, and what TalkBack offers in their place.
  */
 @RunWith(RobolectricTestRunner::class)
 // SDK 36 needs JDK internals that the test JVM does not open. British English has a 24-hour clock.
@@ -60,11 +60,15 @@ class RangeFlowTest {
 
     private val wednesday = TUESDAY_EVENING.plusDays(1).withHour(18).withMinute(0)
     private var span by mutableStateOf<Pair<LocalDateTime?, LocalDateTime?>>(wednesday to wednesday.plusDays(2).withHour(20))
+    private var changes = 0
 
     private fun span(open: Boolean = true) =
         compose.setContent {
             PadlaTheme {
-                WhenSection(span.first, span.second, TUESDAY_EVENING, emptyList(), open, if (open) R.string.span_open else R.string.span_switch_back) { from, until -> span = from to until }
+                WhenSection(span.first, span.second, TUESDAY_EVENING, emptyList(), open, if (open) R.string.span_open else R.string.span_switch_back) { from, until ->
+                    span = from to until
+                    changes++
+                }
             }
         }
 
@@ -82,17 +86,43 @@ class RangeFlowTest {
 
     private fun SemanticsNodeInteraction.actions() = fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty().map { it.label }
 
+    private fun cancel() {
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+    }
+
+    /** Picks [hour] on the time dial. */
+    private fun hour(hour: Int) {
+        compose.onNodeWithContentDescription("$hour hours").performClick()
+        compose.waitForIdle()
+    }
+
     @Test
-    fun `tapping an interval's row picks its start and then its end`() {
+    fun `tapping an interval's row picks its start and then its end, and changes it once both are picked`() {
         hours()
         row("10:00 to 15:00").performClick()
 
         showing("From")
         notShowing("Until")
+        hour(11)
         ok()
         showing("Until")
         notShowing("From")
+        assertEquals(listOf(interval(10, 15)), intervals)
+        hour(16)
         ok()
+        notShowing("Until")
+        assertEquals(listOf(interval(11, 16)), intervals)
+    }
+
+    @Test
+    fun `cancelling an interval's end leaves the interval as it was`() {
+        hours()
+        row("10:00 to 15:00").performClick()
+        hour(11)
+        ok()
+        cancel()
+
         notShowing("Until")
         assertEquals(listOf(interval(10, 15)), intervals)
     }
@@ -213,22 +243,98 @@ class RangeFlowTest {
         assertEquals(wednesday.plusDays(1) to wednesday.plusDays(5).withHour(20), span)
     }
 
-    @Test
-    fun `Now starts the span now as one chip, which picks the start of a day`() {
-        val until = wednesday.plusDays(2).withHour(20)
-        span()
-        tap("18:00")
-        tap("Now")
-        noDialog()
-        val keptUntil = until.minus(Duration.between(TUESDAY_EVENING, wednesday))
-        assertEquals(null to keptUntil, span)
+    /** The row of a span that TalkBack reads as [text], tapped on its label rather than a chip. */
+    private fun tapRow(text: String) {
+        compose.onNodeWithContentDescription(text).performTouchInput { click(Offset(24.dp.toPx(), centerY)) }
+        compose.waitForIdle()
+    }
 
-        tap("Now")
+    /** The one chip of the row of a span that TalkBack reads as [text], which TalkBack reads as part of the row. */
+    private fun tapChip(text: String) {
+        compose.onNodeWithContentDescription(text).performTouchInput { click(Offset(90.dp.toPx(), centerY)) }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `tapping a span's row picks its date and then its time, and changes it once both are picked`() {
+        span()
+        tapRow("From, Wed\u00A07, 18:00")
+        dialog("From").assertExists()
         datePicker.assertExists()
         day(tuesday.plusDays(2))
         ok()
+
+        timeDial.assertExists()
+        assertEquals(0, changes)
+        hour(9)
+        ok()
+        noDialog()
+        val thursday = tuesday.plusDays(2).atTime(9, 0)
+        assertEquals(thursday to thursday.plus(Duration.between(wednesday, wednesday.plusDays(2).withHour(20))), span)
+        assertEquals(1, changes)
+
+        tapRow("Until, Sat\u00A010, 11:00")
+        dialog("Until").assertExists()
+        day(tuesday.plusDays(6))
+        ok()
+        hour(15)
+        ok()
+        assertEquals(thursday to tuesday.plusDays(6).atTime(15, 0), span)
+        assertEquals(2, changes)
+    }
+
+    @Test
+    fun `cancelling a span's time after its date leaves the span as it was`() {
+        val before = span
+        span()
+        listOf("From, Wed\u00A07, 18:00", "Until, Fri\u00A09, 20:00").forEach { row ->
+            tapRow(row)
+            day(tuesday.plusDays(5))
+            ok()
+            timeDial.assertExists()
+            cancel()
+            noDialog()
+        }
+        assertEquals(before, span)
+        assertEquals(0, changes)
+    }
+
+    @Test
+    fun `the cross on From starts the span now and keeps its length`() {
+        val until = wednesday.plusDays(2).withHour(20)
+        span()
+        compose.onNodeWithContentDescription("Start now").performClick()
+        compose.waitForIdle()
+        noDialog()
+        assertEquals(null to until.minus(Duration.between(TUESDAY_EVENING, wednesday)), span)
+        compose.onNodeWithContentDescription("Start now").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Now is one chip that picks a date and then a time, from the start of the day`() {
+        val until = wednesday.plusDays(2).withHour(20)
+        span = null to until
+        span()
+        tapChip("From, Now")
+        datePicker.assertExists()
+        day(tuesday.plusDays(2))
+        ok()
+        timeDial.assertExists()
+        ok()
         val thursday = tuesday.plusDays(2).atStartOfDay()
-        assertEquals(thursday to thursday.plus(Duration.between(TUESDAY_EVENING, keptUntil)), span)
+        assertEquals(thursday to thursday.plus(Duration.between(TUESDAY_EVENING, until)), span)
+    }
+
+    @Test
+    fun `a tap on the row of Now picks the start as the chip does`() {
+        span = null to wednesday
+        span()
+        tapRow("From, Now")
+        datePicker.assertExists()
+        ok()
+        timeDial.assertExists()
+        cancel()
+        assertEquals(null to wednesday, span)
     }
 
     @Test
@@ -236,7 +342,8 @@ class RangeFlowTest {
         val midnight = tuesday.plusDays(1).atStartOfDay()
         span = null to midnight
         span()
-        tap("Now")
+        tapChip("From, Now")
+        ok()
         ok()
         assertEquals(null to midnight, span)
     }
@@ -247,22 +354,25 @@ class RangeFlowTest {
         span = eight to eight.plusHours(2)
         span()
         tap("20:00")
-        compose.onNodeWithContentDescription("19 hours").performClick()
+        hour(19)
         ok()
         assertEquals(null to eight.plusHours(2).minus(Duration.between(TUESDAY_EVENING, eight)), span)
     }
 
     @Test
-    fun `No end on a caller rule clears the end as one chip, which picks the end of a day`() {
+    fun `the cross on a caller rule's Until clears its end, and No end picks a date and then a time, from the end of the day`() {
         span()
-        tap("20:00")
-        tap("No end")
+        compose.onNodeWithContentDescription("Remove end").performClick()
+        compose.waitForIdle()
         noDialog()
         assertEquals(wednesday to null, span)
+        compose.onNodeWithContentDescription("Remove end").assertDoesNotExist()
 
-        tap("No end")
+        tapChip("Until, No end")
         datePicker.assertExists()
         day(tuesday.plusDays(3))
+        ok()
+        assertEquals(wednesday to null, span)
         ok()
         assertEquals(wednesday to tuesday.plusDays(4).atStartOfDay(), span)
         compose.onNodeWithText("Fri\u00A09").assertExists()
@@ -270,25 +380,19 @@ class RangeFlowTest {
     }
 
     @Test
-    fun `an exception's end is never cleared, and one without an end reads as switching back`() {
+    fun `an exception's end has no cross, and one without an end reads as switching back`() {
         span = wednesday to null
         span(open = false)
 
-        tap("When you switch back")
+        compose.onNodeWithContentDescription("Remove end").assertDoesNotExist()
+        tapChip("Until, When you switch back")
         datePicker.assertExists()
-        compose.onNodeWithText("No end").assertDoesNotExist()
         day(tuesday.plusDays(3))
         ok()
-        assertEquals(wednesday to tuesday.plusDays(4).atStartOfDay(), span)
-
-        tap("24:00")
         timeDial.assertExists()
-        compose.onNodeWithText("No end").assertDoesNotExist()
         ok()
-
-        tap("18:00")
-        tap("Now")
-        assertEquals(null to tuesday.plusDays(4).atStartOfDay().minus(Duration.between(TUESDAY_EVENING, wednesday)), span)
+        assertEquals(wednesday to tuesday.plusDays(4).atStartOfDay(), span)
+        compose.onNodeWithContentDescription("Remove end").assertDoesNotExist()
     }
 
     @Test
@@ -313,12 +417,13 @@ class RangeFlowTest {
     }
 
     @Test
-    fun `TalkBack reads each chip of a span with its row, and says what a tap changes`() {
+    fun `TalkBack reads each row of a span and each chip with its row, and says what a tap changes`() {
         span = null to wednesday
         span()
 
-        fun label(chip: String) = compose.onNodeWithContentDescription(chip).fetchSemanticsNode().config[SemanticsActions.OnClick].label
-        assertEquals("Change date", label("From, Now"))
+        fun label(text: String) = compose.onNodeWithContentDescription(text).fetchSemanticsNode().config[SemanticsActions.OnClick].label
+        assertEquals("Change date and time", label("From, Now"))
+        assertEquals("Change date and time", label("Until, Wed\u00A07, 18:00"))
         assertEquals("Change date", label("Until, Wed\u00A07"))
         assertEquals("Change time", label("Until, 18:00"))
     }

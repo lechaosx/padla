@@ -199,6 +199,9 @@
     <string name="span_end">Do</string>
     <string name="span_change_date">Změnit datum</string>
     <string name="span_change_time">Změnit čas</string>
+    <string name="span_change_both">Změnit datum a čas</string>
+    <string name="span_start_now">Začít teď</string>
+    <string name="span_remove_end">Odebrat konec</string>
     <string name="span_now">Teď</string>
     <string name="midnight">půlnoci</string>
     <string name="midnight_alone">půlnoc</string>

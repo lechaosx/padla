@@ -1,5 +1,6 @@
 package io.github.lechaosx.padla.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -12,6 +13,8 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
@@ -26,7 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
@@ -73,14 +78,15 @@ fun List<SpanPreset>.byLength(now: LocalDateTime) = sortedBy { Duration.between(
 /** Whether a span from [from], or [now] if null, until [until], open if null, ends after it starts and after [now]. */
 fun validSpan(from: LocalDateTime?, until: LocalDateTime?, now: LocalDateTime) = until == null || until > maxOf(from ?: now, now)
 
-/** Which chip of a span is being picked: the date or the time of its start or of its end. */
-private enum class SpanChip { START_DATE, START_TIME, END_DATE, END_TIME }
+/** What of a span is being picked: the date or the time of its start or of its end, or its date and then its time. */
+private enum class SpanPick { START, START_DATE, START_TIME, END, END_DATE, END_TIME }
 
 /**
  * When something applies: from [from], or from now while null or past, until [until], by one of the [presets] or by
- * its start and end, each a date and a time chip that open one picker. A start at now, and a missing end, which reads
- * as [openEnd], are one chip that opens the date picker. With [open], the span may also have no end, or be no span at
- * all, which applies always; without [open], it can only be given one.
+ * its start and end. Each is a row of a date and a time chip that open one picker each, and a tap elsewhere on the row
+ * picks its date and then its time. A start at now, and a missing end, which reads as [openEnd], are one chip that picks
+ * as its row does. An × makes a start now, and with [open], it clears an end. With [open], the span may also be no span
+ * at all, which applies always; without [open], it can only be given one.
  */
 @Composable
 fun WhenSection(
@@ -100,10 +106,13 @@ fun WhenSection(
     var chosenUntil by rememberSaveable { mutableStateOf<LocalDateTime?>(null) }
     val selected = presets.find { (it.from ?: minute) == (from ?: minute) && it.until == until }?.label
         ?: chosen?.takeIf { label -> until == chosenUntil && presets.any { it.label == label } }
-    var picking by rememberSaveable { mutableStateOf<SpanChip?>(null) }
+    var picking by rememberSaveable { mutableStateOf<SpanPick?>(null) }
+    // What the date picker gave while a row is picked in full, which only the time dial after it stores.
+    var picked by rememberSaveable { mutableStateOf<LocalDateTime?>(null) }
     fun custom(start: LocalDateTime?, end: LocalDateTime?) {
         chosen = null
         picking = null
+        picked = null
         onChange(start, end)
     }
     val start = from?.takeIf { it > now }
@@ -113,7 +122,8 @@ fun WhenSection(
         val later = moved?.takeIf { it > now }
         custom(later, until?.plus(Duration.between(begin, later ?: minute)))
     }
-    fun endAt(day: LocalDate, time: LocalTime) = custom(from, if (time == LocalTime.MIDNIGHT) day.plusDays(1).atStartOfDay() else day.atTime(time))
+    // The dial's 0:00 is midnight at the end of the day.
+    fun endOf(day: LocalDate, time: LocalTime) = if (time == LocalTime.MIDNIGHT) day.plusDays(1).atStartOfDay() else day.atTime(time)
     fun alone(text: String) = text.replaceFirstChar { it.titlecase(locale) }
     val problem = stringResource(R.string.span_invalid).takeIf { !validSpan(from, until, now) }
     Column(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp)) {
@@ -132,86 +142,131 @@ fun WhenSection(
                 )
             }
         }
-        val changeDate = stringResource(R.string.span_change_date)
-        val changeTime = stringResource(R.string.span_change_time)
-
-        /** A chip of the end named [row] that opens the picker of [chip], which TalkBack reads with its row. */
-        @Composable
-        fun Chip(row: String, text: String, chip: SpanChip, problem: String? = null) = Pill(
-            text,
-            if (problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-            Modifier.semantics {
-                contentDescription = "$row, $text"
-                onClick(if (chip == SpanChip.START_TIME || chip == SpanChip.END_TIME) changeTime else changeDate) { picking = chip; true }
-                if (problem != null) error(problem)
-            },
-        ) { picking = chip }
-        val startLabel = stringResource(R.string.span_start)
-        SpanEnd(startLabel) {
-            if (start == null) {
-                Chip(startLabel, stringResource(R.string.span_now), SpanChip.START_DATE)
-            } else {
-                Chip(startLabel, alone(context.day(start.toLocalDate(), now)), SpanChip.START_DATE)
-                Chip(startLabel, context.clock(start.toLocalTime()), SpanChip.START_TIME)
-            }
-        }
-        val endLabel = stringResource(R.string.span_end)
-        SpanEnd(endLabel) {
-            if (until == null) {
-                Chip(endLabel, stringResource(openEnd), SpanChip.END_DATE, problem)
-            } else {
-                Chip(endLabel, alone(context.day(closingDay(until), now)), SpanChip.END_DATE, problem)
-                Chip(endLabel, alone(context.clock(until.toLocalTime(), end = true, alone = true)), SpanChip.END_TIME, problem)
-                context.spanLength(begin, until)?.let {
-                    Text(
-                        it.shown,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        modifier = Modifier.padding(start = 4.dp).semantics { contentDescription = it.spoken },
-                    )
-                }
-            }
-        }
+        SpanEnd(
+            stringResource(R.string.span_start),
+            start?.let { listOf(alone(context.day(it.toLocalDate(), now)) to SpanPick.START_DATE, context.clock(it.toLocalTime()) to SpanPick.START_TIME) }
+                ?: listOf(stringResource(R.string.span_now) to SpanPick.START),
+            SpanPick.START,
+            null,
+            null,
+            stringResource(R.string.span_start_now),
+            start?.let { { startAt(null) } },
+        ) { picking = it }
+        SpanEnd(
+            stringResource(R.string.span_end),
+            until?.let { listOf(alone(context.day(closingDay(it), now)) to SpanPick.END_DATE, alone(context.clock(it.toLocalTime(), end = true, alone = true)) to SpanPick.END_TIME) }
+                ?: listOf(stringResource(openEnd) to SpanPick.END),
+            SpanPick.END,
+            until?.let { context.spanLength(begin, it) },
+            problem,
+            stringResource(R.string.span_remove_end),
+            until?.takeIf { open }?.let { { custom(from, null) } },
+        ) { picking = it }
     }
     val today = now.toLocalDate()
-    val dismiss = { picking = null }
-    val startNow: @Composable () -> Unit = { TextButton({ startAt(null) }) { Text(stringResource(R.string.span_now)) } }
-    val noEnd: (@Composable () -> Unit)? = if (open) {
-        { TextButton({ custom(from, null) }) { Text(stringResource(R.string.span_open)) } }
-    } else {
-        null
+    val dismiss = {
+        picking = null
+        picked = null
     }
-    when (picking ?: return) {
+    when (val pick = picking ?: return) {
         // From now, a picked day starts at its beginning.
-        SpanChip.START_DATE -> DateDialog(stringResource(R.string.span_start), begin.toLocalDate(), today, dismiss, startNow) { day ->
-            startAt(day.atTime(start?.toLocalTime() ?: LocalTime.MIDNIGHT))
+        SpanPick.START, SpanPick.START_DATE -> DateDialog(stringResource(R.string.span_start), begin.toLocalDate(), today, dismiss) { day ->
+            val moved = day.atTime(start?.toLocalTime() ?: LocalTime.MIDNIGHT)
+            if (pick == SpanPick.START_DATE) {
+                startAt(moved)
+            } else {
+                // The dial starts where the start would now be, which is now for a day that has begun.
+                picked = moved.takeIf { it > now } ?: minute
+                picking = SpanPick.START_TIME
+            }
         }
-        SpanChip.START_TIME -> TimeDialog(stringResource(R.string.span_start), begin.toLocalTime(), dismiss, startNow) { time ->
-            startAt(begin.toLocalDate().atTime(time))
+        SpanPick.START_TIME -> {
+            val shown = picked ?: begin
+            TimeDialog(stringResource(R.string.span_start), shown.toLocalTime(), dismiss) { time -> startAt(shown.toLocalDate().atTime(time)) }
         }
         // Without an end, a picked day ends at its end.
-        SpanChip.END_DATE -> DateDialog(stringResource(R.string.span_end), until?.let(::closingDay) ?: begin.toLocalDate(), maxOf(today, begin.toLocalDate()), dismiss, noEnd) { day ->
-            endAt(day, until?.toLocalTime() ?: LocalTime.MIDNIGHT)
+        SpanPick.END, SpanPick.END_DATE -> DateDialog(stringResource(R.string.span_end), until?.let(::closingDay) ?: begin.toLocalDate(), maxOf(today, begin.toLocalDate()), dismiss) { day ->
+            val moved = endOf(day, until?.toLocalTime() ?: LocalTime.MIDNIGHT)
+            if (pick == SpanPick.END_DATE) {
+                custom(from, moved)
+            } else {
+                picked = moved
+                picking = SpanPick.END_TIME
+            }
         }
-        // The dial's 0:00 is midnight at the end of the day the end is on.
-        SpanChip.END_TIME -> TimeDialog(stringResource(R.string.span_end), (until ?: begin).toLocalTime(), dismiss, noEnd) { time ->
-            endAt(until?.let(::closingDay) ?: begin.toLocalDate(), time)
+        SpanPick.END_TIME -> {
+            val shown = picked ?: until ?: begin
+            TimeDialog(stringResource(R.string.span_end), shown.toLocalTime(), dismiss) { time -> custom(from, endOf(closingDay(shown), time)) }
         }
     }
 }
 
-/** One end of a span: its [label], then its chips. */
+/**
+ * One end of a span named [label] as a row of [chips], each a text and what a tap on it picks, and the [length] of the
+ * span. A tap elsewhere picks [whole], as does a row's only chip, which TalkBack then reads as part of the row. An ×
+ * that TalkBack reads as [clear] calls [onClear] where it is not null. A [problem] tints the chips in the error color.
+ */
 @Composable
-private fun SpanEnd(label: String, chips: @Composable () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-        // TalkBack reads the label with each chip instead.
+private fun SpanEnd(
+    label: String,
+    chips: List<Pair<String, SpanPick>>,
+    whole: SpanPick,
+    length: Length?,
+    problem: String?,
+    clear: String,
+    onClear: (() -> Unit)?,
+    onPick: (SpanPick) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val ink = if (problem != null) scheme.error else scheme.onSurface
+    val changeDate = stringResource(R.string.span_change_date)
+    val changeTime = stringResource(R.string.span_change_time)
+    val changeBoth = stringResource(R.string.span_change_both)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(onClickLabel = changeBoth, role = Role.Button) { onPick(whole) }
+            .semantics {
+                contentDescription = (listOf(label) + chips.map { it.first }).joinToString(", ")
+                if (problem != null) error(problem)
+            },
+    ) {
+        // TalkBack reads the label with the row and with each chip instead.
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(min = 64.dp).padding(end = 8.dp).clearAndSetSemantics {})
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f).padding(vertical = 4.dp),
-        ) { chips() }
+        ) {
+            val only = chips.singleOrNull()
+            if (only != null) {
+                Pill(only.first, ink, Modifier.clearAndSetSemantics {}) { onPick(whole) }
+            } else {
+                chips.forEach { (text, pick) ->
+                    Pill(
+                        text,
+                        ink,
+                        Modifier.semantics {
+                            contentDescription = "$label, $text"
+                            onClick(if (pick == SpanPick.START_TIME || pick == SpanPick.END_TIME) changeTime else changeDate) { onPick(pick); true }
+                            if (problem != null) error(problem)
+                        },
+                    ) { onPick(pick) }
+                }
+            }
+            length?.let {
+                Text(
+                    it.shown,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 4.dp).semantics { contentDescription = it.spoken },
+                )
+            }
+        }
+        if (onClear != null) IconButton(onClear) { Icon(painterResource(R.drawable.ic_close), clear, tint = scheme.onSurfaceVariant) }
     }
 }
 
@@ -227,7 +282,7 @@ private fun from(first: LocalDate) = object : SelectableDates {
     override fun isSelectableYear(year: Int) = year >= first.year
 }
 
-/** Picks a date from [first] on, starting at [initial], or offers a [shortcut] beside Cancel. */
+/** Picks a date from [first] on, starting at [initial]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DateDialog(
@@ -235,7 +290,6 @@ private fun DateDialog(
     initial: LocalDate,
     first: LocalDate,
     onDismiss: () -> Unit,
-    shortcut: (@Composable () -> Unit)?,
     onConfirm: (LocalDate) -> Unit,
 ) {
     // The date pickers count days in UTC milliseconds.
@@ -245,12 +299,7 @@ private fun DateDialog(
         confirmButton = {
             TextButton({ state.selectedDateMillis?.let { onConfirm(dayOf(it)) } }, enabled = state.selectedDateMillis != null) { Text(stringResource(android.R.string.ok)) }
         },
-        dismissButton = {
-            Row {
-                shortcut?.invoke()
-                TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) }
-            }
-        },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     ) {
         DatePicker(state, title = { Text(title, modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) })
     }
