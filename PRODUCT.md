@@ -427,28 +427,48 @@ for technical contracts.
   day of the week, as in the system's Clock app, with what they add up to below,
   such as Mon–Thu, Weekdays, or Every day. TalkBack reads each day's full name
   and whether it is chosen.
-- **[Explicit]** Every time span is edited as one range row: the intervals of
-  working days, the span of an exception, and the span of a caller rule. Add
-  hours (Přidat čas) adds an interval.
-- **[Explicit]** A range row reads start – end as two pills in the body font
+- **[Explicit]** Repeating hours, the intervals of working days and of own
+  hours, are edited as range rows. Add hours (Přidat čas) adds an interval.
+- **[Explicit]** A range row reads start – end as two chips in the body font
   with figures of one width, then its length, muted, and a cross where the
-  range can be removed. In 12-hour locales each pill has its own AM or PM, and
-  an end on the next day shows +1.
-- **[Explicit]** A tap on a pill edits that end alone, and a tap elsewhere on
-  the row picks the start and then the end. Times are picked on the time
-  picker's dial.
+  interval can be removed. In 12-hour locales each chip has its own AM or PM.
+- **[Explicit]** An interval past midnight reads by its times alone, such as
+  22:00 – 6:00, and its length shows that it runs into the next day.
+- **[Explicit]** Every tap on a chip opens exactly one picker: the date picker
+  for a date, and the time picker's dial for a time.
+- **[Explicit]** A tap elsewhere on an interval's row picks its start and then
+  its end on the dial.
 - **[Explicit]** TalkBack reads a range row as one element with the actions
   Edit start, Edit end, and Remove.
-- **[Explicit]** A range row that is wrong, such as overlapping hours or an end
-  before its start, is tinted in the error color.
-- **[Implicit]** A range of moments picks the day before the time of an end
-  tapped alone and of the start. After the start, a tap on the row picks only
-  the end's time, on the start's day or the next, as an interval continues.
-- **[Implicit]** A range row names a weekday or a date only where its end is
-  neither on the start's day nor the next.
-- **[Implicit]** The cross of a caller rule's span clears its end while it has
-  one, and otherwise its start, so the rule then applies always. An exception's
-  span cannot be removed.
+- **[Explicit]** A range row that is wrong, such as overlapping hours, is
+  tinted in the error color.
+- **[Explicit]** Only intervals have a cross. A caller rule loses its span
+  through Always, and an exception always has one.
+- **[Explicit]** One-off spans, of exceptions and of caller rules, are edited
+  as in Google Calendar: a From row and an Until row, each with a date chip and
+  a time chip.
+- **[Explicit]** A From of now is one Now chip, and a caller rule's Until
+  without an end is one No end chip. Either opens the date picker.
+- **[Explicit]** Both pickers of From offer Now, and both pickers of a caller
+  rule's Until offer No end, as a button beside Cancel and OK.
+- **[Explicit]** Only a caller rule's Until offers No end.
+- **[Explicit]** An exception without an end reads When you switch back (Až
+  přepnete zpět) on its Until chip, which opens the date picker.
+- **[Explicit]** Picking a date keeps that end's time. From Now, the start
+  becomes the start of the picked day; from No end, the end becomes the end of
+  the picked day.
+- **[Explicit]** Moving From moves Until with it, so the span keeps its length.
+- **[Implicit]** A From picked at or before now starts now, and Until moves as
+  far as the shown From does.
+- **[Implicit]** The earliest day Until offers is the start's date, or today.
+- **[Implicit]** TalkBack reads each chip of a span with its row, such as From,
+  Now, and says whether a tap changes the date or the time.
+- **[Explicit]** An Until before its From or before now is tinted in the error
+  color.
+- **[Explicit]** An end at midnight reads as the end of the day it closes, such
+  as Fri 24:00 or 17:00 – 24:00, and as midnight on a 12-hour clock, so Until
+  always shows the last day covered. A start at midnight reads 0:00.
+- **[Explicit]** The Until dial's 0:00 is the end of the day shown.
 - **[Explicit]** The editor of working days says in its status line that at
   least one day must be chosen or that hours overlap, marks the overlapping
   hours, and keeps Save disabled until they are fixed.
@@ -469,25 +489,23 @@ for technical contracts.
 - **[Implicit]** What work calls do now counts all the rules, whether or not
   Padla is on.
 - **[Explicit]** The editor of an exception and the dialog of a caller rule
-  share one control for when they apply: presets that suit each, and a custom
-  range. A caller rule can also apply always or have no end.
+  share one control for when they apply: presets that suit each, and From and
+  Until. A caller rule can also apply always or have no end.
 - **[Implicit]** The presets of a caller rule run from now for a while or the
   rest of the day, or cover tomorrow, as a caller rule does not follow the
   working hours.
-- **[Explicit]** A custom range can be whole days, picked as days with the last
-  one included.
-- **[Explicit]** A tap on the row of whole days picks both days in the date
-  range picker.
-- **[Implicit]** A span reads as whole days only when it starts at midnight, and
-  picking keeps the span in the mode it started in.
+- **[Explicit]** A span has a start and an optional end, each a date and a
+  time. Whole days are a span from midnight to midnight.
 - **[Implicit]** A preset fixes its times when it is chosen, so what the control
   shows is what is stored.
 - **[Implicit]** A span must end after it starts and after now; until it does,
   Add and Save stay disabled and the status line says why.
 - **[Implicit]** Working days need days, and hours that do not overlap, to be
   added or saved. Their last row of hours cannot be removed.
-- **[Implicit]** A span of whole days reads as its first and last day, a span
-  within one day names its day once, and one in force says until when.
+- **[Explicit]** A span is written by its dates and times everywhere, also one
+  of whole days, with an end at midnight as the end of the day it closes.
+- **[Implicit]** A span within one day names its day once, and one in force
+  says until when.
 - **[Implicit]** Undo puts an hour rule back in its place in the list.
 - **[Explicit]** Exceptions and caller rules whose span has ended are removed
   automatically.

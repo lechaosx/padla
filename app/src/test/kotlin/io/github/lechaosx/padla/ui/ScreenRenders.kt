@@ -32,7 +32,6 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasScrollAction
@@ -68,6 +67,8 @@ import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.Sim
 import io.github.lechaosx.padla.SimCard
 import io.github.lechaosx.padla.SimRole
+import io.github.lechaosx.padla.clock
+import io.github.lechaosx.padla.day
 import io.github.lechaosx.padla.unreachable
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,6 +82,7 @@ import java.time.DayOfWeek.SUNDAY
 import java.time.DayOfWeek.THURSDAY
 import java.time.DayOfWeek.TUESDAY
 import java.time.DayOfWeek.WEDNESDAY
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -261,9 +263,17 @@ class ScreenRenders(private val variant: String) {
 
     @Test fun hourOnceVacation() = render("hour-once-vacation", full = true) { HourEditor({ it.hourDraft(it.hours[6], TUESDAY_MORNING) }, TUESDAY_MORNING) }
 
-    @Test fun hourOnceVacationRange() = render("hour-once-vacation-range", act = {
-        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)).performSemanticsAction(SemanticsActions.OnClick)
+    /** Taps the chip that reads [text], which may start with a capital, mid-sentence or not. */
+    private fun tapChip(text: String) =
+        compose.onNodeWithText(text.replaceFirstChar { it.titlecase(Locale.getDefault()) }).performSemanticsAction(SemanticsActions.OnClick)
+
+    @Test fun hourOnceVacationDate() = render("hour-once-vacation-date", act = {
+        tapChip(RuntimeEnvironment.getApplication().day(LocalDate.of(2026, 10, 12), TUESDAY_MORNING))
     }) { HourEditor({ it.hourDraft(it.hours[6], TUESDAY_MORNING) }, TUESDAY_MORNING) }
+
+    @Test fun ruleSpanEndTime() = render("rule-span-end-time", act = {
+        tapChip(RuntimeEnvironment.getApplication().clock(LocalTime.of(21, 0), end = true))
+    }) { Rule(edit(0, CONFIG.copy(rules = SPAN_RULES + CONFIG.rules)), CONFIG.copy(rules = SPAN_RULES + CONFIG.rules)) }
 
     @Test fun homeCallsOff() = home("calls-off", CONFIG, TUESDAY_EVENING, full = true)
 
@@ -375,7 +385,7 @@ class ScreenRenders(private val variant: String) {
 
     @Test fun timePicker() = render("time-picker") {
         OwnHoursScreen("Jana Nováková", CONFIG.rules[2].hours, {}, {})
-        TimeDialog(stringResource(R.string.span_start), LocalTime.of(12, 30), {}, {})
+        TimeDialog(stringResource(R.string.span_start), LocalTime.of(12, 30), {}) {}
     }
 
     @Composable

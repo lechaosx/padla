@@ -4,7 +4,6 @@ import android.content.Context
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
-import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -36,20 +35,17 @@ import androidx.compose.ui.unit.dp
 import io.github.lechaosx.padla.Interval
 import io.github.lechaosx.padla.MINUTES_PER_DAY
 import io.github.lechaosx.padla.R
-import io.github.lechaosx.padla.day
-import io.github.lechaosx.padla.moment
-import io.github.lechaosx.padla.timeFormat
+import io.github.lechaosx.padla.clock
 import java.time.Duration
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** A length of time as a range shows it, and as TalkBack reads it. */
 data class Length(val shown: String, val spoken: String)
 
-/** A range as its row shows it: its start and end, the end with a +1 on the [nextDay], and its [length] while it has one. */
-data class Range(val start: String, val end: String, val nextDay: Boolean, val length: Length?)
+/** A range as its row shows it: its start and end, and its [length] while it has one. */
+data class Range(val start: String, val end: String, val length: Length?)
 
 private val Context.locale: Locale get() = resources.configuration.locales[0]
 
@@ -72,35 +68,16 @@ fun Context.length(minutes: Long): Length {
 
 /** An interval of working days by the phone's clock, which continues into the next day when it ends at or before its start. */
 fun Context.intervalRange(interval: Interval): Range {
-    val format = timeFormat(locale, DateFormat.is24HourFormat(this))
     val minutes = Duration.between(interval.start, interval.end).toMinutes().let { if (it > 0) it else it + MINUTES_PER_DAY }
-    return Range(format.format(interval.start), format.format(interval.end), nextDay = interval.end <= interval.start, length(minutes))
+    return Range(clock(interval.start), alone(clock(interval.end, end = true, alone = true)), length(minutes))
 }
 
-/**
- * From [from], or now while null or past, until [until], or [openEnd] while null, as of [now]. An end on the start's day
- * or the next names only its time, and one further on its day too.
- */
-fun Context.momentRange(from: LocalDateTime?, until: LocalDateTime?, now: LocalDateTime, openEnd: String): Range {
-    val start = from?.takeIf { it > now }
-    val begin = start ?: now.truncatedTo(ChronoUnit.MINUTES)
-    val startText = alone(start?.let { moment(it, now) } ?: getString(R.string.span_now))
-    if (until == null) return Range(startText, openEnd, nextDay = false, null)
-    val days = ChronoUnit.DAYS.between(begin.toLocalDate(), until.toLocalDate())
-    val end = if (days == 0L || days == 1L) timeFormat(locale, DateFormat.is24HourFormat(this)).format(until) else moment(until, now)
+/** How long a span from [from] until [until] lasts while it ends after it starts. */
+fun Context.spanLength(from: LocalDateTime, until: LocalDateTime): Length? {
     // In the phone's time zone, so a span across a change of daylight saving time shows how long it really lasts.
     val zone = ZoneId.systemDefault()
-    val minutes = Duration.between(begin.atZone(zone), until.atZone(zone)).toMinutes()
-    return Range(startText, alone(end), nextDay = days == 1L, if (minutes > 0) length(minutes) else null)
-}
-
-/** Whole days from [from] until [until], or [openEnd] while null, as of [now], by their first and last day. */
-fun Context.dayRange(from: LocalDateTime, until: LocalDateTime?, now: LocalDateTime, openEnd: String): Range {
-    val first = alone(day(from.toLocalDate(), now))
-    if (until == null) return Range(first, openEnd, nextDay = false, null)
-    val count = ChronoUnit.DAYS.between(from.toLocalDate(), until.toLocalDate()).toInt()
-    val days = resources.getQuantityString(R.plurals.length_whole_days, count, count)
-    return Range(first, alone(day(until.toLocalDate().minusDays(1), now)), nextDay = false, if (count > 0) Length(days, days) else null)
+    val minutes = Duration.between(from.atZone(zone), until.atZone(zone)).toMinutes()
+    return if (minutes > 0) length(minutes) else null
 }
 
 /** What a tap on a range row picks: its start, its end, or the start and then the end. */
@@ -115,8 +92,7 @@ enum class RangePick { START, END, BOTH }
 fun RangeRow(range: Range, problem: String?, onPick: (RangePick) -> Unit, onRemove: (() -> Unit)?, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     val ink = if (problem != null) scheme.error else scheme.onSurface
-    val end = if (range.nextDay) "${range.end} ${stringResource(R.string.next_day)}" else range.end
-    val spoken = listOfNotNull(stringResource(R.string.span_spoken, range.start, end), range.length?.spoken).joinToString(", ")
+    val spoken = listOfNotNull(stringResource(R.string.span_spoken, range.start, range.end), range.length?.spoken).joinToString(", ")
     val editBoth = stringResource(R.string.range_edit_both)
     val actions = listOfNotNull(
         CustomAccessibilityAction(stringResource(R.string.range_edit_start)) { onPick(RangePick.START); true },
@@ -143,24 +119,25 @@ fun RangeRow(range: Range, problem: String?, onPick: (RangePick) -> Unit, onRemo
             itemVerticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.weight(1f).padding(vertical = 4.dp),
         ) {
-            Pill(range.start, nextDay = false, ink) { onPick(RangePick.START) }
+            Pill(range.start, ink) { onPick(RangePick.START) }
             Text("–", style = MaterialTheme.typography.bodyLarge, color = ink)
-            Pill(range.end, range.nextDay, ink) { onPick(RangePick.END) }
+            Pill(range.end, ink) { onPick(RangePick.END) }
             range.length?.let { Text(it.shown, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(start = 4.dp)) }
         }
         if (onRemove != null) IconButton(onRemove) { Icon(painterResource(R.drawable.ic_close), null, tint = scheme.onSurfaceVariant) }
     }
 }
 
-/** One end of a range in [ink], in figures of one width so that rows line up, with a +1 when it is on the [nextDay]. */
+/** A time or a date in [ink], in figures of one width so that rows line up. */
 @Composable
-private fun Pill(text: String, nextDay: Boolean, ink: Color, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-            Text(text, style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"), color = ink, maxLines = 1)
-            if (nextDay) {
-                Text(stringResource(R.string.next_day_mark), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
-            }
-        }
+fun Pill(text: String, ink: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = modifier) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
+            color = ink,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
     }
 }

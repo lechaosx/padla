@@ -89,6 +89,7 @@ import io.github.lechaosx.padla.comingPlan
 import io.github.lechaosx.padla.dutyName
 import io.github.lechaosx.padla.moment
 import io.github.lechaosx.padla.overlapping
+import io.github.lechaosx.padla.clock
 import io.github.lechaosx.padla.timeFormat
 import java.time.DayOfWeek
 import java.time.LocalDateTime
@@ -129,13 +130,7 @@ fun daysLabel(days: Set<DayOfWeek>): String {
 }
 
 @Composable
-fun intervalsLabel(intervals: List<Interval>): String {
-    val format = rememberTimeFormat()
-    val resources = LocalResources.current
-    return intervals.joinToString {
-        resources.getString(if (it.end > it.start) R.string.shift_range else R.string.shift_overnight, format.format(it.start), format.format(it.end))
-    }
-}
+fun intervalsLabel(intervals: List<Interval>): String = LocalContext.current.intervalsText(intervals)
 
 /** Each group of days with its intervals. */
 @Composable
@@ -146,7 +141,7 @@ fun weekLabel(week: List<Weekly>): String =
         .ifEmpty { stringResource(R.string.hours_never) }
 
 @Composable
-fun moment(time: LocalDateTime, now: LocalDateTime) = LocalContext.current.moment(time, now)
+fun moment(time: LocalDateTime, now: LocalDateTime, end: Boolean = false) = LocalContext.current.moment(time, now, end = end)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -294,10 +289,10 @@ fun DayBar(
 /** What happens to work calls on a day by its [stretches], as TalkBack reads a row of the week. */
 @Composable
 fun planLabel(stretches: List<Stretch>): String {
-    val format = rememberTimeFormat()
+    val context = LocalContext.current
     val resources = LocalResources.current
-    fun time(minute: Int) = format.format(LocalTime.ofSecondOfDay(minute % MINUTES_PER_DAY * 60L))
-    return stretches.joinToString { (start, end, duty) -> "${resources.getString(dutyName(duty))} ${resources.getString(R.string.shift_range, time(start), time(end))}" }
+    fun time(minute: Int, end: Boolean = false) = context.clock(LocalTime.ofSecondOfDay(minute % MINUTES_PER_DAY * 60L), end)
+    return stretches.joinToString { (start, end, duty) -> "${resources.getString(dutyName(duty))} ${resources.getString(R.string.shift_range, time(start), time(end, end = true))}" }
         .ifEmpty { resources.getString(R.string.day_free) }
 }
 
@@ -596,16 +591,23 @@ private fun suggestedInterval(last: Interval?): Interval {
     return Interval(start, if (start < LocalTime.of(19, 0)) start.plusHours(4) else LocalTime.of(23, 0))
 }
 
+/** Picks a time on the dial or by typing it, starting at [time], or offers a [shortcut] beside Cancel. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TimeDialog(title: String, time: LocalTime, onDismiss: () -> Unit, onConfirm: (LocalTime) -> Unit) {
+fun TimeDialog(title: String, time: LocalTime, onDismiss: () -> Unit, shortcut: (@Composable () -> Unit)? = null, onConfirm: (LocalTime) -> Unit) {
     val state = rememberTimePickerState(time.hour, time.minute, DateFormat.is24HourFormat(LocalContext.current))
     var typing by rememberSaveable { mutableStateOf(false) }
     TimePickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        confirmButton = { TextButton({ onConfirm(LocalTime.of(state.hour, state.minute)) }) { Text(stringResource(android.R.string.ok)) } },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        confirmButton = {
+            // One row that wraps, so that a shortcut beside Cancel and OK never squeezes them at a larger font.
+            FlowRow(horizontalArrangement = Arrangement.End) {
+                shortcut?.invoke()
+                TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) }
+                TextButton({ onConfirm(LocalTime.of(state.hour, state.minute)) }) { Text(stringResource(android.R.string.ok)) }
+            }
+        },
         modeToggleButton = {
             IconButton({ typing = !typing }) {
                 Icon(

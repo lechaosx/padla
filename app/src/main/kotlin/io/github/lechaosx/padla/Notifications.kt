@@ -105,7 +105,7 @@ fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, untilSwitc
                 } else if (fateUntil == null) {
                     getString(if (ringing) R.string.notification_ringing else R.string.notification_rejected)
                 } else {
-                    getString(if (ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil, now))
+                    getString(if (ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil, now, end = true))
                 },
             )
     }

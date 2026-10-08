@@ -303,7 +303,7 @@ private fun Hero(
             state.duty == Duty.INACTIVE -> stringResource(inactiveConsequence(config.enabled))
             config.untilSwitchedBack(now, fateUntil) -> stringResource(if (state.duty.ringing) R.string.notification_ringing_switch else R.string.notification_rejected_switch)
             fateUntil == null -> stringResource(if (state.duty.ringing) R.string.notification_ringing else R.string.notification_rejected)
-            else -> stringResource(if (state.duty.ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil, now))
+            else -> stringResource(if (state.duty.ringing) R.string.notification_ringing_until else R.string.notification_rejected_until, moment(fateUntil, now, end = true))
         }
         val context = when (state.duty) {
             Duty.WORK, Duty.BREAK -> stringResource(R.string.duty_work_summary)
@@ -320,7 +320,10 @@ private fun Hero(
             R.string.notification_ringing_switch,
             R.string.notification_rejected_switch,
         ).map { stringResource(it) } +
-            (0L..6L).map { moment(WIDEST_MOMENT.plusDays(it), WIDEST_MOMENT.minusDays(1)) }.flatMap {
+            (0L..6L).flatMap {
+                val day = WIDEST_MOMENT.plusDays(it)
+                listOf(moment(day, WIDEST_MOMENT.minusDays(1)), moment(day.toLocalDate().plusDays(1).atStartOfDay(), WIDEST_MOMENT.minusDays(1), end = true))
+            }.flatMap {
                 listOf(stringResource(R.string.notification_ringing_until, it), stringResource(R.string.notification_rejected_until, it))
             }
         val contexts = listOf(stringResource(R.string.duty_work_summary), stringResource(R.string.duty_off_summary))
@@ -457,7 +460,7 @@ private fun CallersPreview(
                     rule.callers is Callers.Label -> rule.callers.title
                     else -> ruleName(rule.callers, check)
                 }
-                rule.until?.let { stringResource(R.string.name_until, name, moment(it, now)) } ?: name
+                rule.until?.let { stringResource(R.string.name_until, name, moment(it, now, end = true)) } ?: name
             }
             val spoken = "$label: ${names.joinToString()}"
             Row(

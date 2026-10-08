@@ -72,7 +72,7 @@ class StateTile : TileService() {
             val fateUntil = current.fateChange(now)
             tile.subtitle = when {
                 current.untilSwitchedBack(now, fateUntil) -> getString(R.string.tile_switch_back)
-                else -> fateUntil?.let { getString(R.string.status_until, moment(it, now)) }
+                else -> fateUntil?.let { getString(R.string.status_until, moment(it, now, end = true)) }
             }
         }
         tile.updateTile()

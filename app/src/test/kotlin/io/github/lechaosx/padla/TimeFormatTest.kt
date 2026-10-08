@@ -1,5 +1,6 @@
 package io.github.lechaosx.padla
 
+import android.content.res.Configuration
 import android.provider.Settings
 import io.github.lechaosx.padla.ui.localTime
 import org.junit.After
@@ -9,8 +10,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
+import java.util.Locale
 import java.util.TimeZone
 import org.robolectric.annotation.Config as Robolectric
 
@@ -63,18 +66,42 @@ class TimeFormatTest {
     }
 
     @Test
-    fun `a span of whole days names its first and last day`() {
-        clock("12")
-        val monday = LocalDateTime.of(2026, 10, 12, 0, 0)
-        assertEquals("Mon\u00A012 – Fri\u00A016", context.timeSpan(monday, monday.plusDays(5), tuesdayMorning))
-        assertEquals("Mon\u00A012", context.timeSpan(monday, monday.plusDays(1), tuesdayMorning))
+    fun `an end at midnight reads as the 24th hour of the day it closes, and a start at midnight as its first`() {
+        clock("24")
+        val wednesday = LocalDateTime.of(2026, 10, 7, 0, 0)
+        assertEquals("24:00", context.moment(wednesday, tuesdayMorning, end = true))
+        assertEquals("Wed 24:00", context.moment(wednesday.plusDays(1), tuesdayMorning, end = true))
+        assertEquals("Oct\u00A016,\u00A024:00", context.moment(wednesday.plusDays(10), tuesdayMorning, end = true))
+        assertEquals("Wed 00:00", context.moment(wednesday, tuesdayMorning))
     }
 
     @Test
-    fun `a span of whole days far ahead names its month`() {
+    fun `an end at midnight on a 12-hour clock reads as midnight of the day it closes`() {
+        clock("12")
+        val wednesday = LocalDateTime.of(2026, 10, 7, 0, 0)
+        assertEquals("midnight", context.moment(wednesday, tuesdayMorning, end = true))
+        assertEquals("Wed midnight", context.moment(wednesday.plusDays(1), tuesdayMorning, end = true))
+        assertEquals("Oct\u00A016,\u00A0midnight", context.moment(wednesday.plusDays(10), tuesdayMorning, end = true))
+        assertEquals("Wed 12:00\u00A0AM", context.moment(wednesday, tuesdayMorning))
+    }
+
+    @Test
+    fun `in Czech, a sentence runs until midnight in its genitive, and a chip shows midnight alone`() {
+        clock("12")
+        val cs = context.createConfigurationContext(Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag("cs-CZ")) })
+        assertEquals("půlnoci", cs.moment(LocalDateTime.of(2026, 10, 7, 0, 0), tuesdayMorning, end = true))
+        assertEquals("půlnoc", cs.clock(LocalTime.MIDNIGHT, end = true, alone = true))
+    }
+
+    @Test
+    fun `a span that ends at midnight ends on the day it closes`() {
         clock("24")
-        val december = LocalDateTime.of(2026, 12, 21, 0, 0)
-        assertEquals("Mon,\u00A0Dec\u00A021 – Wed,\u00A0Dec\u00A023", context.timeSpan(december, december.plusDays(3), tuesdayMorning))
+        val monday = LocalDateTime.of(2026, 10, 12, 0, 0)
+        assertEquals("Mon 00:00 – Oct\u00A016,\u00A024:00", context.timeSpan(monday, monday.plusDays(5), tuesdayMorning))
+        assertEquals("Wed 18:00 – 24:00", context.timeSpan(monday.minusDays(5).withHour(18), monday.minusDays(4), tuesdayMorning))
+        assertEquals("Until 24:00", context.timeSpan(tuesdayMorning.minusHours(1), tuesdayMorning.plusDays(1).toLocalDate().atStartOfDay(), tuesdayMorning))
+        clock("12")
+        assertEquals("Wed 9:00\u00A0AM – midnight", context.timeSpan(monday.minusDays(5).withHour(9), monday.minusDays(4), tuesdayMorning))
     }
 
     @Test

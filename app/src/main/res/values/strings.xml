@@ -65,7 +65,6 @@
     <string name="add_block">Add days and hours</string>
     <string name="add_block_custom">Other days</string>
     <string name="day_free">Free</string>
-    <string name="next_day">next day</string>
     <string name="block_no_days">Choose at least one day.</string>
     <string name="copy_block">Copy hours to other days</string>
     <string name="delete_block">Delete these days</string>
@@ -214,12 +213,15 @@
     <string name="preset_day">Rest of the day</string>
     <string name="preset_tomorrow">Tomorrow</string>
     <string name="preset_next_day">Next working day</string>
-    <string name="span_whole_days">Whole days</string>
-    <string name="span_first_day">First day</string>
-    <string name="span_last_day">Last day</string>
     <string name="span_start">From</string>
     <string name="span_end">Until</string>
+    <string name="span_change_date">Change date</string>
+    <string name="span_change_time">Change time</string>
     <string name="span_now">Now</string>
+    <!-- Midnight as the end of a day after Until or a dash, in the form a language uses there. -->
+    <string name="midnight">midnight</string>
+    <!-- Midnight as the end of a day on its own, as a time chip shows it. -->
+    <string name="midnight_alone">midnight</string>
     <string name="span_open">No end</string>
     <string name="span_invalid">The end must come after the start and after now.</string>
     <string name="span_from">From %1$s</string>
@@ -230,7 +232,6 @@
     <string name="range_edit_end">Edit end</string>
     <string name="range_edit_both">Edit start and end</string>
     <string name="range_remove">Remove</string>
-    <string name="next_day_mark" translatable="false">+1</string>
 
     <string name="journal_title">Rejected calls</string>
     <string name="journal_empty">No rejected calls.</string>
@@ -284,9 +285,5 @@
     <plurals name="calls_count">
         <item quantity="one">%d call</item>
         <item quantity="other">%d calls</item>
-    </plurals>
-    <plurals name="length_whole_days">
-        <item quantity="one">%d day</item>
-        <item quantity="other">%d days</item>
     </plurals>
 </resources>

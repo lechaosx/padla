@@ -59,7 +59,6 @@
     <string name="add_block">Přidat dny a časy</string>
     <string name="add_block_custom">Jiné dny</string>
     <string name="day_free">Volno</string>
-    <string name="next_day">další den</string>
     <string name="block_no_days">Vyberte alespoň jeden den.</string>
     <string name="copy_block">Kopírovat časy na jiné dny</string>
     <string name="delete_block">Smazat tyto dny</string>
@@ -196,12 +195,13 @@
     <string name="preset_day">Do konce dne</string>
     <string name="preset_tomorrow">Zítra</string>
     <string name="preset_next_day">Příští pracovní den</string>
-    <string name="span_whole_days">Celé dny</string>
-    <string name="span_first_day">První den</string>
-    <string name="span_last_day">Poslední den</string>
     <string name="span_start">Od</string>
     <string name="span_end">Do</string>
+    <string name="span_change_date">Změnit datum</string>
+    <string name="span_change_time">Změnit čas</string>
     <string name="span_now">Teď</string>
+    <string name="midnight">půlnoci</string>
+    <string name="midnight_alone">půlnoc</string>
     <string name="span_open">Bez konce</string>
     <string name="span_invalid">Konec musí být po začátku a v budoucnu.</string>
     <string name="span_from">Od %1$s</string>
@@ -272,11 +272,5 @@
         <item quantity="few">%d hovory</item>
         <item quantity="many">%d hovoru</item>
         <item quantity="other">%d hovorů</item>
-    </plurals>
-    <plurals name="length_whole_days">
-        <item quantity="one">%d den</item>
-        <item quantity="few">%d dny</item>
-        <item quantity="many">%d dne</item>
-        <item quantity="other">%d dní</item>
     </plurals>
 </resources>

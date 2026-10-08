@@ -19,7 +19,6 @@ import org.robolectric.annotation.Config as Robolectric
 // SDK 36 needs JDK internals that the test JVM does not open.
 @Robolectric(sdk = [35])
 class RangeTest {
-    private val tuesdayEvening = LocalDateTime.of(2026, 10, 6, 19, 40)
     private val zone = TimeZone.getDefault()
 
     @After
@@ -51,51 +50,35 @@ class RangeTest {
     }
 
     @Test
-    fun `an interval's pills carry their own AM or PM, and an end before its start is on the next day`() {
-        assertEquals(Range("8:00 AM", "12:30 PM", nextDay = false, en.length(270)), en.intervalRange(interval("08:00", "12:30")).plain())
-        assertEquals(Range("10:00 PM", "2:00 AM", nextDay = true, en.length(240)), en.intervalRange(interval("22:00", "02:00")).plain())
-        assertEquals(Range("22:00", "2:00", nextDay = true, cs.length(240)), cs.intervalRange(interval("22:00", "02:00")).plain())
+    fun `an interval's pills carry their own AM or PM, and one past midnight shows by its length`() {
+        assertEquals(Range("8:00 AM", "12:30 PM", en.length(270)), en.intervalRange(interval("08:00", "12:30")).plain())
+        assertEquals(Range("10:00 PM", "2:00 AM", en.length(240)), en.intervalRange(interval("22:00", "02:00")).plain())
+        assertEquals(Range("22:00", "2:00", cs.length(240)), cs.intervalRange(interval("22:00", "02:00")).plain())
     }
 
     @Test
-    fun `an interval that ends at its start lasts a whole day, into the next`() {
-        assertEquals(Range("9:00 AM", "9:00 AM", nextDay = true, en.length(24 * 60)), en.intervalRange(interval("09:00", "09:00")).plain())
+    fun `an interval that ends at its start lasts a whole day`() {
+        assertEquals(Range("9:00 AM", "9:00 AM", en.length(24 * 60)), en.intervalRange(interval("09:00", "09:00")).plain())
     }
 
     @Test
-    fun `a span's end names only its time on the start's day or the next, and its day further on`() {
-        val wednesday = tuesdayEvening.plusDays(1).withHour(18).withMinute(0)
-        assertEquals(Range("Wed 6:00 PM", "8:00 PM", nextDay = false, en.length(120)), en.momentRange(wednesday, wednesday.withHour(20), tuesdayEvening, "No end").plain())
-        assertEquals(Range("Wed 6:00 PM", "8:00 AM", nextDay = true, en.length(14 * 60)), en.momentRange(wednesday, wednesday.plusHours(14), tuesdayEvening, "No end").plain())
-        assertEquals(Range("Wed 6:00 PM", "Fri 6:00 PM", nextDay = false, en.length(48 * 60)), en.momentRange(wednesday, wednesday.plusDays(2), tuesdayEvening, "No end").plain())
-    }
-
-    @Test
-    fun `a span that starts now runs from now, and one without an end has no length`() {
-        assertEquals(Range("Now", "9:00 PM", nextDay = false, en.length(80)), en.momentRange(null, tuesdayEvening.withHour(21).withMinute(0), tuesdayEvening, "No end").plain())
-        assertEquals(Range("Now", "9:00 PM", nextDay = false, en.length(80)), en.momentRange(tuesdayEvening.minusHours(1), tuesdayEvening.withHour(21).withMinute(0), tuesdayEvening, "No end").plain())
-        assertEquals(Range("Now", "No end", nextDay = false, null), en.momentRange(null, null, tuesdayEvening, "No end").plain())
+    fun `an interval that ends at midnight ends at the end of the day`() {
+        assertEquals(Range("17:00", "24:00", cs.length(7 * 60)), cs.intervalRange(interval("17:00", "00:00")).plain())
+        assertEquals(Range("5:00 PM", "Midnight", en.length(7 * 60)), en.intervalRange(interval("17:00", "00:00")).plain())
     }
 
     @Test
     fun `a span across the night that daylight saving time ends lasts as long as it really does`() {
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Prague"))
         val saturday = LocalDateTime.of(2026, 10, 24, 22, 0)
-        assertEquals(en.length(9 * 60), en.momentRange(saturday, saturday.plusHours(8), tuesdayEvening, "No end").length)
+        assertEquals(en.length(9 * 60), en.spanLength(saturday, saturday.plusHours(8)))
     }
 
     @Test
-    fun `a span that ends before it starts has no length`() {
-        val wednesday = tuesdayEvening.plusDays(1).withHour(18).withMinute(0)
-        assertEquals(null, en.momentRange(wednesday, wednesday, tuesdayEvening, "No end").length)
-        assertEquals(null, en.momentRange(null, tuesdayEvening.minusHours(1), tuesdayEvening, "No end").length)
-    }
-
-    @Test
-    fun `a span of whole days runs from its first to its last day, counted in days`() {
+    fun `a span of whole days lasts days, and one that ends before it starts has no length`() {
         val monday = LocalDateTime.of(2026, 10, 12, 0, 0)
-        assertEquals(Range("Mon 12", "Fri 16", nextDay = false, Length("5 days", "5 days")), en.dayRange(monday, monday.plusDays(5), tuesdayEvening, "No end").plain())
-        assertEquals(Range("Po 12.", "Pá 16.", nextDay = false, Length("5 dní", "5 dní")), cs.dayRange(monday, monday.plusDays(5), tuesdayEvening, "Bez konce").plain())
-        assertEquals(Range("Mon 12", "No end", nextDay = false, null), en.dayRange(monday, null, tuesdayEvening, "No end").plain())
+        assertEquals(Length("5 d", "5 days"), en.spanLength(monday, monday.plusDays(5)))
+        assertEquals(null, en.spanLength(monday, monday))
+        assertEquals(null, en.spanLength(monday, monday.minusHours(1)))
     }
 }

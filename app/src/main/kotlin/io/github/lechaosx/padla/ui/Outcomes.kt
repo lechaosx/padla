@@ -1,7 +1,6 @@
 package io.github.lechaosx.padla.ui
 
 import android.content.Context
-import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,14 +26,15 @@ import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.Weekly
 import io.github.lechaosx.padla.available
 import io.github.lechaosx.padla.hourChecks
+import io.github.lechaosx.padla.clock
 import io.github.lechaosx.padla.moment
 import io.github.lechaosx.padla.once
 import io.github.lechaosx.padla.overlapping
 import io.github.lechaosx.padla.overlapsBelow
-import io.github.lechaosx.padla.timeFormat
 import io.github.lechaosx.padla.timeSpan
 import java.time.DayOfWeek
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.util.Locale
 
 /** What an edited rule will do as one plain sentence, or the problem with it as a [warning], with quieter [notes]. */
@@ -45,12 +45,9 @@ private val Context.locale: Locale get() = resources.configuration.locales[0]
 /** The sentence [id] with [args], the last of which, such as a Czech date, does not double the sentence's closing period. */
 fun Context.sentence(id: Int, vararg args: String): String = getString(id, *args.dropLast(1).toTypedArray(), args.last().removeSuffix("."))
 
-/** The [intervals] by the phone's clock, such as 8:00 AM – 12:00 PM, 12:30 PM – 4:30 PM. */
-fun Context.intervalsText(intervals: List<Interval>): String {
-    val format = timeFormat(locale, DateFormat.is24HourFormat(this))
-    return intervals.joinToString {
-        getString(if (it.end > it.start) R.string.shift_range else R.string.shift_overnight, format.format(it.start), format.format(it.end))
-    }
+/** The [intervals] by the phone's clock, such as 8:00 AM – 12:00 PM, 12:30 PM – 4:30 PM, one that ends at midnight by its 24:00. */
+fun Context.intervalsText(intervals: List<Interval>): String = intervals.joinToString {
+    getString(if (it.end > it.start || it.end == LocalTime.MIDNIGHT) R.string.shift_range else R.string.shift_overnight, clock(it.start), clock(it.end, end = true))
 }
 
 /** [days] in a few words: every day, weekdays, or the days themselves. */
@@ -155,7 +152,7 @@ fun Context.callerOutcome(name: String, rule: CallerRule, problem: String?, now:
     val span = when {
         pending && rule.until != null -> timeSpan(rule.from, rule.until, now)
         pending -> getString(R.string.span_from, moment(rule.from, now))
-        rule.until != null -> getString(R.string.status_until, moment(rule.until, now))
+        rule.until != null -> getString(R.string.status_until, moment(rule.until, now, end = true))
         else -> null
     }?.replaceFirstChar { it.titlecase(locale) }
     return Outcome(if (span == null) text else sentence(R.string.outcome_span, text, span), warning = false)

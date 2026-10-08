@@ -67,13 +67,13 @@ class LayoutTest {
     fun `an exception's controls stay in place when its outcome turns into a warning`() {
         var draft by mutableStateOf(CONFIG.newOnceDraft(TUESDAY_MORNING))
         compose.setContent { PadlaTheme { HourRuleScreen(CONFIG, draft, TUESDAY_MORNING, {}, {}, {}, {}) } }
-        val before = listOf(y("Effect"), y("When"), y("Whole days"))
+        val before = listOf(y("Effect"), y("When"))
 
         draft = draft.copy(rule = draft.rule.copy(`when` = (draft.rule.`when` as Once).let { it.copy(until = it.from) }))
         compose.waitForIdle()
 
         compose.onNodeWithText("The end must come after the start and after now.", substring = true).assertExists()
-        assertEquals(before, listOf(y("Effect"), y("When"), y("Whole days")))
+        assertEquals(before, listOf(y("Effect"), y("When")))
     }
 
     @Test

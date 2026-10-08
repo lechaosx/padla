@@ -53,12 +53,12 @@ class OutcomeTest {
     }
 
     @Test
-    fun `a sentence that ends in a Czech date ends in one period`() {
+    fun `a span of whole days says its moments, ending at the end of its last day`() {
         val monday = now.plusDays(6).withHour(0).withMinute(0)
         val vacation = HourRule(Once(monday, monday.plusDays(5), false), id = 2)
-        assertEquals(Outcome("Pracovní hovory se odmítají po 12. – pá 16.", warning = false), outcome("cs", listOf(vacation, week)))
+        assertEquals(Outcome("Pracovní hovory se odmítají po 0:00 – 16. 10. 24:00.", warning = false), outcome("cs", listOf(vacation, week)))
         val rule = CallerRule(Callers.Contacts, CallerKind.PERSONAL, from = monday, until = monday.plusDays(5), id = 1)
-        assertEquals(Outcome("Všechny kontakty – osobní: zvoní vždy. Po 12. – pá 16.", warning = false), context("cs").callerOutcome("Všechny kontakty", rule, problem = null, now).plain())
+        assertEquals(Outcome("Všechny kontakty – osobní: zvoní vždy. Po 0:00 – 16. 10. 24:00.", warning = false), context("cs").callerOutcome("Všechny kontakty", rule, problem = null, now).plain())
     }
 
     @Test

@@ -73,7 +73,7 @@ fun span(since: Long, until: Long?, now: LocalDateTime, spoken: Boolean = false)
     val span = if (until == null) {
         stringResource(R.string.span_since, moment(start, now))
     } else {
-        stringResource(if (spoken) R.string.span_spoken else R.string.span, moment(start, now), moment(localTime(until), now))
+        stringResource(if (spoken) R.string.span_spoken else R.string.span, moment(start, now), moment(localTime(until), now, end = true))
     }
     // It stands alone, so it starts with a capital also where weekdays are lowercase.
     return span.replaceFirstChar { it.titlecase(LocalLocale.current.platformLocale) }

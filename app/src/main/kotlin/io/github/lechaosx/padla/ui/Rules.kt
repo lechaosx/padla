@@ -553,7 +553,7 @@ private fun RuleRow(
                         val span = when {
                             pending && rule.until != null -> spanLine(rule.from, rule.until, now)
                             pending -> stringResource(R.string.span_from, moment(rule.from, now))
-                            rule.until != null -> stringResource(R.string.status_until, moment(rule.until, now))
+                            rule.until != null -> stringResource(R.string.status_until, moment(rule.until, now, end = true))
                             else -> null
                         }
                         if (span != null) Text(span, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

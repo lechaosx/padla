@@ -344,7 +344,7 @@ fun Config.exceptionsPreview(now: LocalDateTime): ExceptionsPreview {
 fun hoursLine(config: Config, now: LocalDateTime): String {
     val (running, next) = config.exceptionsPreview(now)
     val exceptions = when {
-        running != null -> running.until?.let { stringResource(R.string.exception_running, moment(it, now)) }
+        running != null -> running.until?.let { stringResource(R.string.exception_running, moment(it, now, end = true)) }
             ?: stringResource(R.string.exception_since, moment(running.from, now))
         next != null -> stringResource(R.string.exceptions_next, LocalContext.current.timeSpan(next.from, next.until, now, byEnd = false))
         else -> null
