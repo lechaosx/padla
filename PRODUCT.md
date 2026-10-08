@@ -86,9 +86,13 @@ for technical contracts.
 - **[Explicit]** A rule is created and edited in a full-screen dialog with a
   close button, a title, and Save, or Add for a new rule. Nothing is stored
   until the user confirms.
-- **[Explicit]** Closing a rule's dialog, also with the back gesture, asks
-  whether to discard changes only when it would lose edited own hours or an
-  edited span. Any other unsaved change is discarded at once.
+- **[Explicit]** Closing the editor of a caller rule or an hour rule, also
+  with the back gesture, asks whether to discard what it would lose. It always
+  asks for a new rule, also untouched, as the user already chose what it starts
+  from. It asks for an existing rule once the rule differs from the stored one,
+  and otherwise closes at once.
+- **[Explicit]** The question names a new rule, such as Discard new exception?,
+  and otherwise reads Discard changes?
 - **[Explicit]** Choosing a contact, a number, or a label opens a new rule in
   its dialog. The rule exists only once added.
 - **[Explicit]** A rule's own hours are part of the rule: their editor changes
@@ -412,8 +416,7 @@ for technical contracts.
   and then their span.
 - **[Explicit]** An hour rule is created and edited in a full-screen editor as a
   caller rule is: a close button, a title, Add or Save, Delete in the overflow
-  menu, and the warnings of where it would land. Closing it asks whether to
-  discard changes only when it would lose edited times.
+  menu, and the warnings of where it would land.
 - **[Explicit]** The editor's title is Working days or Exception, and New
   working days or New exception for a new rule.
 - **[Explicit]** The editor of working days has no effect. It opens with a

@@ -121,6 +121,9 @@
     <string name="save">Uložit</string>
     <string name="add">Přidat</string>
     <string name="discard_title">Zahodit změny?</string>
+    <string name="discard_rule_new">Zahodit nové pravidlo?</string>
+    <string name="discard_working_days_new">Zahodit nové pracovní dny?</string>
+    <string name="discard_exception_new">Zahodit novou výjimku?</string>
     <string name="discard">Zahodit</string>
     <string name="keep_editing">Pokračovat v úpravách</string>
     <string name="rule_deleted">Pravidlo smazáno</string>

@@ -132,6 +132,9 @@
     <string name="save">Save</string>
     <string name="add">Add</string>
     <string name="discard_title">Discard changes?</string>
+    <string name="discard_rule_new">Discard new rule?</string>
+    <string name="discard_working_days_new">Discard new working days?</string>
+    <string name="discard_exception_new">Discard new exception?</string>
     <string name="discard">Discard</string>
     <string name="keep_editing">Keep editing</string>
     <string name="rule_deleted">Rule deleted</string>

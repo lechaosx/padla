@@ -243,6 +243,10 @@ class ScreenRenders(private val variant: String) {
 
     @Test fun hourWeeklyNew() = render("hour-weekly-new") { HourEditor({ newWeeklyDraft() }, TUESDAY_MORNING) }
 
+    @Test fun hourWeeklyDiscardNew() = render("hour-weekly-discard-new", act = { compose.onNodeWithContentDescription(resources.getString(R.string.close)).performClick() }) {
+        HourEditor({ newWeeklyDraft() }, TUESDAY_MORNING)
+    }
+
     @Test fun hourOnceNewOff() = render("hour-once-new-off") { HourEditor({ it.newOnceDraft(TUESDAY_EVENING) }, TUESDAY_EVENING, CONFIG) }
 
     @Test fun hourOnceNewOffUnavailable() = render("hour-once-new-off-unavailable") { HourEditor({ it.newOnceDraft(TUESDAY_EVENING, available = false) }, TUESDAY_EVENING, CONFIG) }
@@ -360,6 +364,10 @@ class ScreenRenders(private val variant: String) {
 
     @Test fun ruleDiscard() = render("rule-discard", act = { compose.onNodeWithContentDescription(resources.getString(R.string.close)).performClick() }) {
         Rule(edit(2).let { it.copy(rule = it.rule.copy(hours = listOf(Weekly(WEEKDAYS, listOf(interval(9, 0, 17, 0)))))) })
+    }
+
+    @Test fun ruleDiscardNew() = render("rule-discard-new", act = { compose.onNodeWithContentDescription(resources.getString(R.string.close)).performClick() }) {
+        Rule(RuleDraft(TOMAS, TOMAS))
     }
 
     @Test fun ruleMenu() = render("rule-menu", act = { compose.onNodeWithContentDescription(resources.getString(R.string.more)).performClick() }) { Rule(edit(1)) }

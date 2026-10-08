@@ -678,12 +678,6 @@ data class RuleDraft(val initial: CallerRule, val rule: CallerRule) {
     val new: Boolean get() = initial.id == 0L
 
     val changed: Boolean get() = rule != initial
-
-    /**
-     * Whether closing would lose edited times: own hours, also while another kind is chosen, as the rule keeps them, or
-     * the span.
-     */
-    val losesTimes: Boolean get() = rule.hours != initial.hours || rule.from != initial.from || rule.until != initial.until
 }
 
 /**
@@ -715,8 +709,8 @@ fun Config.withRestoredRule(deleted: DeletedRule): Config {
 
 /**
  * Edits [draft]: who its callers are, their own hours, and when the rule applies as of [now]. Nothing is stored before
- * [onSave], and closing asks first only when it would lose edited own hours or span. It shows where the rule goes and
- * what pre-empts it there.
+ * [onSave], and closing asks first when it would lose a new rule or a change. It shows where the rule goes and what
+ * pre-empts it there.
  */
 @Composable
 fun RuleScreen(
@@ -748,8 +742,11 @@ fun RuleScreen(
     val contact = subject?.takeIf { rule.callers is Callers.Contact || own != null }
     var editing by remember { mutableStateOf(false) }
     var discarding by rememberSaveable { mutableStateOf(false) }
-    fun close() = if (draft.losesTimes) discarding = true else onClose()
-    BackHandler(draft.losesTimes) { discarding = true }
+    // A left editor stays composed while it animates away, and Back then must not ask about it.
+    var left by remember { mutableStateOf(false) }
+    val asks = !left && (draft.new || draft.changed)
+    fun close() = if (asks) discarding = true else onClose()
+    BackHandler(asks) { discarding = true }
     val source = when (rule.callers) {
         is Callers.Number -> if (contact == null) null else stringResource(R.string.source_number)
         is Callers.Contact -> stringResource(R.string.source_contact)
@@ -774,6 +771,7 @@ fun RuleScreen(
             TextButton(
                 {
                     closing = config
+                    left = true
                     onSave()
                 },
                 enabled = (draft.new || draft.changed) && validSpan(rule.from, rule.until, now),
@@ -792,6 +790,7 @@ fun RuleScreen(
                             onClick = {
                                 menu = false
                                 closing = config
+                                left = true
                                 onDelete()
                             },
                         )
@@ -904,14 +903,16 @@ fun RuleScreen(
             editing = false
         }
     }
-    if (discarding) DiscardDialog(onDiscard = { discarding = false; onClose() }, onKeep = { discarding = false })
+    if (discarding) {
+        DiscardDialog(if (draft.new) R.string.discard_rule_new else R.string.discard_title, onDiscard = { discarding = false; left = true; onClose() }, onKeep = { discarding = false })
+    }
 }
 
 @Composable
-fun DiscardDialog(onDiscard: () -> Unit, onKeep: () -> Unit) {
+fun DiscardDialog(title: Int, onDiscard: () -> Unit, onKeep: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeep,
-        title = { Text(stringResource(R.string.discard_title)) },
+        title = { Text(stringResource(title)) },
         confirmButton = { TextButton(onDiscard) { Text(stringResource(R.string.discard)) } },
         dismissButton = { TextButton(onKeep) { Text(stringResource(R.string.keep_editing)) } },
     )

@@ -84,10 +84,10 @@ class HourDraftTest {
         val top = config.hourDraft(a, wednesday("10:00"))
         assertEquals(listOf(toggled.copy(id = 5), a, b, c, week), config.copy(hours = listOf(toggled.copy(id = 5)) + config.hours, nextId = 6).withHourDraft(top).first.hours)
         assertFalse(edit(c).changed)
-        assertFalse(edit(c).losesTimes)
-        assertTrue(edit(c, c.copy(`when` = c.once!!.copy(until = c.once!!.until!!.plusMinutes(30)))).losesTimes)
-        assertFalse(edit(c, c.copy(`when` = c.once!!.copy(available = false))).losesTimes)
-        assertTrue(edit(week, week.copy(`when` = NINE_TO_FIVE.copy(days = setOf(DayOfWeek.MONDAY)))).losesTimes)
+        assertFalse(edit(c).timesChanged)
+        assertTrue(edit(c, c.copy(`when` = c.once!!.copy(until = c.once!!.until!!.plusMinutes(30)))).timesChanged)
+        assertFalse(edit(c, c.copy(`when` = c.once!!.copy(available = false))).timesChanged)
+        assertTrue(edit(week, week.copy(`when` = NINE_TO_FIVE.copy(days = setOf(DayOfWeek.MONDAY)))).timesChanged)
     }
 
     @Test

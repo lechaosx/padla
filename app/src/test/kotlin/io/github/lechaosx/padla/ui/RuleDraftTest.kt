@@ -9,8 +9,6 @@ import io.github.lechaosx.padla.Interval
 import io.github.lechaosx.padla.Weekly
 import io.github.lechaosx.padla.movedBefore
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek.SATURDAY
 import java.time.LocalDateTime
@@ -100,28 +98,6 @@ class RuleDraftTest {
 
         assertEquals(listOf(unknown, jana, clients), pruned.rules.movedBefore(unknown.id, jana.id))
         assertEquals(listOf(clients, unknown, jana), pruned.rules.movedBefore(jana.id, null))
-    }
-
-    @Test
-    fun `closing loses an edit only once the own hours differ from those it started with`() {
-        val ownHours = clients.copy(kind = CallerKind.WORK_OWN_HOURS)
-
-        assertFalse(edit(clients, clients.copy(callers = Callers.Label("Family"), kind = CallerKind.PERSONAL)).losesTimes)
-        assertFalse(new(jana.copy(id = 0)).copy(rule = jana.copy(id = 0, callers = Callers.Number("+420 233 000 444"), kind = CallerKind.WORK_OWN_HOURS)).losesTimes)
-        assertTrue(edit(clients, ownHours.copy(hours = saturday)).losesTimes)
-        assertTrue(new(jana.copy(id = 0)).copy(rule = ownHours.copy(id = 0, hours = saturday)).losesTimes)
-        // Edited hours are lost also while another kind is chosen, as the rule keeps them.
-        assertTrue(edit(ownHours, ownHours.copy(kind = CallerKind.PERSONAL, hours = saturday)).losesTimes)
-    }
-
-    @Test
-    fun `closing loses an edit also once the span differs from the one it started with`() {
-        val withSpan = jana.copy(until = tonight)
-
-        assertTrue(edit(jana, withSpan).losesTimes)
-        assertTrue(edit(withSpan, jana).losesTimes)
-        assertTrue(edit(withSpan, withSpan.copy(from = tonight.minusHours(3))).losesTimes)
-        assertFalse(edit(withSpan, withSpan.copy(kind = CallerKind.WORK)).losesTimes)
     }
 
     @Test

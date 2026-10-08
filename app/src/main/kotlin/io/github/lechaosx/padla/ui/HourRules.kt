@@ -623,8 +623,8 @@ data class HourDraft(val initial: HourRule, val rule: HourRule, val above: List<
 
     val changed: Boolean get() = rule != initial
 
-    /** Whether closing would lose edited times; an exception's effect is not one. */
-    val losesTimes: Boolean get() = times(rule) != times(initial)
+    /** Whether the times differ from those editing began with; an exception's effect is not one of them. */
+    val timesChanged: Boolean get() = times(rule) != times(initial)
 
     private fun times(rule: HourRule) = rule.`when`.let { if (it is Once) it.copy(available = true) else it }
 }
@@ -696,8 +696,8 @@ private fun valid(rule: HourRule, now: LocalDateTime) = when (val time = rule.`w
 
 /**
  * Edits [draft] as of [now]: when the rule applies, and for an exception whether the user is available then. Nothing is stored before
- * [onSave], and closing asks first only when it would lose edited times. It shows the rule's place in the list, what
- * the rules above leave of it there, and the rules below it that it overlaps.
+ * [onSave], and closing asks first when it would lose a new rule or a change. It shows the rule's place in the list,
+ * what the rules above leave of it there, and the rules below it that it overlaps.
  */
 @Composable
 fun HourRuleScreen(
@@ -716,8 +716,11 @@ fun HourRuleScreen(
     val hours = drafted.hours
     val valid = valid(rule, now)
     var discarding by rememberSaveable { mutableStateOf(false) }
-    fun close() = if (draft.losesTimes) discarding = true else onClose()
-    BackHandler(draft.losesTimes) { discarding = true }
+    // A left editor stays composed while it animates away, and Back then must not ask about it.
+    var left by remember { mutableStateOf(false) }
+    val asks = !left && (draft.new || draft.changed)
+    fun close() = if (asks) discarding = true else onClose()
+    BackHandler(asks) { discarding = true }
     val outcome = LocalContext.current.hourOutcome(drafted, index, now)
     ScreenScaffold(
         stringResource(
@@ -732,6 +735,7 @@ fun HourRuleScreen(
             TextButton(
                 {
                     closing = config
+                    left = true
                     onSave()
                 },
                 enabled = (draft.new || draft.changed) && valid,
@@ -750,6 +754,7 @@ fun HourRuleScreen(
                             onClick = {
                                 menu = false
                                 closing = config
+                                left = true
                                 onDelete()
                             },
                         )
@@ -778,7 +783,7 @@ fun HourRuleScreen(
                                 if (selected) return@selectable
                                 // A new exception whose span was not edited takes the span that suits its new effect.
                                 onChange(
-                                    if (draft.new && !draft.losesTimes) config.newOnceDraft(now, option)
+                                    if (draft.new && !draft.timesChanged) config.newOnceDraft(now, option)
                                     else draft.copy(rule = rule.copy(`when` = once.copy(available = option))),
                                 )
                             },
@@ -842,5 +847,12 @@ fun HourRuleScreen(
             }
         }
     }
-    if (discarding) DiscardDialog(onDiscard = { discarding = false; onClose() }, onKeep = { discarding = false })
+    if (discarding) {
+        val title = when {
+            !draft.new -> R.string.discard_title
+            rule.`when` is Once -> R.string.discard_exception_new
+            else -> R.string.discard_working_days_new
+        }
+        DiscardDialog(title, onDiscard = { discarding = false; left = true; onClose() }, onKeep = { discarding = false })
+    }
 }
