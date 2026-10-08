@@ -691,6 +691,9 @@ for technical contracts.
   working hours, if it offers more than Android's Focus mode and work-profile
   pause.
 - **[Explicit]** Padla may hold or forward work SMS outside working hours.
+- **[Explicit]** The user can fine-tune when a work call gets through anyway,
+  for example when the same caller tries again soon, so that urgent calls still
+  reach them.
 
 ## Open questions
 
