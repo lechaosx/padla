@@ -128,7 +128,7 @@ fun CallsScreen(
         if (periods.isEmpty()) {
             item {
                 Text(
-                    stringResource(R.string.journal_empty),
+                    "${stringResource(R.string.journal_empty)} ${stringResource(R.string.calls_kept)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp),

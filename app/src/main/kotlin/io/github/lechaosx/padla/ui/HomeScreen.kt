@@ -2,7 +2,6 @@ package io.github.lechaosx.padla.ui
 
 import android.animation.ValueAnimator
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -11,8 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -34,8 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -57,19 +52,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -84,12 +73,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.SemanticsPropertyKey
-import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -111,10 +96,10 @@ import io.github.lechaosx.padla.GlobalState
 import io.github.lechaosx.padla.Journal
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.Readiness
+import io.github.lechaosx.padla.Recent
 import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.Sim
 import io.github.lechaosx.padla.SimCard
-import io.github.lechaosx.padla.SimCards
 import io.github.lechaosx.padla.dayPlan
 import io.github.lechaosx.padla.dutyName
 import io.github.lechaosx.padla.fateChange
@@ -129,9 +114,6 @@ import io.github.lechaosx.padla.simName
 import io.github.lechaosx.padla.slotName
 import io.github.lechaosx.padla.toggleAction
 import io.github.lechaosx.padla.untilSwitchedBack
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -176,40 +158,13 @@ fun HomeScreen(
         bars?.isAppearanceLightStatusBars = hero.luminance() > 0.5f
         onDispose { if (light != null) bars.isAppearanceLightStatusBars = light }
     }
-    val list = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    val simDetail = simDescriber(setup.sims, config.sims)
     val recent = journal.recent(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
-    var removedShown by rememberSaveable { mutableStateOf(false) }
-    val simsHeading = remember { FocusRequester() }
-    val simsEmphasis = remember { Animatable(0f) }
-    var simsLit by remember { mutableStateOf(false) }
-    var simsHighlight by remember { mutableStateOf<Job?>(null) }
-    val onSimRoles: (() -> Unit)? = when {
-        readiness != Readiness.NO_WORK_SIM || cards.new.isNotEmpty() -> null
-        cards.present.size == 1 -> fun() = navigate(SimDetail(cards.present.single().first.subId))
-        else -> fun() {
-            val previous = simsHighlight
-            simsHighlight = scope.launch {
-                previous?.cancelAndJoin()
-                // The SIM cards are the last item, so the list scrolls only as far as it takes to show them whole.
-                list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1)
-                simsHeading.requestFocus()
-                // They may have been in view already, so they light up to show where to choose.
-                simsLit = true
-                try {
-                    simsEmphasis.lightUp()
-                } finally {
-                    simsLit = false
-                }
-            }
-        }
-    }
+    // SIM cards without a role have their own setup step, so the button shows only while every SIM card is Personal.
+    val onSimRoles: (() -> Unit)? = if (readiness != Readiness.NO_WORK_SIM || cards.new.isNotEmpty()) null else fun() = navigate(chooseRoles(cards.present.map { it.first.subId }))
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         Box {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                state = list,
                 contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp),
             ) {
                 item {
@@ -258,121 +213,17 @@ fun HomeScreen(
                     Entry(stringResource(R.string.callers_title), { navigate(Rules) }) { CallersPreview(config.rules, now, contactsRead, checkOf, contactOf) }
                 }
                 item {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        // The button is taller than the heading, so the heading sits as far below the section above as others.
-                        modifier = Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.journal_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.weight(1f).semantics { heading() },
-                        )
-                        if (journal.calls.isNotEmpty()) TextButton({ navigate(Calls) }) { Text(stringResource(R.string.journal_all)) }
-                    }
+                    Entry(stringResource(R.string.journal_title), { navigate(Calls) }) { RecentCalls(journal, recent, now) }
                 }
-                item {
-                    val since = recent.since
-                    val line = when {
-                        recent.calls.isEmpty() && (since == null || journal.calls.isEmpty()) -> stringResource(R.string.journal_empty)
-                        since == null -> null
-                        recent.calls.isEmpty() -> stringResource(R.string.nothing_since, moment(localTime(since), now))
-                        else -> span(since, recent.until, now)
-                    }
-                    val spoken = if (since != null && recent.calls.isNotEmpty()) span(since, recent.until, now, spoken = true) else line
-                    if (line != null) {
-                        Text(
-                            line,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 4.dp).semantics { contentDescription = spoken ?: line },
-                        )
-                    }
-                }
-                items(recent.calls, key = ::callKey) { CallRow(it, moment(localTime(it.at), now), simDetail) }
                 if (setup.permissions) {
                     item {
-                        SimCards(cards, removedShown, onRemovedShown = { removedShown = it }, onSim = { navigate(SimDetail(it)) }, simsHeading, simsLit, { simsEmphasis.value })
+                        Entry(stringResource(R.string.sims_title), { navigate(Sims) }) { SimsPreview(LocalContext.current.simLines(cards)) }
                     }
                 }
             }
             // The status bar keeps the state's color while the hero scrolls away under it.
             Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(hero))
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars))
-        }
-    }
-}
-
-/** Whether the SIM cards are lit up to show where to choose their roles. */
-internal val SimCardsLit = SemanticsPropertyKey<Boolean>("SimCardsLit")
-private var SemanticsPropertyReceiver.simCardsLit by SimCardsLit
-
-/**
- * The SIM cards in the phone, while [lit] with their borders lit by [emphasis] from 0 to 1, then those out of it,
- * which [removedShown] expands.
- */
-@Composable
-private fun SimCards(
-    cards: SimCards,
-    removedShown: Boolean,
-    onRemovedShown: (Boolean) -> Unit,
-    onSim: (Int) -> Unit,
-    heading: FocusRequester,
-    lit: Boolean,
-    emphasis: () -> Float,
-) {
-    // Call rows end in 12dp of their own, so with the heading's 18dp the gap matches the other sections' 36dp.
-    Column(Modifier.padding(top = 6.dp).semantics { simCardsLit = lit }) {
-        Text(
-            stringResource(R.string.sims_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier
-                .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 12.dp)
-                .semantics { heading() }
-                .focusRequester(heading)
-                .focusable(),
-        )
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (cards.present.isEmpty()) {
-                Text(
-                    stringResource(R.string.sims_none),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-            }
-            cards.present.forEach { (sim, card) -> SimRow(sim, card, emphasis) { onSim(sim.subId) } }
-        }
-        if (cards.absent.isNotEmpty()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp)
-                    .clickable { onRemovedShown(!removedShown) }
-                    .semantics {
-                        if (removedShown) collapse { onRemovedShown(false); true } else expand { onRemovedShown(true); true }
-                    }
-                    .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-            ) {
-                Text(
-                    LocalResources.current.getQuantityString(R.plurals.sims_removed, cards.absent.size, cards.absent.size),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(
-                    painterResource(R.drawable.ic_expand),
-                    null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.rotate(if (removedShown) 270f else 90f),
-                )
-            }
-            if (removedShown) {
-                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    cards.absent.forEach { card -> SimRow(null, card) { onSim(card.subId) } }
-                }
-            }
         }
     }
 }
@@ -395,7 +246,7 @@ private fun Hero(
             .fillMaxWidth()
             .background(colors.container, RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
             .padding(WindowInsets.statusBars.asPaddingValues())
-            .padding(start = 24.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
     ) {
         // Live while Padla cannot screen calls, so the user decides whether it starts by itself once it can.
         val attention = !config.enabled && readiness == Readiness.READY
@@ -477,7 +328,7 @@ private fun Hero(
                 listOf(stringResource(R.string.notification_ringing_until, it), stringResource(R.string.notification_rejected_until, it))
             }
         val contexts = listOf(stringResource(R.string.duty_work_summary), stringResource(R.string.duty_off_summary))
-        BoxWithConstraints(Modifier.padding(end = 8.dp)) {
+        BoxWithConstraints {
             val measurer = rememberTextMeasurer()
             val width = constraints.maxWidth
             val reserve = remember(measurer, width, fates, contexts, type) {
@@ -526,7 +377,7 @@ private fun Hero(
                 gap = colors.container,
                 axis = content.copy(alpha = 0.75f),
                 description = planLabel(today),
-                modifier = Modifier.padding(top = 28.dp, end = 8.dp),
+                modifier = Modifier.padding(top = 28.dp),
             )
         }
     }
@@ -658,6 +509,77 @@ private fun FittedNames(names: List<String>, style: TextStyle, modifier: Modifie
             Row {
                 Text(names.first(), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (names.size > 1) Text(more(1), style = style, color = color, maxLines = 1)
+            }
+        }
+    }
+}
+
+/**
+ * The rejected calls the main screen shows from [recent], under a line that says since when, or since when nothing was
+ * rejected, as of [now].
+ */
+@Composable
+private fun RecentCalls(journal: Journal, recent: Recent, now: LocalDateTime) {
+    val since = recent.since
+    val line = when {
+        recent.calls.isEmpty() && (since == null || journal.calls.isEmpty()) -> stringResource(R.string.journal_empty)
+        since == null -> null
+        recent.calls.isEmpty() -> stringResource(R.string.nothing_since, moment(localTime(since), now))
+        else -> span(since, recent.until, now)
+    }
+    val spoken = if (since != null && recent.calls.isNotEmpty()) span(since, recent.until, now, spoken = true) else line
+    if (line != null) {
+        Text(
+            line,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { contentDescription = spoken ?: line },
+        )
+    }
+    recent.calls.forEach { call ->
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+            Text(
+                call.name ?: call.number.ifEmpty { stringResource(R.string.number_withheld) },
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                moment(localTime(call.at), now),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
+}
+
+/** One line for each SIM card in the phone: its mark, its name, and its role, the roles lined up while the names fit. */
+@Composable
+private fun SimsPreview(lines: List<SimLine>) {
+    val style = MaterialTheme.typography.bodyMedium
+    if (lines.isEmpty()) {
+        Text(stringResource(R.string.sims_none), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    val measurer = rememberTextMeasurer()
+    val nameWidth = with(LocalDensity.current) { lines.maxOf { measurer.measure(it.name, style).size.width }.toDp() }
+    Column(Modifier.padding(top = 2.dp)) {
+        lines.forEach { line ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 6.dp).clearAndSetSemantics { contentDescription = "${line.name}: ${line.roleName}" },
+            ) {
+                SimMark(line.role, 20.dp)
+                Text(
+                    line.name,
+                    style = style,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).padding(start = 10.dp).width(nameWidth),
+                )
+                Text(line.roleName, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
             }
         }
     }

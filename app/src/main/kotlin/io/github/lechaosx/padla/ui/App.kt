@@ -45,6 +45,7 @@ import io.github.lechaosx.padla.CallerKind
 import io.github.lechaosx.padla.CallerRule
 import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Config
+import io.github.lechaosx.padla.EXTRA_SIMS
 import io.github.lechaosx.padla.Journal
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.ScreenedCall
@@ -95,6 +96,26 @@ data class SimDetail(val subId: Int) : NavKey
 @Serializable
 data object Calls : NavKey
 
+@Serializable
+data object Sims : NavKey
+
+/** Opens the screen [key]: back to it with the screens above it gone while it is on the back stack, else on top. */
+internal fun MutableList<NavKey>.open(key: NavKey) {
+    val at = lastIndexOf(key)
+    if (at < 0) add(key) else while (lastIndex > at) removeAt(lastIndex)
+}
+
+/** Leaves the screen [key] while it is on top, so that a second tap during its exit leaves no other screen. */
+internal fun MutableList<NavKey>.back(key: NavKey) {
+    if (lastOrNull() == key) removeAt(lastIndex)
+}
+
+/** Where the user chooses the roles of the SIM cards with [subIds]: the card itself, or all SIM cards when several need one. */
+fun chooseRoles(subIds: List<Int>): NavKey = subIds.singleOrNull()?.let(::SimDetail) ?: Sims
+
+/** The screen an intent that opens Padla leads to, or null for the main screen. */
+fun Intent.destination(): NavKey? = getIntArrayExtra(EXTRA_SIMS)?.let { chooseRoles(it.toList()) }
+
 /** The titles of the contact labels (groups) on the phone, or null without access to contacts. */
 private fun Context.contactLabels(): List<String>? {
     if (checkSelfPermission(READ_CONTACTS) != PERMISSION_GRANTED) return null
@@ -107,8 +128,9 @@ private fun Context.contactLabels(): List<String>? {
 internal val DraftSaver = Saver<RuleDraft?, String>({ it?.let(Json::encodeToString) }, { Json.decodeFromString(it) })
 private val HourDraftSaver = Saver<HourDraft?, String>({ it?.let(Json::encodeToString) }, { Json.decodeFromString(it) })
 
+/** Padla's screens, with [opened] added on top of them until [onOpened] says it is. */
 @Composable
-fun PadlaApp() {
+fun PadlaApp(opened: NavKey? = null, onOpened: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val config by context.config.data.collectAsStateWithLifecycle(null)
@@ -196,6 +218,11 @@ fun PadlaApp() {
     }
 
     val backStack = rememberNavBackStack(Home)
+    LaunchedEffect(opened) {
+        if (opened == null) return@LaunchedEffect
+        backStack.open(opened)
+        onOpened()
+    }
     // The rule editor and the own-hours editor it opens share the draft. A closed editor leaves it behind, so that the
     // screen still has it while it animates away.
     var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf<RuleDraft?>(null) }
@@ -328,13 +355,13 @@ fun PadlaApp() {
                     onChange = { hourDraft = it },
                     onSave = {
                         saveHourDraft(edited)
-                        backStack.remove(key)
+                        backStack.back(key)
                     },
                     onDelete = {
                         if (!edited.new) deleteHourRule(edited.initial.id)
-                        backStack.remove(key)
+                        backStack.back(key)
                     },
-                    onClose = { backStack.remove(key) },
+                    onClose = { backStack.back(key) },
                 )
             }
             entry<Hours> { key ->
@@ -344,7 +371,7 @@ fun PadlaApp() {
                         title = key.rule,
                         hours = rule.hours,
                         onChange = { change -> draft = draft?.let { it.copy(rule = it.rule.copy(hours = change(it.rule.hours))) } },
-                        onBack = { backStack.remove(key) },
+                        onBack = { backStack.back(key) },
                     )
                 } else {
                     WorkingHoursScreen(
@@ -355,7 +382,7 @@ fun PadlaApp() {
                         onRule = ::editHourRule,
                         onNew = ::editHours,
                         onDelete = ::deleteHourRule,
-                        onBack = { backStack.remove(key) },
+                        onBack = { backStack.back(key) },
                         reveal = revealHourRule,
                         onRevealed = { revealHourRule = null },
                     )
@@ -379,7 +406,7 @@ fun PadlaApp() {
                     onAdd = ::addRule,
                     onDelete = ::deleteRule,
                     onPickContact = { pickContact.launch(Intent(Intent.ACTION_PICK, Contacts.CONTENT_URI)) },
-                    onBack = { backStack.remove(key) },
+                    onBack = { backStack.back(key) },
                 )
             }
             entry<RuleEditor> { key ->
@@ -395,17 +422,20 @@ fun PadlaApp() {
                     onHours = { backStack.add(Hours(it)) },
                     onSave = {
                         update { it.withDraft(edited).first }
-                        backStack.remove(key)
+                        backStack.back(key)
                     },
                     onDelete = {
                         if (!edited.new) deleteRule(edited.initial.id)
-                        backStack.remove(key)
+                        backStack.back(key)
                     },
-                    onClose = { backStack.remove(key) },
+                    onClose = { backStack.back(key) },
                 )
             }
+            entry<Sims> { key ->
+                SimsScreen(loaded, setup.sims, onSim = { backStack.add(SimDetail(it)) }, onBack = { backStack.back(key) })
+            }
             entry<SimDetail> { key ->
-                SimScreen(loaded, setup.sims, key.subId, ::update, onBack = { backStack.remove(key) })
+                SimScreen(loaded, setup.sims, key.subId, ::update, onBack = { backStack.back(key) })
             }
             entry<Calls> { key ->
                 CallsScreen(
@@ -415,7 +445,7 @@ fun PadlaApp() {
                     snackbar = snackbar,
                     onDelete = { deleteCalls(listOf(it), R.string.call_deleted) },
                     onClear = { deleteCalls(journal.calls, R.string.calls_cleared) },
-                    onBack = { backStack.remove(key) },
+                    onBack = { backStack.back(key) },
                 )
             }
         },

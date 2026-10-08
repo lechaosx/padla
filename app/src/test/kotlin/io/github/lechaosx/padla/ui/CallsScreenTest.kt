@@ -76,4 +76,12 @@ class CallsScreenTest {
 
     @Test
     fun `one tap on Undo puts back a call swiped right`() = swipeAwayAndUndo { swipeRight() }
+
+    @Test
+    fun `without rejected calls, also once they are cleared, the screen says so and how long Padla keeps them`() {
+        journal = JOURNAL.copy(calls = emptyList())
+        compose.setContent { PadlaTheme { Calls() } }
+
+        compose.onNodeWithText("No rejected calls. Padla keeps them for 30 days.").assertExists()
+    }
 }

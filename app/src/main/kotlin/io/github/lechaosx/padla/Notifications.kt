@@ -53,6 +53,16 @@ fun dutyIcon(duty: Duty) = when {
     else -> R.drawable.ic_rejecting
 }
 
+/** The extra of an intent that opens Padla where the roles of the SIM cards with these subscription IDs are chosen. */
+const val EXTRA_SIMS = "io.github.lechaosx.padla.extra.SIMS"
+
+/** Opens Padla where the user chooses the roles of the [sims]. */
+fun Context.newSimsIntent(sims: List<Sim>): Intent = Intent(this, MainActivity::class.java)
+    .putExtra(EXTRA_SIMS, sims.map { it.subId }.toIntArray())
+    // An open Padla receives the intent rather than only coming to the front as it was left; screens started above it,
+    // such as the contact picker, close.
+    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
 fun Context.openPadla(): PendingIntent =
     PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
 
@@ -145,7 +155,8 @@ fun Context.showNewSims(sims: List<Sim>): Boolean {
         .setSmallIcon(R.drawable.ic_sim_new)
         .setContentTitle(resources.getQuantityString(R.plurals.new_sims_title, sims.size))
         .setContentText(sims.joinToString { simName(it, null) })
-        .setContentIntent(openPadla())
+        // Its own request code and the current extras, as a pending intent that differs from another only in its extras is the same one.
+        .setContentIntent(PendingIntent.getActivity(this, NEW_SIMS_ID, newSimsIntent(sims), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         .setAutoCancel(true)
         .build()
     notifications.notify(NEW_SIMS_ID, notification)

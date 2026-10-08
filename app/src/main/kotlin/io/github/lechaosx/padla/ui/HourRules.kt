@@ -385,7 +385,7 @@ private fun AddButton(icon: Int, text: String, onClick: () -> Unit) {
 }
 
 /** Lights an element up and lets it fade, so that the eye finds it; steady for a while when the system turns animations off. */
-suspend fun Animatable<Float, AnimationVector1D>.lightUp() {
+private suspend fun Animatable<Float, AnimationVector1D>.lightUp() {
     if (ValueAnimator.areAnimatorsEnabled()) {
         animateTo(1f, tween(250))
         animateTo(0f, tween(900, delayMillis = 600))

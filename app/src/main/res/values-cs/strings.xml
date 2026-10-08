@@ -48,6 +48,7 @@
     <string name="sim_name_label">Název</string>
     <string name="sim_forget">Zapomenout SIM</string>
     <string name="role_new">Vyberte roli</string>
+    <string name="role_none">Zatím bez role</string>
     <string name="role_personal">Osobní</string>
     <string name="role_work">Pracovní</string>
     <string name="role_mixed">Smíšená</string>
@@ -223,7 +224,7 @@
 
     <string name="journal_title">Odmítnuté hovory</string>
     <string name="journal_empty">Žádné odmítnuté hovory.</string>
-    <string name="journal_all">Zobrazit vše</string>
+    <string name="calls_kept">Padla je uchovává 30 dní.</string>
     <string name="nothing_since">Od %1$s nebylo nic odmítnuto.</string>
     <string name="span_since">Od %1$s</string>
     <string name="then">%1$s, pak %2$s</string>

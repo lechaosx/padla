@@ -24,8 +24,17 @@ for technical contracts.
 - **[Implicit]** Padla counts a new SIM card as asked about only once the
   notification is posted, so it asks with a notification once notifications
   are allowed.
-- **[Explicit]** A SIM card out of the phone keeps its role. Padla lists the
-  remembered cards that are out of the phone, and the user can forget them.
+- **[Explicit]** A SIM card out of the phone keeps its role. The screen of SIM
+  cards lists the remembered cards that are out of the phone below those in it,
+  and the user can forget them.
+- **[Explicit]** SIM roles are chosen on a screen of SIM cards of their own,
+  which the main screen previews. Each card opens its own screen.
+- **[Explicit]** The SIM cards preview shows one line per SIM card in the phone,
+  as the callers preview does per kind: its mark, its name, and its role, or
+  that it has no role yet.
+- **[Explicit]** The main screen's button for SIM roles, the setup step, and the
+  notification about new SIM cards open the SIM card in question, or the screen
+  of SIM cards when several apply.
 - **[Explicit]** Padla shows a SIM card's phone number wherever it names the
   card. A card without a known number shows its slot and carrier name.
 - **[Explicit]** When Android knows no number for a SIM card, the user can
@@ -229,9 +238,13 @@ for technical contracts.
   are newer than the most recent period off, so the main screen shows them
   first.
 - **[Explicit]** The main screen names the span its rejected calls came from,
-  such as "Since 17:00" while work calls are rejected, and offers all rejected
-  calls on their own screen. With no call to show, one line says since when
-  nothing was rejected.
+  such as "Since 17:00" while work calls are rejected. With no call to show, one
+  line says since when nothing was rejected.
+- **[Explicit]** The rejected calls section opens the screen of rejected calls
+  also while there are none.
+- **[Implicit]** Without rejected calls, the screen of rejected calls says that
+  there are none and that Padla keeps them for 30 days, which stays true after
+  the user deletes them.
 - **[Implicit]** With no period in which work calls were rejected, or with no
   rejected calls kept, the main screen says only that there are no rejected
   calls.
@@ -376,7 +389,7 @@ for technical contracts.
   days over a week after the last exception ends, as after that the rules
   repeat.
 - **[Explicit]** After a new rule is saved, the list scrolls to it and lights it
-  up briefly, as the main screen shows the SIM cards.
+  up briefly.
 - **[Explicit]** The editor of new working days offers presets, never when
   editing them and never on the screen: 10–3, 9–5, and 8–4:30 with lunch, in
   the phone's time format.
@@ -468,8 +481,8 @@ for technical contracts.
 - **[Explicit]** Now shows only in the main screen's state, on today's timeline
   with today's exceptions hatched in.
 - **[Explicit]** The main screen's sections are previews: nothing inside them
-  is tapped on its own, the whole section opens its screen, and changes happen
-  there.
+  is tapped on its own, the whole section opens its screen, also while it has
+  nothing to show, and changes happen there. Its sections hold no settings.
 - **[Implicit]** The main screen's sections are separated by even spacing
   without dividers, as their display-font headings carry the structure.
 - **[Explicit]** The working hours preview is one line on the exceptions and
@@ -568,10 +581,9 @@ for technical contracts.
   Work or Mixed SIM card, then whether every SIM card is Personal or one has no
   role yet. The tile says Inactive, and that it starts by itself while switched
   on.
-- **[Implicit]** While every SIM card in the phone is Personal, the main
-  screen's button for SIM roles opens the SIM card if there is one. Otherwise
-  it scrolls until the SIM cards are in view, lights them up briefly, and moves
-  focus to their heading.
+- **[Implicit]** The main screen's button for SIM roles shows while every SIM
+  card in the phone is Personal, as the setup step lists the cards without a
+  role.
 - **[Implicit]** While Padla cannot screen calls, the tile cannot be tapped.
 - **[Implicit]** Tapping the status notification opens Padla.
 - **[Explicit]** The current state is one of Work (working hours), Break

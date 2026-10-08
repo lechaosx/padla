@@ -144,14 +144,6 @@ class ScreenRenders(private val variant: String) {
     @Test fun homeAllPersonalOff() =
         home("10-all-personal-off", CONFIG.copy(enabled = false, sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), TUESDAY_EVENING)
 
-    @Test fun homeChooseSimRoles() = render("home-12-choose-sim-roles", act = {
-        compose.mainClock.autoAdvance = false
-        compose.onNodeWithText(resources.getString(R.string.choose_sim_roles)).performClick()
-        compose.mainClock.advanceTimeBy(1000)
-    }) {
-        HomeScreen(CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), journalAt(TUESDAY_EVENING), SETUP, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, {})
-    }
-
     @Test fun homeUnassigned() = home("11-unassigned", CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL))), TUESDAY_EVENING)
 
     @Composable
@@ -234,7 +226,10 @@ class ScreenRenders(private val variant: String) {
 
     @Test fun homeCallsNone() = home("calls-none", CONFIG, TUESDAY_EVENING, journal = JOURNAL.copy(calls = JOURNAL.calls.takeLast(2)), full = true)
 
-    @Test fun homeRemovedSim() = home("removed-sim", CONFIG.copy(sims = CONFIG.sims + REMOVED), TUESDAY_MORNING, full = true)
+    @Test fun homeSimOne() = home("sims-one", CONFIG.copy(sims = CONFIG.sims.take(1)), TUESDAY_MORNING, SETUP.copy(sims = SETUP.sims.take(1)), full = true)
+
+    @Test fun homeSimNoRole() =
+        home("sims-no-role", CONFIG.copy(sims = CONFIG.sims.take(1)), TUESDAY_MORNING, SETUP.copy(sims = SETUP.sims.take(1) + NEW_SIM), full = true)
 
     @Composable
     private fun Rules(config: Config = CONFIG, labels: List<String>? = LABELS, snackbar: SnackbarHostState = remember { SnackbarHostState() }) =
@@ -321,6 +316,15 @@ class ScreenRenders(private val variant: String) {
         OwnHoursScreen("Jana Nováková", CONFIG.rules[2].hours, {}, {})
     }
 
+    @Composable
+    private fun Sims() = SimsScreen(CONFIG.copy(sims = CONFIG.sims + REMOVED), SETUP.sims + NEW_SIM, {}, {})
+
+    @Test fun sims() = render("sims") { Sims() }
+
+    @Test fun simsRemoved() = render("sims-removed", act = {
+        compose.onNodeWithText(resources.getQuantityString(R.plurals.sims_removed, 1, 1)).performClick()
+    }) { Sims() }
+
     @Test fun sim() = render("sim") { SimScreen(CONFIG, SETUP.sims, 2, {}, {}) }
 
     @Test fun simNew() = render("sim-new") { SimScreen(CONFIG, SETUP.sims.take(1) + NEW_SIM, NEW_SIM.subId, {}, {}) }
@@ -367,6 +371,8 @@ class ScreenRenders(private val variant: String) {
     }
 
     @Test fun callsMenu() = render("calls-menu", act = { compose.onNodeWithContentDescription(resources.getString(R.string.more)).performClick() }) { Calls() }
+
+    @Test fun callsNone() = render("calls-none") { Calls(JOURNAL.copy(calls = emptyList())) }
 
     @Test fun callsCleared() = render("calls-cleared") {
         val snackbar = remember { SnackbarHostState() }

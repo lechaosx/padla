@@ -14,6 +14,12 @@ to find implementation and verification details.
   keeps its signature color.
 - **[Implicit]** Navigation 3 holds the screens as a back stack of keys, which
   gives system and predictive back.
+- **[Implicit]** A notification that opens a screen names it in its intent's
+  extras. Padla opens it from the intent that starts the activity and from one
+  that reaches an open Padla, which closes the screens started above it, such
+  as the contact picker, and goes back to the screen if it is already on the
+  back stack. A recreated activity restores its back stack and does not
+  apply its launching intent again.
 - **[Explicit]** One Gradle module using the Kotlin DSL and a version catalog,
   wired by hand without a DI framework.
 - **[Explicit]** DataStore with kotlinx.serialization stores the configuration

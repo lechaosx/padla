@@ -1,14 +1,18 @@
 package io.github.lechaosx.padla.ui
 
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -23,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,25 +35,28 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.Sim
 import io.github.lechaosx.padla.SimCard
+import io.github.lechaosx.padla.SimCards
 import io.github.lechaosx.padla.SimRole
+import io.github.lechaosx.padla.simCards
 import io.github.lechaosx.padla.simName
 import io.github.lechaosx.padla.slotName
+import io.github.lechaosx.padla.unbroken
 import io.github.lechaosx.padla.withNumber
 import io.github.lechaosx.padla.withRole
 
@@ -100,15 +108,15 @@ private fun simIcon(role: SimRole?) = when (role) {
 }
 
 @Composable
-fun SimMark(role: SimRole?) {
+fun SimMark(role: SimRole?, size: Dp = 40.dp) {
     val scheme = MaterialTheme.colorScheme
     val (container, content) = when (role) {
         null -> scheme.secondaryContainer to scheme.onSecondaryContainer
         SimRole.PERSONAL -> scheme.surfaceVariant to scheme.onSurfaceVariant
         SimRole.WORK, SimRole.MIXED -> scheme.primaryContainer to scheme.onPrimaryContainer
     }
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp).background(container, CircleShape)) {
-        Icon(painterResource(simIcon(role)), null, tint = content, modifier = Modifier.size(22.dp))
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size).background(container, CircleShape)) {
+        Icon(painterResource(simIcon(role)), null, tint = content, modifier = Modifier.size(size * 0.55f))
     }
 }
 
@@ -119,45 +127,78 @@ private fun roleName(role: SimRole?) = when (role) {
     SimRole.MIXED -> R.string.role_mixed
 }
 
-/** A SIM card with its name, where it is, and its role, its border lit by [emphasis] from 0 to 1, read while drawing; [sim] is null while the card is out of the phone. */
+/** A SIM card with its name, where it is, and its role; [sim] is null while the card is out of the phone. */
 @Composable
-fun SimRow(sim: Sim?, card: SimCard?, emphasis: () -> Float = { 0f }, onClick: () -> Unit) {
-    val accent = LocalPadlaColors.current.work.container
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth().drawWithContent {
-            drawContent()
-            // Read while drawing, so that the light changes without recomposing.
-            val lit = emphasis()
-            if (lit > 0f) {
-                val width = 3.dp.toPx()
-                drawRoundRect(
-                    accent.copy(alpha = lit),
-                    topLeft = Offset(width / 2, width / 2),
-                    size = Size(size.width - width, size.height - width),
-                    cornerRadius = CornerRadius(20.dp.toPx() - width / 2),
-                    style = Stroke(width),
+private fun SimRow(sim: Sim?, card: SimCard?, onClick: () -> Unit) {
+    MarkRow(
+        leading = { SimMark(card?.role) },
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
+    ) {
+        Text(LocalContext.current.simName(sim, card), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val place = listOfNotNull(labeledNumber(sim, card), simPlace(sim, card))
+        if (place.isNotEmpty()) {
+            Text(place.joinToString(" · ") { it.unbroken() }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(
+            stringResource(roleName(card?.role)),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (card?.role == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+    }
+}
+
+/** What the main screen says of a SIM card in the phone: its [role], for its mark, its [name], and its role in words. */
+data class SimLine(val role: SimRole?, val name: String, val roleName: String)
+
+fun Context.simLines(cards: SimCards): List<SimLine> = cards.present.map { (sim, card) ->
+    SimLine(card?.role, simName(sim, card), getString(card?.role?.let(::roleName) ?: R.string.role_none))
+}
+
+/** The SIM cards in the phone, then those out of it, which [removedShown] expands; [onSim] opens one. */
+@Composable
+fun SimsScreen(config: Config, sims: List<Sim>, onSim: (Int) -> Unit, onBack: () -> Unit) {
+    val cards = simCards(config.sims, sims)
+    var removedShown by rememberSaveable { mutableStateOf(false) }
+    ScreenScaffold(stringResource(R.string.sims_title), onBack) {
+        if (cards.present.isEmpty()) {
+            item {
+                Text(
+                    stringResource(R.string.sims_none),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
-        },
-    ) {
-        MarkRow(
-            leading = { SimMark(card?.role) },
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
-        ) {
-            Text(LocalContext.current.simName(sim, card), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            listOfNotNull(labeledNumber(sim, card), simPlace(sim, card)).forEach {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        items(cards.present, key = { (sim, _) -> sim.subId }) { (sim, card) -> SimRow(sim, card) { onSim(sim.subId) } }
+        if (cards.absent.isNotEmpty()) {
+            item {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { removedShown = !removedShown }
+                        .semantics {
+                            if (removedShown) collapse { removedShown = false; true } else expand { removedShown = true; true }
+                        }
+                        .padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+                ) {
+                    Text(
+                        LocalResources.current.getQuantityString(R.plurals.sims_removed, cards.absent.size, cards.absent.size),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        painterResource(R.drawable.ic_expand),
+                        null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.rotate(if (removedShown) 270f else 90f),
+                    )
+                }
             }
-            Text(
-                stringResource(roleName(card?.role)),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (card == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp),
-            )
+            if (removedShown) items(cards.absent, key = { it.subId }) { card -> SimRow(null, card) { onSim(card.subId) } }
         }
     }
 }
@@ -167,7 +208,11 @@ fun SimRow(sim: Sim?, card: SimCard?, emphasis: () -> Float = { 0f }, onClick: (
 fun SimScreen(config: Config, sims: List<Sim>, subId: Int, update: ((Config) -> Config) -> Unit, onBack: () -> Unit) {
     val sim = sims.find { it.subId == subId }
     val card = config.sims.find { it.subId == subId }
-    if (sim == null && card == null) return
+    if (sim == null && card == null) {
+        // A notification can open a card that left the phone without a role, which nothing remembers.
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
     var naming by remember { mutableStateOf(false) }
     var numbering by remember { mutableStateOf(false) }
     val details = listOfNotNull(labeledNumber(sim, card), simPlace(sim, card))

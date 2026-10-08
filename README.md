@@ -5,10 +5,11 @@ rejected without ringing or a missed-call notification, and stay in the call
 history as blocked calls.
 
 Each SIM card is Personal, Work, or Mixed. Padla leaves a Personal SIM alone
-and screens calls on Work and Mixed SIMs. Padla remembers the role of each card,
-also while it is out of the phone, and asks for the role of a new card on the
-main screen and with a notification. It shows each card's number, which the
-user can enter when Android does not know it, and the user can name a card.
+and screens calls on Work and Mixed SIMs. Roles are chosen on the SIM cards
+screen. Padla remembers the role of each card, also while it is out of the
+phone, and asks for the role of a new card on the main screen and with a
+notification that opens it. It shows each card's number, which the user can
+enter when Android does not know it, and the user can name a card.
 
 Padla rejects work calls outside the working hours set in the app. Working
 hours are one ordered list of hour rules, like the caller rules: the first rule
@@ -42,17 +43,17 @@ exceptions hatched in heads the list, where rules are added and edited in an
 editor, reordered by dragging, and deleted by a swipe with a chance to undo. An
 exception's presets suit its effect, and a warning marks a rule that never
 applies or changes nothing. The main screen previews the working hours with the
-same week chart and a line on the exceptions, and the callers by what they get:
+same week chart and a line on the exceptions, the callers by what they get:
 who always rings, who follows the working hours or their own, and who never
-rings. Ended exceptions and caller rules disappear by
-themselves. The switch beside the state on the main screen turns Padla on and
-off. The tile is lit while work calls are rejected. The own hours of caller
+rings, and each SIM card's role. Each section opens its screen. Ended
+exceptions and caller rules disappear by themselves. The switch beside the
+state on the main screen turns Padla on and off. The tile is lit while work calls are rejected. The own hours of caller
 rules are edited on a screen that shows the resulting week. Tapping the tile while Padla
 is off switches it on, and a long press opens the app. When work calls ring
 again, a notification lists the calls rejected since the last one. Padla keeps
 the rejected calls of the last 30 days, grouped by the stretches of work, break,
 or time off they arrived in. The main screen shows the latest few, and on
-the screen of all rejected calls a swipe deletes a call with a chance to undo.
+the screen of rejected calls a swipe deletes a call with a chance to undo.
 Tapping a call shows why it was rejected, its number, its SIM, and the rule. The app
 is in English and Czech and follows the phone's regional preferences, such as
 the first day of the week.

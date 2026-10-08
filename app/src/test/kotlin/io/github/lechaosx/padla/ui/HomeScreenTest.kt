@@ -5,30 +5,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.navigation3.runtime.NavKey
 import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.Duty
+import io.github.lechaosx.padla.Journal
 import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.SimCard
 import io.github.lechaosx.padla.SimRole
 import io.github.lechaosx.padla.toggle
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CONFIG
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.HOURS
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.NEW_SIM
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.SETUP
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.TUESDAY_EVENING
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.journalAt
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -43,8 +40,8 @@ class HomeScreenTest {
 
     private val navigated = mutableListOf<NavKey>()
 
-    private fun home(config: Config, setup: Setup = SETUP) = compose.setContent {
-        PadlaTheme { HomeScreen(config, journalAt(TUESDAY_EVENING), setup, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, navigated::add) }
+    private fun home(config: Config, setup: Setup = SETUP, journal: Journal = journalAt(TUESDAY_EVENING)) = compose.setContent {
+        PadlaTheme { HomeScreen(config, journal, setup, TUESDAY_EVENING, false, false, {}, {}, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, navigated::add) }
     }
 
     @Test
@@ -89,21 +86,41 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `Choose SIM roles shows the whole SIM cards section, lit and with its heading focused, while every SIM is Personal`() {
+    fun `the callers section opens its screen`() {
+        home(CONFIG)
+
+        compose.onNodeWithText("Callers").performClick()
+
+        assertEquals(listOf<NavKey>(Rules), navigated)
+    }
+
+    @Test
+    fun `the rejected calls section opens its screen, also without rejected calls`() {
+        home(CONFIG, journal = Journal())
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Rejected calls"))
+
+        compose.onNodeWithText("Rejected calls").performClick()
+
+        assertEquals(listOf<NavKey>(Calls), navigated)
+    }
+
+    @Test
+    fun `the SIM cards section opens its screen`() {
+        home(CONFIG)
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("SIM cards"))
+
+        compose.onNodeWithText("SIM cards").performClick()
+
+        assertEquals(listOf<NavKey>(Sims), navigated)
+    }
+
+    @Test
+    fun `Choose SIM roles opens the SIM cards while several SIMs are Personal`() {
         home(CONFIG.copy(sims = listOf(SimCard(1, SimRole.PERSONAL), SimCard(2, SimRole.PERSONAL))), SETUP)
-        compose.mainClock.autoAdvance = false
 
         compose.onNodeWithText("Choose SIM roles").performClick()
-        compose.mainClock.advanceTimeBy(1000)
 
-        val screen = compose.onRoot().fetchSemanticsNode().size.height
-        val heading = compose.onNodeWithText("SIM cards").assertIsFocused().fetchSemanticsNode()
-        assertTrue("SIM cards heading at ${heading.positionInRoot.y} px", heading.positionInRoot.y >= 0)
-        // Bounds in the root are clipped to the list, so whether the row ends on screen shows only unclipped.
-        val lastSim = compose.onAllNodesWithText("SIM 2 · T-Mobile CZ").fetchSemanticsNodes().last()
-        val bottom = lastSim.positionInRoot.y + lastSim.size.height
-        assertTrue("last SIM row ends at $bottom px on a $screen px screen", bottom <= screen)
-        compose.onNode(SemanticsMatcher.expectValue(SimCardsLit, true)).assertExists()
+        assertEquals(listOf<NavKey>(Sims), navigated)
     }
 
     @Test
@@ -113,5 +130,14 @@ class HomeScreenTest {
         compose.onNodeWithText("Choose SIM roles").performClick()
 
         assertEquals(listOf<NavKey>(SimDetail(2)), navigated)
+    }
+
+    @Test
+    fun `the setup step opens the new SIM`() {
+        home(CONFIG.copy(sims = CONFIG.sims.take(1)), SETUP.copy(sims = SETUP.sims.take(1) + NEW_SIM))
+
+        compose.onNodeWithText("SIM 2 · O2 CZ").performClick()
+
+        assertEquals(listOf<NavKey>(SimDetail(NEW_SIM.subId)), navigated)
     }
 }

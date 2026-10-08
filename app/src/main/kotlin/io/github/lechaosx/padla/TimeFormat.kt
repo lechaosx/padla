@@ -15,8 +15,8 @@ fun timeFormat(locale: Locale, is24Hour: Boolean, date: String = "", marker: Boo
     return DateTimeFormatter.ofPattern(if (marker) pattern else pattern.replace(Regex("\\s*a+\\s*"), " ").trim(), locale)
 }
 
-// A line never breaks within a time or a date.
-private fun String.unbroken() = replace(' ', ' ').replace(' ', ' ')
+/** The text with its spaces made non-breaking, so that a line never breaks within it, such as within a time or a date. */
+fun String.unbroken() = replace(' ', ' ').replace(' ', ' ')
 
 /**
  * [time] as briefly as it reads unambiguously at [now]: the time alone on the current day, after its weekday within a
