@@ -186,8 +186,8 @@ for technical contracts.
   warning that names them.
 - **[Explicit]** The row for everyone else never shows that warning: rules
   that leave no one else are a valid setup.
-- **[Implicit]** A rule's own screen shows its position and its warning in its
-  outcome bar.
+- **[Explicit]** A rule's own screen shows its warning in its status line, and
+  no screen shows a rule's position as a count, such as Rule 2 of 5.
 - **[Implicit]** Padla warns only where the rules and the current contacts
   decide it: a rule for the same callers as an earlier one, a label, a contact,
   or a contact's number below all contacts, a contact or its number below a
@@ -405,9 +405,8 @@ for technical contracts.
   and then their span.
 - **[Explicit]** An hour rule is created and edited in a full-screen editor as a
   caller rule is: a close button, a title, Add or Save, Delete in the overflow
-  menu, its place in the list, and the warnings of where it would land.
-  Closing it asks whether to discard changes only when it would lose edited
-  times.
+  menu, and the warnings of where it would land. Closing it asks whether to
+  discard changes only when it would lose edited times.
 - **[Explicit]** The editor's title is Working days or Exception, and New
   working days or New exception for a new rule.
 - **[Explicit]** The editor of working days has no effect. It opens with a
@@ -428,11 +427,29 @@ for technical contracts.
   day of the week, as in the system's Clock app, with what they add up to below,
   such as Mon–Thu, Weekdays, or Every day. TalkBack reads each day's full name
   and whether it is chosen.
-- **[Explicit]** Hours are plain rows of a start and an end, such as 8:00 AM →
-  12:00 PM, each of which a tap opens in the time picker, with a quiet next day
-  when the end comes before the start, and a cross that removes the row. Add
-  hours (Přidat čas) adds a row.
-- **[Explicit]** The editor of working days says in its outcome bar that at
+- **[Explicit]** Every time span is edited as one range row: the intervals of
+  working days, the span of an exception, and the span of a caller rule. Add
+  hours (Přidat čas) adds an interval.
+- **[Explicit]** A range row reads start – end as two pills in the body font
+  with figures of one width, then its length, muted, and a cross where the
+  range can be removed. In 12-hour locales each pill has its own AM or PM, and
+  an end on the next day shows +1.
+- **[Explicit]** A tap on a pill edits that end alone, and a tap elsewhere on
+  the row picks the start and then the end. Times are picked on the time
+  picker's dial.
+- **[Explicit]** TalkBack reads a range row as one element with the actions
+  Edit start, Edit end, and Remove.
+- **[Explicit]** A range row that is wrong, such as overlapping hours or an end
+  before its start, is tinted in the error color.
+- **[Implicit]** A range of moments picks the day before the time of an end
+  tapped alone and of the start. After the start, a tap on the row picks only
+  the end's time, on the start's day or the next, as an interval continues.
+- **[Implicit]** A range row names a weekday or a date only where its end is
+  neither on the start's day nor the next.
+- **[Implicit]** The cross of a caller rule's span clears its end while it has
+  one, and otherwise its start, so the rule then applies always. An exception's
+  span cannot be removed.
+- **[Explicit]** The editor of working days says in its status line that at
   least one day must be chosen or that hours overlap, marks the overlapping
   hours, and keeps Save disabled until they are fixed.
 - **[Explicit]** Different hours on different days are separate rules of
@@ -457,12 +474,16 @@ for technical contracts.
 - **[Implicit]** The presets of a caller rule run from now for a while or the
   rest of the day, or cover tomorrow, as a caller rule does not follow the
   working hours.
-- **[Implicit]** A custom range can be whole days, picked as days with the last
+- **[Explicit]** A custom range can be whole days, picked as days with the last
   one included.
+- **[Explicit]** A tap on the row of whole days picks both days in the date
+  range picker.
+- **[Implicit]** A span reads as whole days only when it starts at midnight, and
+  picking keeps the span in the mode it started in.
 - **[Implicit]** A preset fixes its times when it is chosen, so what the control
   shows is what is stored.
 - **[Implicit]** A span must end after it starts and after now; until it does,
-  Add and Save stay disabled and the outcome bar says why.
+  Add and Save stay disabled and the status line says why.
 - **[Implicit]** Working days need days, and hours that do not overlap, to be
   added or saved. Their last row of hours cannot be removed.
 - **[Implicit]** A span of whole days reads as its first and last day, a span
@@ -646,14 +667,20 @@ for technical contracts.
 
 - **[Explicit]** A message never moves the controls being used: warnings,
   validation, and notes appear where they take no space from them.
-- **[Explicit]** Every editor of a rule, also of a caller's own hours, has an
-  outcome bar pinned below its content. It always says in one plain sentence
-  what the rule will do, with real times and callers, after the rule's place
-  in the list.
-- **[Explicit]** When something is wrong with the rule, the outcome bar turns to
-  the warning colors with an icon and says what, naming the time where it
-  matters. Validation uses the same bar. The bar grows upward with its text and
-  never moves the controls above it.
+- **[Explicit]** Every editor of a rule, also of a caller's own hours, has a
+  status line directly under its title, in the words of the main screen's
+  previews. It always says in one plain sentence what the rule will do, with
+  real times and callers.
+- **[Explicit]** When something is wrong with the rule, the status line turns to
+  the warning color with an icon and says what, naming the time where it
+  matters. Validation uses the same line.
+- **[Explicit]** The status line always takes at least two lines, so nothing
+  below it moves when its text changes.
+- **[Implicit]** The status line never cuts its text off.
+- **[Explicit]** Nothing in an editor is pinned to the bottom of the screen.
+- **[Implicit]** An editor's quiet notes, such as an exception overlapping
+  another, come last in it, where they push no control.
+- **[Explicit]** Ranges are written with an en dash, such as 9:00 – 17:00.
 - **[Explicit]** Text fields always show a line of help below them, and an error
   takes its place.
 - **[Explicit]** The warnings of rows in the lists of rules stay as they are

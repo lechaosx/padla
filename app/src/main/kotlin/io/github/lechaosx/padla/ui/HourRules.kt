@@ -718,6 +718,7 @@ fun HourRuleScreen(
     var discarding by rememberSaveable { mutableStateOf(false) }
     fun close() = if (draft.losesTimes) discarding = true else onClose()
     BackHandler(draft.losesTimes) { discarding = true }
+    val outcome = LocalContext.current.hourOutcome(drafted, index, now)
     ScreenScaffold(
         stringResource(
             when {
@@ -727,7 +728,6 @@ fun HourRuleScreen(
         ),
         ::close,
         closes = true,
-        bottomBar = { OutcomeBar(LocalContext.current.hourOutcome(drafted, index, draft.new, now)) },
         actions = {
             TextButton(
                 {
@@ -758,6 +758,7 @@ fun HourRuleScreen(
             }
         },
     ) {
+        item { StatusLine(outcome) }
         // The times offered depend on the effect, so it is chosen first.
         rule.once?.let { once ->
             item {
@@ -832,6 +833,12 @@ fun HourRuleScreen(
                 WhenSection(time.from, time.until, now, oncePresets(time.available, now, config), open = false, openEnd = R.string.span_switch_back) { from, until ->
                     onChange(draft.copy(rule = rule.copy(`when` = time.copy(from = from ?: minute, until = until))))
                 }
+            }
+        }
+        // Last, so that they push no control.
+        if (outcome.notes.isNotEmpty()) {
+            item {
+                Column(Modifier.padding(horizontal = 20.dp)) { outcome.notes.forEach { Note(it) } }
             }
         }
     }

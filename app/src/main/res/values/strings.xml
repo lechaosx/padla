@@ -65,10 +65,7 @@
     <string name="add_block">Add days and hours</string>
     <string name="add_block_custom">Other days</string>
     <string name="day_free">Free</string>
-    <string name="interval_start">Start</string>
-    <string name="interval_end">End</string>
     <string name="next_day">next day</string>
-    <string name="remove_interval">Remove interval</string>
     <string name="block_no_days">Choose at least one day.</string>
     <string name="copy_block">Copy hours to other days</string>
     <string name="delete_block">Delete these days</string>
@@ -90,10 +87,6 @@
     <string name="effect_personal">always rings</string>
     <string name="effect_blocked">never rings</string>
     <string name="rule_effect" translatable="false">%1$s: %2$s</string>
-    <!-- The numbers are positions in the list, not counts. -->
-    <string name="rule_position" tools:ignore="PluralsCandidate">Rule %1$d of %2$d</string>
-    <!-- The numbers are positions in the list, not counts. -->
-    <string name="rule_new_position" tools:ignore="PluralsCandidate">New rule %1$d of %2$d</string>
     <string name="own_hours">Own hours</string>
     <string name="rule_label">Label %1$s</string>
     <string name="source_contact">Every number of this contact, also numbers added later</string>
@@ -196,7 +189,6 @@
     <string name="days_weekdays">Weekdays</string>
     <string name="hours_overlap">Some hours overlap.</string>
     <string name="preset_with_lunch">%1$s with lunch</string>
-    <string name="outcome_line" translatable="false">%1$s · %2$s</string>
     <string name="outcome_span" translatable="false">%1$s %2$s.</string>
     <string name="outcome_ring">Work calls ring %1$s.</string>
     <string name="outcome_reject">Work calls are rejected %1$s.</string>
@@ -204,7 +196,7 @@
     <string name="outcome_reject_switch">Work calls are rejected from %1$s until you switch back.</string>
     <string name="outcome_working_days">%1$s: work calls ring %2$s.</string>
     <string name="caller_outcome_work">%1$s is a work caller: rings during working hours.</string>
-    <string name="caller_outcome_own_hours">%1$s is a work caller with own hours: rings %2$s.</string>
+    <string name="caller_outcome_own_hours">%1$s has own hours: rings %2$s.</string>
     <string name="caller_outcome_personal">%1$s is personal: always rings.</string>
     <string name="caller_outcome_blocked">%1$s is blocked: never rings.</string>
     <string name="number_help">With the country code for numbers from abroad.</string>
@@ -229,17 +221,23 @@
     <string name="span_end">Until</string>
     <string name="span_now">Now</string>
     <string name="span_open">No end</string>
-    <string name="span_start_clear">Start now</string>
-    <string name="span_end_clear">Remove the end</string>
     <string name="span_invalid">The end must come after the start and after now.</string>
     <string name="span_from">From %1$s</string>
+    <string name="length_days">%1$d d</string>
+    <string name="length_hours">%1$d h</string>
+    <string name="length_minutes">%1$d min</string>
+    <string name="range_edit_start">Edit start</string>
+    <string name="range_edit_end">Edit end</string>
+    <string name="range_edit_both">Edit start and end</string>
+    <string name="range_remove">Remove</string>
+    <string name="next_day_mark" translatable="false">+1</string>
 
     <string name="journal_title">Rejected calls</string>
     <string name="journal_empty">No rejected calls.</string>
     <string name="calls_kept">Padla keeps them for 30 days.</string>
     <string name="nothing_since">Nothing rejected since %1$s.</string>
     <string name="span_since">Since %1$s</string>
-    <string name="span" translatable="false">%1$s → %2$s</string>
+    <string name="span" translatable="false">%1$s – %2$s</string>
     <string name="then">%1$s, then %2$s</string>
     <string name="period_summary" translatable="false">%1$s · %2$s</string>
     <string name="call_reason">Why: %1$s</string>
@@ -286,5 +284,9 @@
     <plurals name="calls_count">
         <item quantity="one">%d call</item>
         <item quantity="other">%d calls</item>
+    </plurals>
+    <plurals name="length_whole_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
     </plurals>
 </resources>

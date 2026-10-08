@@ -1,5 +1,6 @@
 package io.github.lechaosx.padla.ui
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.SnackbarHostState
@@ -35,10 +36,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Config as Robolectric
 
 /** Messages never move the controls being used, and the large title collapses only while the content can scroll. */
 @RunWith(RobolectricTestRunner::class)
+// Native graphics measure text as a phone does, so that messages wrap.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 // SDK 36 needs JDK internals that the test JVM does not open.
 @Robolectric(sdk = [35], qualifiers = "w411dp-h914dp-xxhdpi")
 class LayoutTest {
@@ -46,6 +50,18 @@ class LayoutTest {
     val compose = createComposeRule()
 
     private fun y(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+
+    @Test
+    fun `the status line keeps two lines whatever it says, so nothing below it moves`() {
+        var outcome by mutableStateOf(Outcome("Work calls ring.", warning = false))
+        compose.setContent { PadlaTheme { Column { StatusLine(outcome); Text("Below") } } }
+        val before = y("Below")
+
+        outcome = Outcome("Never reached: rule 1, Jana Nováková, matches these callers first, so this one never decides.", warning = true)
+        compose.waitForIdle()
+
+        assertEquals(before, y("Below"))
+    }
 
     @Test
     fun `an exception's controls stay in place when its outcome turns into a warning`() {

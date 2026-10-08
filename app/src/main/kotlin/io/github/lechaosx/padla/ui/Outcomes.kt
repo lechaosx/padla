@@ -2,19 +2,11 @@ package io.github.lechaosx.padla.ui
 
 import android.content.Context
 import android.text.format.DateFormat
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -50,6 +42,9 @@ data class Outcome(val text: String, val warning: Boolean, val notes: List<Strin
 
 private val Context.locale: Locale get() = resources.configuration.locales[0]
 
+/** The sentence [id] with [args], the last of which, such as a Czech date, does not double the sentence's closing period. */
+fun Context.sentence(id: Int, vararg args: String): String = getString(id, *args.dropLast(1).toTypedArray(), args.last().removeSuffix("."))
+
 /** The [intervals] by the phone's clock, such as 8:00 AM – 12:00 PM, 12:30 PM – 4:30 PM. */
 fun Context.intervalsText(intervals: List<Interval>): String {
     val format = timeFormat(locale, DateFormat.is24HourFormat(this))
@@ -83,7 +78,7 @@ fun Context.hourWarning(hours: List<HourRule>, index: Int, check: HourCheck, now
     return when {
         check.never && check.above.size == 1 -> getString(R.string.hour_shadowed_one, check.above.single() + 1, hourMention(hours[check.above.single()], now))
         check.never -> getString(R.string.hour_shadowed_many, check.above.joinToString { "${it + 1}" })
-        check.changesNothing -> getString(if (rule.available) R.string.hour_idle_available else R.string.hour_idle_unavailable, whenText(rule, now))
+        check.changesNothing -> sentence(if (rule.available) R.string.hour_idle_available else R.string.hour_idle_unavailable, whenText(rule, now))
         else -> null
     }
 }
@@ -107,17 +102,14 @@ fun Context.exceptNote(hours: List<HourRule>, index: Int, check: HourCheck, now:
     return if (except.isEmpty()) null else getString(R.string.hour_except, except.joinToString("; "))
 }
 
-private fun Context.line(index: Int, size: Int, new: Boolean, text: String) =
-    getString(R.string.outcome_line, getString(if (new) R.string.rule_new_position else R.string.rule_position, index + 1, size), text)
-
 /**
- * What the hour rule at [index] of [config] will do as of [now], after its place in the list, a [new] one's or not: when
- * work calls ring or are rejected, or what keeps it from being saved, or from applying or changing anything.
+ * What the hour rule at [index] of [config] will do as of [now]: when work calls ring or are rejected, or what keeps it
+ * from being saved, or from applying or changing anything.
  */
-fun Context.hourOutcome(config: Config, index: Int, new: Boolean, now: LocalDateTime): Outcome {
+fun Context.hourOutcome(config: Config, index: Int, now: LocalDateTime): Outcome {
     val hours = config.hours
     val rule = hours[index]
-    fun warning(text: String) = Outcome(line(index, hours.size, new, text), warning = true)
+    fun warning(text: String) = Outcome(text, warning = true)
     val problem = when (val time = rule.`when`) {
         is Weekly -> when {
             time.days.isEmpty() -> R.string.block_no_days
@@ -130,16 +122,16 @@ fun Context.hourOutcome(config: Config, index: Int, new: Boolean, now: LocalDate
     val check = config.hourChecks(now)[index]
     hourWarning(hours, index, check, now)?.let { return warning(it) }
     val text = when (val time = rule.`when`) {
-        is Weekly -> getString(R.string.outcome_working_days, daysText(time.days), intervalsText(time.intervals))
+        is Weekly -> sentence(R.string.outcome_working_days, daysText(time.days), intervalsText(time.intervals))
         is Once -> when {
             time.until == null -> getString(if (time.available) R.string.outcome_ring_switch else R.string.outcome_reject_switch, moment(time.from, now))
-            else -> getString(if (time.available) R.string.outcome_ring else R.string.outcome_reject, timeSpan(time.from, time.until, now, byEnd = false))
+            else -> sentence(if (time.available) R.string.outcome_ring else R.string.outcome_reject, timeSpan(time.from, time.until, now, byEnd = false))
         }
     }
     val overlaps = config.overlapsBelow(index, now).map {
         getString(if (it.inside) R.string.hour_inside else R.string.hour_overlaps, it.index + 1, hourMention(hours[it.index], now))
     }
-    return Outcome(line(index, hours.size, new, text), warning = false, notes = listOfNotNull(exceptNote(hours, index, check, now)) + overlaps)
+    return Outcome(text, warning = false, notes = listOfNotNull(exceptNote(hours, index, check, now)) + overlaps)
 }
 
 /** The days and hours of own [hours], within a sentence. */
@@ -148,14 +140,14 @@ fun Context.ownHoursText(hours: List<Weekly>): String =
         .ifEmpty { getString(R.string.hours_never) }
 
 /**
- * What the caller [rule] named [name], at [index] of [size] rules, a [new] one's or not, will do as of [now]: who its
- * callers are and when they ring, with its span, or the [problem] with it.
+ * What the caller [rule] named [name] will do as of [now]: who its callers are and when they ring, with its span, or the
+ * [problem] with it.
  */
-fun Context.callerOutcome(name: String, rule: CallerRule, index: Int, size: Int, new: Boolean, problem: String?, now: LocalDateTime): Outcome {
-    if (problem != null) return Outcome(line(index, size, new, problem), warning = true)
+fun Context.callerOutcome(name: String, rule: CallerRule, problem: String?, now: LocalDateTime): Outcome {
+    if (problem != null) return Outcome(problem, warning = true)
     val text = when (rule.kind) {
         CallerKind.WORK -> getString(R.string.caller_outcome_work, name)
-        CallerKind.WORK_OWN_HOURS -> getString(R.string.caller_outcome_own_hours, name, ownHoursText(rule.hours))
+        CallerKind.WORK_OWN_HOURS -> sentence(R.string.caller_outcome_own_hours, name, ownHoursText(rule.hours))
         CallerKind.PERSONAL -> getString(R.string.caller_outcome_personal, name)
         CallerKind.BLOCKED -> getString(R.string.caller_outcome_blocked, name)
     }
@@ -166,31 +158,18 @@ fun Context.callerOutcome(name: String, rule: CallerRule, index: Int, size: Int,
         rule.until != null -> getString(R.string.status_until, moment(rule.until, now))
         else -> null
     }?.replaceFirstChar { it.titlecase(locale) }
-    return Outcome(line(index, size, new, if (span == null) text else getString(R.string.outcome_span, text, span)), warning = false)
+    return Outcome(if (span == null) text else sentence(R.string.outcome_span, text, span), warning = false)
 }
 
 /**
- * The [outcome] of an editor, pinned below its content: one sentence of what the rule will do, or in the error colors
- * with an icon what is wrong with it, below its notes. It grows upward with its text, so the controls above never move.
+ * The [outcome] of an editor under its title, in the words of the main screen's previews: what the rule will do, or in
+ * the error color with an icon what is wrong with it. It always takes two lines, so nothing below it moves.
  */
 @Composable
-fun OutcomeBar(outcome: Outcome) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(color = if (outcome.warning) scheme.errorContainer else scheme.surfaceContainer, contentColor = if (outcome.warning) scheme.onErrorContainer else scheme.onSurface) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-                .padding(horizontal = 20.dp, vertical = 14.dp)
-                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        ) {
-            outcome.notes.forEach {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
-            }
-            Row {
-                if (outcome.warning) Icon(painterResource(R.drawable.ic_warning), null, modifier = Modifier.padding(top = 2.dp, end = 8.dp).size(18.dp))
-                Text(outcome.text, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
+fun StatusLine(outcome: Outcome, modifier: Modifier = Modifier) {
+    val color = if (outcome.warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(modifier.padding(horizontal = 20.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+        if (outcome.warning) Icon(painterResource(R.drawable.ic_warning), null, tint = color, modifier = Modifier.padding(top = 2.dp, end = 8.dp).size(16.dp))
+        Text(outcome.text, style = MaterialTheme.typography.bodyMedium, color = color, minLines = 2)
     }
 }

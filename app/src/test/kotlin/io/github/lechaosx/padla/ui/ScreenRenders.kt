@@ -31,7 +31,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -258,6 +261,10 @@ class ScreenRenders(private val variant: String) {
 
     @Test fun hourOnceVacation() = render("hour-once-vacation", full = true) { HourEditor({ it.hourDraft(it.hours[6], TUESDAY_MORNING) }, TUESDAY_MORNING) }
 
+    @Test fun hourOnceVacationRange() = render("hour-once-vacation-range", act = {
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)).performSemanticsAction(SemanticsActions.OnClick)
+    }) { HourEditor({ it.hourDraft(it.hours[6], TUESDAY_MORNING) }, TUESDAY_MORNING) }
+
     @Test fun homeCallsOff() = home("calls-off", CONFIG, TUESDAY_EVENING, full = true)
 
     @Test fun homeCallsNone() = home("calls-none", CONFIG, TUESDAY_EVENING, journal = JOURNAL.copy(calls = JOURNAL.calls.takeLast(2)), full = true)
@@ -368,7 +375,7 @@ class ScreenRenders(private val variant: String) {
 
     @Test fun timePicker() = render("time-picker") {
         OwnHoursScreen("Jana Nováková", CONFIG.rules[2].hours, {}, {})
-        TimeDialog(stringResource(R.string.interval_start), LocalTime.of(12, 30), {}, {})
+        TimeDialog(stringResource(R.string.span_start), LocalTime.of(12, 30), {}, {})
     }
 
     @Composable

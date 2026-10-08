@@ -66,7 +66,7 @@ class TimeFormatTest {
     fun `a span of whole days names its first and last day`() {
         clock("12")
         val monday = LocalDateTime.of(2026, 10, 12, 0, 0)
-        assertEquals("Mon\u00A012 → Fri\u00A016", context.timeSpan(monday, monday.plusDays(5), tuesdayMorning))
+        assertEquals("Mon\u00A012 – Fri\u00A016", context.timeSpan(monday, monday.plusDays(5), tuesdayMorning))
         assertEquals("Mon\u00A012", context.timeSpan(monday, monday.plusDays(1), tuesdayMorning))
     }
 
@@ -74,24 +74,24 @@ class TimeFormatTest {
     fun `a span of whole days far ahead names its month`() {
         clock("24")
         val december = LocalDateTime.of(2026, 12, 21, 0, 0)
-        assertEquals("Mon,\u00A0Dec\u00A021 → Wed,\u00A0Dec\u00A023", context.timeSpan(december, december.plusDays(3), tuesdayMorning))
+        assertEquals("Mon,\u00A0Dec\u00A021 – Wed,\u00A0Dec\u00A023", context.timeSpan(december, december.plusDays(3), tuesdayMorning))
     }
 
     @Test
     fun `a span within one day names its day once, and its AM or PM once when both share it`() {
         clock("12")
         val thursday = LocalDateTime.of(2026, 10, 8, 13, 0)
-        assertEquals("Thu 1:00 → 2:00\u00A0PM", context.timeSpan(thursday, thursday.plusHours(1), tuesdayMorning))
-        assertEquals("Thu 11:00\u00A0AM → 2:00\u00A0PM", context.timeSpan(thursday.minusHours(2), thursday.plusHours(1), tuesdayMorning))
+        assertEquals("Thu 1:00 – 2:00\u00A0PM", context.timeSpan(thursday, thursday.plusHours(1), tuesdayMorning))
+        assertEquals("Thu 11:00\u00A0AM – 2:00\u00A0PM", context.timeSpan(thursday.minusHours(2), thursday.plusHours(1), tuesdayMorning))
         clock("24")
-        assertEquals("Thu 13:00 → 14:00", context.timeSpan(thursday, thursday.plusHours(1), tuesdayMorning))
+        assertEquals("Thu 13:00 – 14:00", context.timeSpan(thursday, thursday.plusHours(1), tuesdayMorning))
     }
 
     @Test
     fun `a span across days names both days, and a running one only its end`() {
         clock("24")
         val wednesday = LocalDateTime.of(2026, 10, 7, 18, 0)
-        assertEquals("Wed 18:00 → Thu 08:00", context.timeSpan(wednesday, wednesday.plusHours(14), tuesdayMorning))
+        assertEquals("Wed 18:00 – Thu 08:00", context.timeSpan(wednesday, wednesday.plusHours(14), tuesdayMorning))
         assertEquals("Until 12:00", context.timeSpan(tuesdayMorning.minusHours(1), tuesdayMorning.withHour(12), tuesdayMorning))
     }
 

@@ -5,7 +5,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -47,6 +45,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -159,7 +158,6 @@ fun ScreenScaffold(
     state: LazyListState = rememberLazyListState(),
     closes: Boolean = false,
     snackbarHost: @Composable () -> Unit = {},
-    bottomBar: @Composable () -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
     // The large title collapses only while the content can scroll, as Material 3 does. Content that fits only below the
@@ -173,7 +171,6 @@ fun ScreenScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = snackbarHost,
-        bottomBar = bottomBar,
         topBar = {
             LargeTopAppBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -406,9 +403,10 @@ fun OwnHoursScreen(
         hours.any { it.days.isEmpty() } -> Outcome(stringResource(R.string.block_no_days), warning = true)
         hours.any { it.overlapping().isNotEmpty() } -> Outcome(stringResource(R.string.hours_overlap), warning = true)
         hours.none { it.intervals.isNotEmpty() } -> Outcome(stringResource(R.string.own_hours_never), warning = false)
-        else -> Outcome(stringResource(R.string.own_hours_outcome, LocalContext.current.ownHoursText(hours)), warning = false)
+        else -> Outcome(LocalContext.current.let { it.sentence(R.string.own_hours_outcome, it.ownHoursText(hours)) }, warning = false)
     }
-    ScreenScaffold(title, onBack, state = list, bottomBar = { OutcomeBar(outcome) }) {
+    ScreenScaffold(title, onBack, state = list) {
+        item { StatusLine(outcome) }
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Text(stringResource(R.string.own_hours), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -424,8 +422,8 @@ fun OwnHoursScreen(
                         val source = stored.getOrNull(index) ?: return@onChange stored
                         stored.toMutableList().apply { add(index + 1, source.copy(days = emptySet())) }
                     }
-                    // The header is the first item, so the copy is item index + 2.
-                    reveal = index + 2 to hours.size + 1
+                    // The status line and the header come first, so the copy is item index + 3.
+                    reveal = index + 3 to hours.size + 1
                 },
                 onDelete = { change(index) { null } },
             )
@@ -461,8 +459,8 @@ private fun OwnHoursCard(week: Weekly, onChange: ((Weekly) -> Weekly) -> Unit, o
     }
 }
 
-/** Which time of which interval the time picker changes. */
-private data class Picking(val interval: Int, val end: Boolean)
+/** Which interval the time picker changes, and which of its times: the start, the end, or the start before the end. */
+private data class Picking(val interval: Int, val step: RangePick)
 
 /**
  * The [days] as round single-letter toggles from the locale's first day of the week, as the system's Clock app shows
@@ -502,52 +500,26 @@ fun DaysPicker(days: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit, modifier: Mo
 }
 
 /**
- * The [intervals] as rows of their start and end, which a tap on either opens in the time picker, with those that
- * [overlapping] names in the error color. A row can be removed while there are more, and Add hours adds one. Each edit
- * reaches [onChange] as a change to apply.
+ * The [intervals] as range rows, with those that [overlapping] names as errors. A row can be removed while there are
+ * more, and Add hours adds one. Each edit reaches [onChange] as a change to apply.
  */
 @Composable
 fun HoursList(intervals: List<Interval>, overlapping: Set<Int>, onChange: ((List<Interval>) -> List<Interval>) -> Unit, modifier: Modifier = Modifier) {
     var picking by remember { mutableStateOf<Picking?>(null) }
-    val format = rememberTimeFormat()
+    val context = LocalContext.current
+    val overlap = stringResource(R.string.hours_overlap)
     Column(modifier) {
         intervals.forEachIndexed { index, interval ->
-            val color = if (index in overlapping) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-
-            @Composable
-            fun Time(time: LocalTime, label: Int, end: Boolean) {
-                val text = format.format(time)
-                val spoken = "${stringResource(label)} $text"
-                Text(
-                    text,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = color,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button) { picking = Picking(index, end) }
-                        .padding(horizontal = 8.dp, vertical = 12.dp)
-                        .semantics { contentDescription = spoken },
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Time(interval.start, R.string.interval_start, end = false)
-                Text("→", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Time(interval.end, R.string.interval_end, end = true)
-                if (interval.end <= interval.start) {
-                    Text(
-                        stringResource(R.string.next_day),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp),
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                if (intervals.size > 1) {
-                    IconButton({ onChange { stored -> if (stored.size > 1) stored.filterIndexed { i, _ -> i != index } else stored } }) {
-                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.remove_interval), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
+            RangeRow(
+                context.intervalRange(interval),
+                problem = overlap.takeIf { index in overlapping },
+                onPick = { picking = Picking(index, it) },
+                onRemove = if (intervals.size > 1) {
+                    { onChange { stored -> if (stored.size > 1) stored.filterIndexed { i, _ -> i != index } else stored } }
+                } else {
+                    null
+                },
+            )
         }
         TextButton({ onChange { it + suggestedInterval(it.lastOrNull()) } }) {
             Icon(painterResource(R.drawable.ic_add), null, modifier = Modifier.size(18.dp))
@@ -557,13 +529,17 @@ fun HoursList(intervals: List<Interval>, overlapping: Set<Int>, onChange: ((List
 
     picking?.let { pick ->
         val interval = intervals.getOrNull(pick.interval) ?: return@let
-        TimeDialog(
-            title = stringResource(if (pick.end) R.string.interval_end else R.string.interval_start),
-            time = if (pick.end) interval.end else interval.start,
-            onDismiss = { picking = null },
-        ) { time ->
-            onChange { stored -> stored.mapIndexed { i, it -> if (i != pick.interval) it else if (pick.end) it.copy(end = time) else it.copy(start = time) } }
-            picking = null
+        val end = pick.step == RangePick.END
+        // A dialog of its own for each step, so that the end's starts afresh after the start's.
+        key(pick) {
+            TimeDialog(
+                title = stringResource(if (end) R.string.span_end else R.string.span_start),
+                time = if (end) interval.end else interval.start,
+                onDismiss = { picking = null },
+            ) { time ->
+                onChange { stored -> stored.mapIndexed { i, it -> if (i != pick.interval) it else if (end) it.copy(end = time) else it.copy(start = time) } }
+                picking = if (pick.step == RangePick.BOTH) pick.copy(step = RangePick.END) else null
+            }
         }
     }
 }

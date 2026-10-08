@@ -762,12 +762,11 @@ fun RuleScreen(
         !validSpan(rule.from, rule.until, now) -> stringResource(R.string.span_invalid)
         else -> missing(rule.callers, null, check) ?: shadow
     }
-    val outcome = LocalContext.current.callerOutcome(title, rule, index, rules.size, draft.new, problem, now)
+    val outcome = LocalContext.current.callerOutcome(title, rule, problem, now)
     ScreenScaffold(
         title,
         ::close,
         closes = true,
-        bottomBar = { OutcomeBar(outcome) },
         actions = {
             if (number != null && contact == null) {
                 IconButton({ editing = true }) { Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.edit_number)) }
@@ -801,6 +800,7 @@ fun RuleScreen(
             }
         },
     ) {
+        item { StatusLine(outcome) }
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 if (source != null && (contact?.numbers?.size ?: 0) < 2) {

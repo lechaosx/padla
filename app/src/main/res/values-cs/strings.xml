@@ -59,10 +59,7 @@
     <string name="add_block">Přidat dny a časy</string>
     <string name="add_block_custom">Jiné dny</string>
     <string name="day_free">Volno</string>
-    <string name="interval_start">Začátek</string>
-    <string name="interval_end">Konec</string>
     <string name="next_day">další den</string>
-    <string name="remove_interval">Odebrat úsek</string>
     <string name="block_no_days">Vyberte alespoň jeden den.</string>
     <string name="copy_block">Kopírovat časy na jiné dny</string>
     <string name="delete_block">Smazat tyto dny</string>
@@ -83,8 +80,6 @@
     <string name="effect_work">podle pracovní doby</string>
     <string name="effect_personal">zvoní vždy</string>
     <string name="effect_blocked">nezvoní nikdy</string>
-    <string name="rule_position">Pravidlo %1$d z %2$d</string>
-    <string name="rule_new_position">Nové pravidlo %1$d z %2$d</string>
     <string name="own_hours">Vlastní doba</string>
     <string name="rule_label">Štítek %1$s</string>
     <string name="source_contact">Všechna čísla tohoto kontaktu, i později přidaná</string>
@@ -183,7 +178,7 @@
     <string name="outcome_reject_switch">Pracovní hovory se odmítají od %1$s, dokud nepřepnete zpět.</string>
     <string name="outcome_working_days">%1$s: pracovní hovory zvoní %2$s.</string>
     <string name="caller_outcome_work">%1$s – pracovní: zvoní v pracovní době.</string>
-    <string name="caller_outcome_own_hours">%1$s – pracovní s vlastní dobou: zvoní %2$s.</string>
+    <string name="caller_outcome_own_hours">%1$s má vlastní dobu: zvoní %2$s.</string>
     <string name="caller_outcome_personal">%1$s – osobní: zvoní vždy.</string>
     <string name="caller_outcome_blocked">%1$s – blokovaný: nezvoní nikdy.</string>
     <string name="number_help">U zahraničních čísel i s předvolbou země.</string>
@@ -208,10 +203,15 @@
     <string name="span_end">Do</string>
     <string name="span_now">Teď</string>
     <string name="span_open">Bez konce</string>
-    <string name="span_start_clear">Začít hned</string>
-    <string name="span_end_clear">Zrušit konec</string>
     <string name="span_invalid">Konec musí být po začátku a v budoucnu.</string>
     <string name="span_from">Od %1$s</string>
+    <string name="length_days">%1$d d</string>
+    <string name="length_hours">%1$d h</string>
+    <string name="length_minutes">%1$d min</string>
+    <string name="range_edit_start">Upravit začátek</string>
+    <string name="range_edit_end">Upravit konec</string>
+    <string name="range_edit_both">Upravit začátek a konec</string>
+    <string name="range_remove">Odebrat</string>
 
     <string name="journal_title">Odmítnuté hovory</string>
     <string name="journal_empty">Žádné odmítnuté hovory.</string>
@@ -272,5 +272,11 @@
         <item quantity="few">%d hovory</item>
         <item quantity="many">%d hovoru</item>
         <item quantity="other">%d hovorů</item>
+    </plurals>
+    <plurals name="length_whole_days">
+        <item quantity="one">%d den</item>
+        <item quantity="few">%d dny</item>
+        <item quantity="many">%d dne</item>
+        <item quantity="other">%d dní</item>
     </plurals>
 </resources>

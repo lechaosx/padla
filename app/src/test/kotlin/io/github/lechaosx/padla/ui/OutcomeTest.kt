@@ -43,23 +43,32 @@ class OutcomeTest {
     /** The outcome with the spaces that keep times and dates together as plain ones. */
     private fun Outcome.plain() = copy(text = text.replace('\u00a0', ' ').replace('\u202f', ' '))
 
-    private fun outcome(language: String, rules: List<HourRule>, index: Int = 0) = context(language).hourOutcome(Config(hours = rules), index, new = false, now).plain()
+    private fun outcome(language: String, rules: List<HourRule>, index: Int = 0) = context(language).hourOutcome(Config(hours = rules), index, now).plain()
 
     @Test
-    fun `an exception says what work calls do and when, after its place in the list`() {
-        assertEquals(Outcome("Rule 1 of 2 · Work calls are rejected 11:00 AM → 12:00 PM.", warning = false), outcome("en", listOf(exception(11, 12, false), week)))
-        assertEquals(Outcome("Pravidlo 1 z 2 · Pracovní hovory se odmítají 11:00 → 12:00.", warning = false), outcome("cs", listOf(exception(11, 12, false), week)))
-        assertEquals(Outcome("Rule 1 of 2 · Work calls ring from 6:00 PM until you switch back.", warning = false), outcome("en", listOf(exception(18, null, true), week)))
+    fun `an exception says what work calls do and when`() {
+        assertEquals(Outcome("Work calls are rejected 11:00 AM – 12:00 PM.", warning = false), outcome("en", listOf(exception(11, 12, false), week)))
+        assertEquals(Outcome("Pracovní hovory se odmítají 11:00 – 12:00.", warning = false), outcome("cs", listOf(exception(11, 12, false), week)))
+        assertEquals(Outcome("Work calls ring from 6:00 PM until you switch back.", warning = false), outcome("en", listOf(exception(18, null, true), week)))
+    }
+
+    @Test
+    fun `a sentence that ends in a Czech date ends in one period`() {
+        val monday = now.plusDays(6).withHour(0).withMinute(0)
+        val vacation = HourRule(Once(monday, monday.plusDays(5), false), id = 2)
+        assertEquals(Outcome("Pracovní hovory se odmítají po 12. – pá 16.", warning = false), outcome("cs", listOf(vacation, week)))
+        val rule = CallerRule(Callers.Contacts, CallerKind.PERSONAL, from = monday, until = monday.plusDays(5), id = 1)
+        assertEquals(Outcome("Všechny kontakty – osobní: zvoní vždy. Po 12. – pá 16.", warning = false), context("cs").callerOutcome("Všechny kontakty", rule, problem = null, now).plain())
     }
 
     @Test
     fun `an exception that changes nothing says so with its time`() {
         assertEquals(
-            Outcome("Rule 1 of 2 · Changes nothing: work calls already ring 11:00 AM → 12:00 PM.", warning = true),
+            Outcome("Changes nothing: work calls already ring 11:00 AM – 12:00 PM.", warning = true),
             outcome("en", listOf(exception(11, 12, true), week)),
         )
         assertEquals(
-            Outcome("Pravidlo 1 z 2 · Nic nemění: pracovní hovory zvoní už tak 11:00 → 12:00.", warning = true),
+            Outcome("Nic nemění: pracovní hovory zvoní už tak 11:00 – 12:00.", warning = true),
             outcome("cs", listOf(exception(11, 12, true), week)),
         )
     }
@@ -67,7 +76,7 @@ class OutcomeTest {
     @Test
     fun `an exception whose end is not after its start or now asks for one`() {
         assertEquals(
-            Outcome("Rule 1 of 2 · The end must come after the start and after now.", warning = true),
+            Outcome("The end must come after the start and after now.", warning = true),
             outcome("en", listOf(exception(11, 11, false), week)),
         )
     }
@@ -75,14 +84,14 @@ class OutcomeTest {
     @Test
     fun `working days say when work calls ring, and what keeps them from being saved`() {
         val lunch = Weekly(NINE_TO_FIVE.days, listOf(Interval(LocalTime.of(8, 0), LocalTime.of(12, 0)), Interval(LocalTime.of(12, 30), LocalTime.of(16, 30))))
-        assertEquals(Outcome("Rule 1 of 1 · Weekdays: work calls ring 8:00 AM – 12:00 PM, 12:30 PM – 4:30 PM.", warning = false), outcome("en", listOf(HourRule(lunch, 1))))
-        assertEquals(Outcome("Pravidlo 1 z 1 · Všední dny: pracovní hovory zvoní 8:00 – 12:00, 12:30 – 16:30.", warning = false), outcome("cs", listOf(HourRule(lunch, 1))))
-        assertEquals(Outcome("Rule 1 of 1 · Choose at least one day.", warning = true), outcome("en", listOf(HourRule(lunch.copy(days = emptySet()), 1))))
+        assertEquals(Outcome("Weekdays: work calls ring 8:00 AM – 12:00 PM, 12:30 PM – 4:30 PM.", warning = false), outcome("en", listOf(HourRule(lunch, 1))))
+        assertEquals(Outcome("Všední dny: pracovní hovory zvoní 8:00 – 12:00, 12:30 – 16:30.", warning = false), outcome("cs", listOf(HourRule(lunch, 1))))
+        assertEquals(Outcome("Choose at least one day.", warning = true), outcome("en", listOf(HourRule(lunch.copy(days = emptySet()), 1))))
         val overlap = lunch.copy(intervals = listOf(Interval(LocalTime.of(8, 0), LocalTime.of(12, 0)), Interval(LocalTime.of(11, 0), LocalTime.of(13, 0))))
-        assertEquals(Outcome("Rule 1 of 1 · Some hours overlap.", warning = true), outcome("en", listOf(HourRule(overlap, 1))))
+        assertEquals(Outcome("Some hours overlap.", warning = true), outcome("en", listOf(HourRule(overlap, 1))))
         val saturday = HourRule(Weekly(setOf(DayOfWeek.SATURDAY), listOf(Interval(LocalTime.of(10, 0), LocalTime.of(11, 0)))), 2)
         assertEquals(
-            Outcome("Rule 2 of 2 · Changes nothing: work calls already ring Sat 10:00 AM – 11:00 AM.", warning = true),
+            Outcome("Changes nothing: work calls already ring Sat 10:00 AM – 11:00 AM.", warning = true),
             outcome("en", listOf(HourRule(Weekly(setOf(DayOfWeek.SATURDAY), listOf(Interval(LocalTime.of(9, 0), LocalTime.of(12, 0)))), 1), saturday), index = 1),
         )
     }
@@ -90,13 +99,13 @@ class OutcomeTest {
     @Test
     fun `a caller rule says who the callers are and what that means`() {
         val jana = CallerRule(Callers.Contact("jana", "Jana Nováková"), CallerKind.PERSONAL, id = 1)
-        assertEquals(Outcome("Rule 1 of 3 · Jana Nováková is personal: always rings.", warning = false), context("en").callerOutcome("Jana Nováková", jana, 0, 3, new = false, problem = null, now).plain())
-        assertEquals(Outcome("Pravidlo 1 z 3 · Jana Nováková – osobní: zvoní vždy.", warning = false), context("cs").callerOutcome("Jana Nováková", jana, 0, 3, new = false, problem = null, now).plain())
+        assertEquals(Outcome("Jana Nováková is personal: always rings.", warning = false), context("en").callerOutcome("Jana Nováková", jana, problem = null, now).plain())
+        assertEquals(Outcome("Jana Nováková – osobní: zvoní vždy.", warning = false), context("cs").callerOutcome("Jana Nováková", jana, problem = null, now).plain())
         assertEquals(
-            Outcome("Rule 2 of 3 · Never reached: rule 1, Jana, matches these callers first.", warning = true),
-            context("en").callerOutcome("Jana Nováková", jana, 1, 3, new = false, problem = "Never reached: rule 1, Jana, matches these callers first.", now).plain(),
+            Outcome("Never reached: rule 1, Jana, matches these callers first.", warning = true),
+            context("en").callerOutcome("Jana Nováková", jana, problem = "Never reached: rule 1, Jana, matches these callers first.", now).plain(),
         )
         val tonight = jana.copy(until = now.withHour(21).withMinute(0))
-        assertEquals(Outcome("Rule 1 of 3 · Jana Nováková is personal: always rings. Until 9:00 PM.", warning = false), context("en").callerOutcome("Jana Nováková", tonight, 0, 3, new = false, problem = null, now).plain())
+        assertEquals(Outcome("Jana Nováková is personal: always rings. Until 9:00 PM.", warning = false), context("en").callerOutcome("Jana Nováková", tonight, problem = null, now).plain())
     }
 }
