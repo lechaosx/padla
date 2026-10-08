@@ -631,6 +631,16 @@ for technical contracts.
 - **[Explicit]** Padla is sideloaded, not published on Google Play.
 - **[Explicit]** A release is a commit tagged `v<semver>`.
 
+## Future scope
+
+- **[Explicit]** The user may choose what happens to a call Padla stops:
+  rejected (voicemail or busy, depending on the carrier), blocked quietly, or
+  ringing silently. Android cannot hide a ringing call entirely.
+- **[Explicit]** Padla may hold notifications from chosen work apps outside
+  working hours, if it offers more than Android's Focus mode and work-profile
+  pause.
+- **[Explicit]** Padla may hold or forward work SMS outside working hours.
+
 ## Open questions
 
 - Should Padla hide notifications for SMS that reach a Work SIM outside working
