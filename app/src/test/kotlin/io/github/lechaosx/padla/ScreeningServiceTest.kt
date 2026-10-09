@@ -1,9 +1,5 @@
 package io.github.lechaosx.padla
 
-import kotlinx.coroutines.async
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CoroutineScope
-import android.os.Looper
 import android.Manifest.permission.READ_CONTACTS
 import android.Manifest.permission.READ_PHONE_STATE
 import android.app.role.RoleManager
@@ -84,15 +80,7 @@ class ScreeningServiceTest {
         }
     }
 
-    /**
-     * Runs [block] off the main thread and keeps the main looper going until it ends. Blocking the main thread on the
-     * stores instead timed out after the screen tests in full runs of the suite.
-     */
-    private fun <T> await(block: suspend () -> T): T {
-        val result = CoroutineScope(Dispatchers.IO).async { withTimeout(10_000) { block() } }
-        while (!result.isCompleted) shadowOf(Looper.getMainLooper()).idle()
-        return runBlocking { result.await() }
-    }
+    private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
 
     private fun sim(vararg sims: SubscriptionInfoBuilder) =
         shadowOf(context.getSystemService(SubscriptionManager::class.java)).setActiveSubscriptionInfoList(sims.map { it.buildSubscriptionInfo() })

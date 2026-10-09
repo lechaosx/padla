@@ -1,10 +1,5 @@
 package io.github.lechaosx.padla
 
-import org.robolectric.Shadows.shadowOf
-import kotlinx.coroutines.async
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CoroutineScope
-import android.os.Looper
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -28,15 +23,7 @@ class RestoreAgentTest {
         await { context.config.updateData { Config() } }
     }
 
-    /**
-     * Runs [block] off the main thread and keeps the main looper going until it ends. Blocking the main thread on the
-     * stores instead timed out after the screen tests in full runs of the suite.
-     */
-    private fun <T> await(block: suspend () -> T): T {
-        val result = CoroutineScope(Dispatchers.IO).async { withTimeout(10_000) { block() } }
-        while (!result.isCompleted) shadowOf(Looper.getMainLooper()).idle()
-        return runBlocking { result.await() }
-    }
+    private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
 
     @Test
     fun `a restored backup keeps everything but the SIM roles, which belong to the cards of the phone that made it`() {

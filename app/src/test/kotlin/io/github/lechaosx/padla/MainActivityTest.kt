@@ -4,13 +4,18 @@ import android.Manifest.permission.POST_NOTIFICATIONS
 import android.Manifest.permission.READ_CONTACTS
 import android.Manifest.permission.READ_PHONE_STATE
 import android.app.role.RoleManager
+import android.content.Intent
 import android.os.Process
 import android.telephony.SubscriptionManager
+import android.view.ViewGroup
+import androidx.compose.runtime.Recomposer
+import androidx.compose.ui.platform.findViewTreeCompositionContext
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,18 +37,32 @@ class MainActivityTest {
 
     private val sims = listOf(Sim(1, slot = 0, carrier = "Vodafone CZ", number = null), Sim(2, slot = 1, carrier = "O2 CZ", number = null))
 
+    private val compositions = mutableListOf<Recomposer>()
+
+    private fun open(intent: Intent? = null): ActivityController<MainActivity> = buildActivity(MainActivity::class.java, intent).setup().also {
+        compositions += it.get().findViewById<ViewGroup>(android.R.id.content).getChildAt(0).findViewTreeCompositionContext() as Recomposer
+    }
+
+    // Padla's coroutines run on this test's dispatcher, which stops with the test, while the stores and the refresh lock
+    // they hold are process-wide: a write or refresh left unfinished would block every later test.
+    @After
+    fun finishPadlasWork() {
+        compositions.forEach { it.cancel() }
+        compose.waitUntil(10_000) { compositions.all { it.currentState.value == Recomposer.State.ShutDown } }
+    }
+
     private fun shows(text: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
     @Test
     fun `the notification about new SIM cards opens them`() {
-        buildActivity(MainActivity::class.java, RuntimeEnvironment.getApplication().newSimsIntent(sims)).setup()
+        open(RuntimeEnvironment.getApplication().newSimsIntent(sims))
 
         shows("SIM cards")
     }
 
     @Test
     fun `the notification about new SIM cards opens them in an open Padla`() {
-        val padla = buildActivity(MainActivity::class.java).setup()
+        val padla = open()
         shows("Working hours")
 
         padla.newIntent(RuntimeEnvironment.getApplication().newSimsIntent(sims))
@@ -79,13 +98,13 @@ class MainActivityTest {
     @Test
     fun `Padla asks to notify when it starts screening, and not when it is opened while it already screens`() {
         phone()
-        val first = buildActivity(MainActivity::class.java).setup()
+        val first = open()
 
         startScreening()
 
         compose.waitUntil(5_000) { askedToNotify(first) }
         first.pause().stop().destroy()
-        val second = buildActivity(MainActivity::class.java).setup()
+        val second = open()
         shows("Callers")
         compose.waitForIdle()
         assertFalse(askedToNotify(second))
