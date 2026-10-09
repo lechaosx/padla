@@ -6,50 +6,53 @@
   [MAINTAINERS.md](MAINTAINERS.md) before planning or implementing changes.
 - Follow the documentation ownership map in
   [README.md](README.md#project-guide).
+- Keep each fact in one document, its canonical owner, and link to it from the
+  others. Before removing unique information, preserve it at its owner.
+- Update documentation in the same commit as the behavior it describes. Add only
+  new decisions or workflows, and trim before adding prose.
 - Keep decision records durable: general enough to survive routine commits,
   specific enough to verify, and focused on constraints and rationale that are
   hard to recover from code, tests, manifests, or tool help. Do not record a
   changing inventory of algorithms, constants, controls, or delivered features.
-  Keep tuning notes out of decision records; calibration values and their
-  rationale belong beside the governing code.
 - Make all documentation human-skimmable: plain language, short passages, and
-  useful headings. Trim repetition without dropping unique information or
-  packing it into dense lists or feature-catalogue sentences.
+  useful headings, never walls of text. Trim repetition without dropping unique
+  information or packing it into dense lists or feature-catalogue sentences.
 - Transform the canonical decision passage in the same change that introduces,
   changes, or removes a decision. Revise it in place so it positively describes
-  the current snapshot; do not append migration history or frame the decision
-  against removed or otherwise irrelevant alternatives. Retain a contrast only
-  when rejecting that alternative is enduring rationale needed to apply the
-  decision correctly.
+  the current snapshot: remove the decisions of a removed design, and do not
+  append migration history or frame the decision against removed or otherwise
+  irrelevant alternatives. Retain a contrast only when rejecting that
+  alternative is enduring rationale needed to apply the decision correctly.
 - Mark a decision **[Explicit]** when the user requests or clearly endorses it,
   including when that endorsement happens after an agent first selected it. Mark
   agent-selected decisions **[Implicit]** until then; passive acceptance alone
   does not reclassify them.
 - Keep one decision per marked list item so its classification and future updates
-  remain unambiguous.
+  remain unambiguous. State the choice in a sentence or two, with its reason
+  only where the reason is not obvious.
 - Flag a proposed decision change to the user before making it. An agent may
   change an **[Implicit]** decision after flagging it, but must receive the
   user's explicit acknowledgement before changing an **[Explicit]** decision.
   Human-authored decisions are always **[Explicit]**.
 - Keep unresolved matters as open questions rather than decisions.
 - Keep delivery status out of decision records. `README.md` is the sole concise
-  summary of current playable behavior; transform its existing summary instead
+  summary of current behavior; transform its existing summary instead
   of accumulating parallel status passages.
 - Apply a staleness test before adding documentation: identify its canonical
   owner and the event that requires an update. If correctness depends on
   periodically comparing prose with code, and the prose adds no durable decision,
-  rationale, or indispensable workflow, do not add it.
+  rationale, or indispensable workflow, do not add it. Never document counts
+  of files, tests, rules, or similar; versions the build files hold; file
+  inventories beyond coarse source-navigation entry points; or dated statements.
 - Prefer sources that stay correct by construction: manifests for requirements,
   CLI help for options, tests for accepted behavior, and generator metadata on
   generated artifacts.
 - Include implementation detail in docs only when essential to their purpose.
-  Keep valuable non-obvious rationale, invariants, calibration provenance, and
-  synchronization constraints beside the relevant code. Before removing unique
-  information, preserve it at its canonical owner; link to that owner instead of
-  repeating it. Do not add task context, reasoning history, absence
-  justifications, or restatements as comments.
-- Avoid duplicated instructions, implementation inventories, delivery matrices,
-  and explanations of behavior that code states plainly.
+  Put valuable non-obvious rationale, invariants, calibration provenance, and
+  synchronization constraints in comments. Do not add task context, reasoning
+  history, absence justifications, or restatements as comments.
+- Avoid implementation inventories, delivery matrices, and restatements of what
+  the code, build files, or UI strings already say, including on-screen wording.
 - Treat unimplemented target behavior as future scope, not a contradiction. When
   implemented behavior contradicts a recorded decision, resolve both together.
 
