@@ -203,7 +203,8 @@ data class Verdict(val decision: Decision, val rule: Callers? = null)
 /**
  * Decides a call from [number], empty if withheld, by [caller] that arrives on [subId], null if the SIM is unidentified,
  * while Padla has the [readiness] to screen calls. The first rule that matches the caller decides; everyone else is a
- * work caller on a Work SIM and a personal one on a Mixed SIM.
+ * work caller on a Work SIM and a personal one on a Mixed SIM. A contact rule whose contact is gone matches its last
+ * known numbers only where it lets the call ring.
  */
 fun decide(
     config: Config,
@@ -220,8 +221,7 @@ fun decide(
     if (role == SimRole.PERSONAL) return Verdict(Decision.PERSONAL_SIM)
     // A withheld number is no contact's.
     val who = if (number.isEmpty()) Caller(known = false) else caller
-    val rule = config.rules.firstOrNull { it.appliesAt(now) && it.callers.matches(number, who, sameNumber) }
-    val decision = when (rule?.kind ?: if (role == SimRole.WORK) CallerKind.WORK else CallerKind.PERSONAL) {
+    fun decision(kind: CallerKind, rule: CallerRule?) = when (kind) {
         CallerKind.WORK -> when (config.globalState(now).duty) {
             Duty.INACTIVE -> Decision.PADLA_OFF
             Duty.WORK -> Decision.WORK
@@ -233,5 +233,13 @@ fun decide(
         CallerKind.PERSONAL -> Decision.PERSONAL
         CallerKind.BLOCKED -> Decision.BLOCKED
     }
-    return Verdict(decision, rule?.callers)
+    return config.rules.asSequence().filter { it.appliesAt(now) }.firstNotNullOfOrNull { rule ->
+        val verdict = Verdict(decision(rule.kind, rule), rule.callers)
+        when {
+            rule.callers.matches(number, who, sameNumber) -> verdict
+            // A gone contact's numbers may belong to someone else by now, so they may only keep calls ringing.
+            rule.callers.matchesLastKnown(number, who, sameNumber) -> verdict.takeIf { !it.decision.reject }
+            else -> null
+        }
+    } ?: Verdict(decision(if (role == SimRole.WORK) CallerKind.WORK else CallerKind.PERSONAL, null))
 }

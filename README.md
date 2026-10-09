@@ -8,8 +8,9 @@ Each SIM card is Personal, Work, or Mixed. Padla leaves a Personal SIM alone
 and screens calls on Work and Mixed SIMs. Roles are chosen on the SIM cards
 screen. Padla remembers the role of each card, also while it is out of the
 phone, and asks for the role of a new card on the main screen and with a
-notification that opens it. A card shows as its slot and carrier, with its
-number, which the user can enter when Android does not know it.
+notification that opens it. The roles stay with the phone: restored from a
+backup, Padla asks for them again. A card shows as its slot and carrier, with
+its number, which the user can enter when Android does not know it.
 
 Padla rejects work calls outside the working hours set in the app. Working
 hours are one ordered list of hour rules, like the caller rules: the first rule

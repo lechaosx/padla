@@ -29,6 +29,9 @@ for technical contracts.
 - **[Explicit]** A SIM card out of the phone keeps its role. The screen of SIM
   cards lists the remembered cards that are out of the phone below those in it,
   and the user can forget them.
+- **[Explicit]** SIM roles stay with the phone. Restored from a backup or moved
+  to another phone, Padla has no Work SIM, so it rejects no call and asks for
+  the roles again.
 - **[Explicit]** SIM roles are chosen on a screen of SIM cards of their own,
   which the main screen previews. Each card opens its own screen.
 - **[Explicit]** The SIM cards preview shows one line per SIM card in the phone,
@@ -59,6 +62,7 @@ for technical contracts.
   Mixed.
 - **[Explicit]** Work calls outside working hours are rejected.
 - **[Explicit]** Calls from contacts are screened like any other call.
+- **[Explicit]** Contacts in a work profile are contacts.
 - **[Explicit]** The user sets when they are available. Caller rules override
   that.
 - **[Explicit]** Working hours are flexible: a day can have several time
@@ -210,6 +214,9 @@ for technical contracts.
   has.
 - **[Implicit]** The list of rules marks a contact rule whose contact is no
   longer in the contacts.
+- **[Explicit]** A contact rule whose contact is gone still lets calls from the
+  contact's last known numbers ring, but never rejects a call by them, as they
+  may belong to someone else by then.
 - **[Implicit]** All contacts and unknown numbers have at most one rule without
   a span each, and any number of rules with one. The list offers to add them
   only while they have no rule without a span. A rule whose span started and

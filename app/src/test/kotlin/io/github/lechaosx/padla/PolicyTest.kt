@@ -151,6 +151,40 @@ class PolicyTest {
     }
 
     @Test
+    fun `a contact rule whose contact is gone lets the contact's last known numbers ring`() {
+        val jana = Callers.Contact("jana", "Jana", listOf(boss))
+        val gone = Caller(known = false, gone = setOf("jana"))
+
+        for (kind in listOf(CallerKind.PERSONAL, CallerKind.WORK_OWN_HOURS)) {
+            val config = on.copy(rules = listOf(rule(jana, kind, hours = listOf(saturdayMorning))))
+            assertEquals(Verdict(if (kind == CallerKind.PERSONAL) Decision.PERSONAL else Decision.OWN_HOURS, jana), decide(config, Readiness.READY, work, boss, gone, weekend, digitsMatch))
+            assertEquals(Verdict(Decision.OFF_DUTY), decide(config, Readiness.READY, work, stranger, gone, weekend, digitsMatch))
+        }
+        val working = on.copy(rules = listOf(rule(jana, CallerKind.WORK)))
+        assertEquals(Verdict(Decision.WORK, jana), decide(working, Readiness.READY, mixed, boss, gone, duringWork, digitsMatch))
+    }
+
+    @Test
+    fun `a contact rule whose contact is gone never rejects a call by its last known numbers, which may be someone else's now`() {
+        val jana = Callers.Contact("jana", "Jana", listOf(boss))
+        val gone = Caller(known = false, gone = setOf("jana"))
+
+        val blocked = on.copy(rules = listOf(rule(jana, CallerKind.BLOCKED)))
+        assertEquals(Verdict(Decision.WORK), decide(blocked, Readiness.READY, work, boss, gone, duringWork, digitsMatch))
+        val working = on.copy(rules = listOf(rule(jana, CallerKind.WORK), rule(Callers.Unknown, CallerKind.PERSONAL)))
+        assertEquals(Verdict(Decision.PERSONAL, Callers.Unknown), decide(working, Readiness.READY, mixed, boss, gone, weekend, digitsMatch))
+        val ownHours = on.copy(rules = listOf(rule(jana, CallerKind.WORK_OWN_HOURS, hours = listOf(saturdayMorning))))
+        assertEquals(Verdict(Decision.PERSONAL), decide(ownHours, Readiness.READY, mixed, boss, gone, at(SATURDAY, "13:00"), digitsMatch))
+    }
+
+    @Test
+    fun `a contact rule whose contact is still there matches it alone, not its last known numbers`() {
+        val config = on.copy(rules = listOf(rule(Callers.Contact("jana", "Jana", listOf(boss)), CallerKind.PERSONAL)))
+
+        assertEquals(Verdict(Decision.OFF_DUTY), config.verdictFor(boss, weekend))
+    }
+
+    @Test
     fun `numbers match by the number matcher`() {
         val config = on.copy(rules = listOf(rule(Callers.Number("+420777000111"), CallerKind.PERSONAL)))
 

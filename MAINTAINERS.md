@@ -49,15 +49,15 @@ keytool -genkeypair -keystore padla.jks -storetype PKCS12 -alias padla -keyalg R
 
 | Find | Start at |
 | --- | --- |
-| Screening a call | [ScreeningService](app/src/main/kotlin/io/github/lechaosx/padla/ScreeningService.kt) |
+| Screening a call, and allowing it when anything fails | [ScreeningService](app/src/main/kotlin/io/github/lechaosx/padla/ScreeningService.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ScreeningServiceTest.kt) |
 | Screening decision, global state from the plan and all hour rules, toggling, where a new hour rule goes, warnings and overlaps, and a day's plan | [Policy](app/src/main/kotlin/io/github/lechaosx/padla/Policy.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/PolicyTest.kt) |
 | Caller rules, matching, their order, rules that never decide, and what they add up to per kind | [CallerRules](app/src/main/kotlin/io/github/lechaosx/padla/CallerRules.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/CallerRulesTest.kt) |
 | Editing a rule as a draft, and undoing a deletion | [Rules](app/src/main/kotlin/io/github/lechaosx/padla/ui/Rules.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/RuleDraftTest.kt) |
-| Looking up a caller's contacts and labels, and a contact rule's contact | [Contacts](app/src/main/kotlin/io/github/lechaosx/padla/Contacts.kt) |
+| Looking up a caller's contacts and labels, a contact rule's contact, and what a rule stores of its callers | [Contacts](app/src/main/kotlin/io/github/lechaosx/padla/Contacts.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ContactsTest.kt) |
 | Hour rules, working days and exceptions, the first that covers a moment, and when that changes | [Hours](app/src/main/kotlin/io/github/lechaosx/padla/Hours.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/HoursTest.kt) |
 | Identifying the SIM | [RingingSim](app/src/main/kotlin/io/github/lechaosx/padla/RingingSim.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/RingingSimTest.kt) |
-| SIM roles, remembered SIM cards, and asking about new ones | [Sims](app/src/main/kotlin/io/github/lechaosx/padla/Sims.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SimsTest.kt) |
-| Refreshing the state surfaces and its triggers, including SIM card changes | [Refresh](app/src/main/kotlin/io/github/lechaosx/padla/Refresh.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/RefreshTest.kt) |
+| SIM roles, remembered SIM cards, asking about new ones, and dropping the roles of a restored backup | [Sims](app/src/main/kotlin/io/github/lechaosx/padla/Sims.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SimsTest.kt), [restore tests](app/src/test/kotlin/io/github/lechaosx/padla/RestoreAgentTest.kt) |
+| Refreshing the state surfaces and its triggers, including SIM card changes, and what it skips after a clock jump | [Refresh](app/src/main/kotlin/io/github/lechaosx/padla/Refresh.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/RefreshTest.kt) |
 | When a summary is due and what it lists | [Summary](app/src/main/kotlin/io/github/lechaosx/padla/Summary.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SummaryTest.kt) |
 | Status, summary, and new-SIM notifications, and what the toggle is called | [Notifications](app/src/main/kotlin/io/github/lechaosx/padla/Notifications.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/NotificationsTest.kt) |
 | Quick Settings tile | [StateTile](app/src/main/kotlin/io/github/lechaosx/padla/StateTile.kt) |

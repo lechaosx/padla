@@ -54,6 +54,9 @@ to find implementation and verification details.
   `READ_CONTACTS`.
 - **[Implicit]** Padla holds `READ_CONTACTS` so that Telecom also passes calls
   from contacts to the screening service.
+- **[Explicit]** Anything that fails while the screening service decides a
+  call, from reading the configuration and the SIM cards to the contacts, allows
+  the call, so Telecom always gets a response.
 - **[Implicit]** A contacts query that returns no cursor fails the lookup, so
   the screening service allows the call rather than take a contact it could not
   read for a caller without one.
@@ -76,6 +79,8 @@ to find implementation and verification details.
   SIM cannot be identified is allowed. On a Poco X7 Pro with HyperOS 3
   (Android 16), the SIM a call arrives on already reports ringing during
   screening.
+- **[Explicit]** The ringing state identifies the SIM only while every other SIM
+  is idle. Beside a call on another SIM, the call's SIM is unidentified.
 - **[Implicit]** A rejected call asks Telecom to skip only its notification.
   Telecom logs every call that a screening app rejects as a blocked call that
   records Padla's screening service, even when asked to skip the entry.
@@ -137,16 +142,28 @@ to find implementation and verification details.
 - **[Implicit]** Numbers match with `PhoneNumberUtils.areSamePhoneNumber`, using
   the country of the SIM the call arrives on and falling back to the network's
   country.
+- **[Implicit]** Rules store numbers as entered or as the Contacts provider has
+  them, and screening compares them in the country of the call's SIM. A country
+  fixed when a rule is saved could come from another SIM than the one the call
+  arrives on.
 - **[Implicit]** A contact rule stores the contact's lookup key, and its name
   for when the contact cannot be read. The Contacts provider resolves the key to
   the contact as it is now, also after the contact is joined with another or
   split, when its ID and its own lookup key change.
+- **[Explicit]** A contact rule also stores its contact's numbers as last known.
+  A call from one of them while the contact is gone matches the rule only where
+  the rule lets it ring.
+- **[Implicit]** The last known numbers are noted when the rule is saved and at
+  the end of each refresh, after the alarm is set. Numbers that cannot be read
+  leave the last known ones.
 - **[Implicit]** During screening, a contacts lookup of the caller's number
   finds every contact with it: whether the caller is a contact, the name for the
   journal, and which contact rules match. A rule matches a contact with its
   stored lookup key, and the provider resolves only the keys that none of these
   contacts has, as after a join or split. The labels of those contacts are
   looked up only while a label rule exists.
+- **[Explicit]** The lookup of the caller's number includes the contacts of a
+  work profile, so a colleague saved only there is a contact.
 - **[Implicit]** Finding rules that never decide uses the rule matching of
   screening. It looks up each number rule's contacts and labels as a call from
   that number would, and checks a contact rule as calls from each of the
@@ -163,7 +180,8 @@ to find implementation and verification details.
 
 - **[Implicit]** One refresh updates the status notification and the Quick
   Settings tile, posts a due summary, removes the exceptions and caller rules
-  whose span ended, clears the starts of caller rules that passed, and schedules
+  whose span ended, clears the starts of caller rules that passed, notes the
+  numbers of contact rules' contacts, and schedules
   the next refresh for when the global state changes or a span starts or ends,
   or for midnight before that while the status names a time on another day.
 - **[Implicit]** The refresh runs after every configuration write and every
@@ -173,6 +191,22 @@ to find implementation and verification details.
   lost.
 - **[Implicit]** The refresh removes ended exceptions only after it records the
   periods of rejected calls, as the changes of state it missed follow them.
+- **[Explicit]** After a suspicious jump of the clock, a refresh removes nothing
+  for the time: no ended exception or span, no start that passed, and no
+  journal entry or period for its time. What is removed is lost for good, while
+  decisions use the current time and are right again with the clock.
+- **[Implicit]** The clock counts as jumped when the time was set, or when the
+  wall clock and the time since boot moved apart by more than a couple of
+  minutes since the last refresh. Refreshes remove nothing until the clock has
+  kept pace for a day since its last jump, as a clock set wrong is noticed and
+  corrected within that time.
+- **[Implicit]** The first refresh after a boot cannot compare the clocks, so it
+  removes nothing, but it starts no day of distrust, so that a phone restarted
+  daily still removes what ended. A jump distrusted before the boot stays
+  distrusted for the rest of its day, counting only the time the phone ran. A
+  change of time zone moves no instant, so it is no jump.
+- **[Implicit]** A clock that is already wrong when the phone boots goes
+  unnoticed, as only a network time reference could tell.
 - **[Implicit]** A rule whose start passed keeps no start, so finding rules that
   never decide treats a started rule without an end as one that always
   applies, without reading the clock.
@@ -191,6 +225,12 @@ to find implementation and verification details.
   observed, so the quiet line that offers notifications survives a restart.
 - **[Implicit]** What the refresh observed stays out of backups and device
   transfers, as it describes this phone.
+- **[Explicit]** A restored backup or device transfer drops the SIM roles, as
+  they are stored by the subscription IDs of the phone that made it, which may
+  name other cards here.
+- **[Implicit]** A backup agent drops them once a restore finishes, also onto
+  the same phone. It keeps Auto Backup, which stores the configuration as a
+  file.
 - **[Implicit]** Padla stores which SIM cards without a role it has asked about
   with a posted notification, so it asks once per card, and again after the user
   forgets a card.
@@ -222,9 +262,9 @@ to find implementation and verification details.
 - **[Implicit]** The refresh removes calls older than the retention, and the
   periods that ended before it.
 - **[Implicit]** Periods that start after the current time were recorded under
-  a clock set ahead, so the refresh drops them, and removes nothing for its age
-  while it finds them. Entries removed for their age while the clock was ahead
-  stay removed.
+  a clock set ahead, so a refresh that trusts the clock drops them, and removes
+  nothing for its age while it finds them. Entries removed for their age while
+  the clock was ahead stay removed.
 - **[Implicit]** A summary is due when the refresh sees work calls ring after
   it last saw them rejected, ignoring the time Padla was off. Padla stores that
   last duty and the time up to which rejected calls of the journal are already

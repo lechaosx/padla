@@ -20,6 +20,7 @@ data class Observed(
     val announced: Set<Int> = emptySet(),
     val setUp: Boolean = false,
     val askedToNotify: Boolean = false,
+    val clock: Clock? = null,
 )
 
 /** Notes that Padla has the [readiness] to screen calls, which ends first setup for good; a seen duty does not, as a switched-on Padla has one also before. */

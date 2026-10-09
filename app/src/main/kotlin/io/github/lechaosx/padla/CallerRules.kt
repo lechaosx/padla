@@ -21,11 +21,12 @@ sealed interface Callers {
 
     /**
      * Calls from any number of the contact with the lookup [key], also numbers added later; [name] is its name when the
-     * rule was made, for when the contact cannot be read.
+     * rule was made, for when the contact cannot be read, and [numbers] its numbers when the rule was last stored, for
+     * when the contact is gone.
      */
     @Serializable
     @SerialName("contact")
-    data class Contact(val key: String, val name: String) : Callers
+    data class Contact(val key: String, val name: String, val numbers: List<String> = emptyList()) : Callers
 
     /** Contacts with the contact label (group) titled [title], in any account. */
     @Serializable
@@ -63,9 +64,15 @@ fun CallerRule.appliesAt(time: LocalDateTime) = (from == null || time >= from) &
 
 /**
  * Who calls from a number: whether a contact has it ([known]), the [Callers.Contact.key]s of the contact rules whose
- * contacts have it, and the titles of those contacts' contact [labels].
+ * contacts have it, the titles of those contacts' contact [labels], and the keys of the contact rules whose contacts are
+ * [gone] from the contacts.
  */
-data class Caller(val known: Boolean, val contacts: Set<String> = emptySet(), val labels: Set<String> = emptySet())
+data class Caller(
+    val known: Boolean,
+    val contacts: Set<String> = emptySet(),
+    val labels: Set<String> = emptySet(),
+    val gone: Set<String> = emptySet(),
+)
 
 /** Whether a call from [number], an empty one if withheld, by [caller] is one of these callers. */
 fun Callers.matches(number: String, caller: Caller, sameNumber: (String, String) -> Boolean): Boolean = when (this) {
@@ -75,6 +82,18 @@ fun Callers.matches(number: String, caller: Caller, sameNumber: (String, String)
     Callers.Contacts -> caller.known
     Callers.Unknown -> !caller.known
 }
+
+/** Whether a call from [number] is from one of the last known numbers of a contact rule's contact that is gone for [caller]. */
+fun Callers.matchesLastKnown(number: String, caller: Caller, sameNumber: (String, String) -> Boolean): Boolean =
+    this is Callers.Contact && key in caller.gone && number.isNotEmpty() && numbers.any { sameNumber(it, number) }
+
+/** The rules with the [numbers] of their contacts by lookup key, as last known. */
+fun Config.withContactNumbers(numbers: Map<String, List<String>>): Config = copy(
+    rules = rules.map { rule ->
+        val callers = rule.callers
+        if (callers is Callers.Contact) numbers[callers.key]?.let { rule.copy(callers = callers.copy(numbers = it)) } ?: rule else rule
+    },
+)
 
 /**
  * Where a new [rule] goes: a number first, as no other source is narrower, a contact below the numbers at the top, and

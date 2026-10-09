@@ -32,14 +32,15 @@ private fun List<Period>.entered(duty: Duty, at: Long): List<Period> {
 }
 
 /**
- * The journal as a refresh at [now] keeps it with [config]: the period of the current state recorded, and entries older
- * than the retention removed. [seen] is the state the previous refresh showed, null before the first one.
+ * The journal as a refresh at [now] keeps it with [config]: the period of the current state recorded and, while the clock
+ * is [trusted], periods after now dropped and entries older than the retention removed. [seen] is the state the previous
+ * refresh showed, null before the first one.
  */
-fun Journal.refreshed(config: Config, seen: GlobalState?, now: Instant, zone: ZoneId): Journal {
+fun Journal.refreshed(config: Config, seen: GlobalState?, now: Instant, zone: ZoneId, trusted: Boolean): Journal {
     fun epoch(time: LocalDateTime) = time.atZone(zone).toInstant().toEpochMilli()
     val local = LocalDateTime.ofInstant(now, zone)
-    // Periods from after now were recorded under a clock set ahead, and never happened.
-    var periods = periods.filter { it.start <= now.toEpochMilli() }
+    // Periods from after now were recorded under a clock set ahead, and never happened, unless the clock is what jumped back.
+    var periods = if (trusted) periods.filter { it.start <= now.toEpochMilli() } else periods
     // Every change to the configuration refreshes, so the changes of state that the previous refresh scheduled but no
     // refresh saw, as after a lost alarm, happened as the configuration says.
     var change = seen?.until
@@ -50,7 +51,7 @@ fun Journal.refreshed(config: Config, seen: GlobalState?, now: Instant, zone: Zo
     }
     periods = periods.entered(config.globalState(local).duty, now.toEpochMilli())
     // A clock just set back from ahead may still be wrong, so its time removes nothing.
-    if (this.periods.any { it.start > now.toEpochMilli() }) return copy(periods = periods)
+    if (!trusted || this.periods.any { it.start > now.toEpochMilli() }) return copy(periods = periods)
     val cutoff = now.minus(RETENTION).toEpochMilli()
     return Journal(
         calls = calls.filter { it.at >= cutoff },

@@ -64,6 +64,7 @@ import io.github.lechaosx.padla.journal
 import io.github.lechaosx.padla.labels
 import io.github.lechaosx.padla.numbers
 import io.github.lechaosx.padla.observed
+import io.github.lechaosx.padla.stored
 import io.github.lechaosx.padla.toggle
 import io.github.lechaosx.padla.unreachable
 import io.github.lechaosx.padla.updateConfig
@@ -313,6 +314,13 @@ fun PadlaApp(opened: NavKey? = null, onOpened: () -> Unit = {}) {
             offerUndo(R.string.rule_deleted) { context.updateConfig { it.withRestoredHourRule(rule) } }
         }
     }
+    /** Stores [draft] with its callers as a rule stores them, which reads the contacts. */
+    fun saveDraft(draft: RuleDraft) {
+        scope.launch {
+            val callers = withContext(Dispatchers.IO) { context.stored(draft.rule.callers) }
+            context.updateConfig { it.withDraft(draft.copy(rule = draft.rule.copy(callers = callers))).first }
+        }
+    }
     /** Stores [draft], and a new rule is shown where it went. */
     fun saveHourDraft(draft: HourDraft) {
         scope.launch {
@@ -480,7 +488,7 @@ fun PadlaApp(opened: NavKey? = null, onOpened: () -> Unit = {}) {
                     onChange = { rule -> draft = edited.copy(rule = rule) },
                     onHours = { backStack.add(Hours(it)) },
                     onSave = {
-                        update { it.withDraft(edited).first }
+                        saveDraft(edited)
                         backStack.back(key)
                     },
                     onDelete = {

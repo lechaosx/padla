@@ -23,10 +23,13 @@ private fun Context.canReadContacts() = checkSelfPermission(READ_CONTACTS) == PE
  */
 private fun Cursor?.read(): Cursor = checkNotNull(this) { "The contacts cannot be read" }
 
-/** The contacts with [number]; none for a withheld number or without access to contacts. Fails if they cannot be read. */
+/**
+ * The contacts with [number], also those of a work profile, so that a colleague saved only there is no unknown caller;
+ * none for a withheld number or without access to contacts. Fails if they cannot be read.
+ */
 fun Context.contactsWith(number: String): List<Contact> {
     if (number.isEmpty() || !canReadContacts()) return emptyList()
-    val uri = Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+    val uri = Uri.withAppendedPath(PhoneLookup.ENTERPRISE_CONTENT_FILTER_URI, Uri.encode(number))
     return contentResolver.query(uri, arrayOf(PhoneLookup._ID, PhoneLookup.LOOKUP_KEY, PhoneLookup.DISPLAY_NAME), null, null, null).read()
         .use { buildList { while (it.moveToNext()) add(Contact(it.getLong(0), it.getString(1).orEmpty(), it.getString(2).orEmpty())) } }
         .distinctBy { it.id }
@@ -46,10 +49,10 @@ fun Context.contact(key: String): Contact? {
 /** A phone number of a contact with its [type] as the Contacts app names it, such as Mobile, Work, or a custom label. */
 class ContactNumber(val number: String, val type: String)
 
-/** The phone numbers of the contact with [id]. */
+/** The phone numbers of the contact with [id]. Fails if they cannot be read. */
 fun Context.numbers(id: Long): List<ContactNumber> =
-    contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.NUMBER, Phone.TYPE, Phone.LABEL), "${Phone.CONTACT_ID} = ?", arrayOf(id.toString()), null)
-        ?.use {
+    contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.NUMBER, Phone.TYPE, Phone.LABEL), "${Phone.CONTACT_ID} = ?", arrayOf(id.toString()), null).read()
+        .use {
             buildList {
                 while (it.moveToNext()) {
                     val number = it.getString(0) ?: continue
@@ -57,7 +60,6 @@ fun Context.numbers(id: Long): List<ContactNumber> =
                 }
             }
         }
-        .orEmpty()
         .distinctBy { PhoneNumberUtils.normalizeNumber(it.number) }
 
 /** The titles of the contact labels (groups) that the contacts with [ids] belong to in any of their accounts. Fails if they cannot be read. */
@@ -76,14 +78,31 @@ fun Context.labels(ids: Set<Long>): Set<String> {
 }
 
 /**
- * The ids now of the contacts of the contact rules among [rules], by lookup key; a contact that is gone has none. A key
+ * The ids now of the contacts of the contact rules among [rules], by lookup key, null for a contact that is gone. A key
  * that one of the [known] contacts still has is theirs, and only the others are looked up.
  */
-fun Context.ruleContacts(rules: List<CallerRule>, known: List<Contact>): Map<String, Long> =
+fun Context.ruleContacts(rules: List<CallerRule>, known: List<Contact>): Map<String, Long?> =
     rules.mapNotNull { (it.callers as? Callers.Contact)?.key }.distinct()
-        .mapNotNull { key -> (known.find { it.key == key } ?: contact(key))?.let { key to it.id } }
-        .toMap()
+        .associateWith { key -> (known.find { it.key == key } ?: contact(key))?.id }
 
-/** Who calls from a number that the contacts with [ids] have, whose labels are [labels], for contact rules whose contacts have [ruleContacts] ids. */
-fun caller(ids: Set<Long>, labels: Set<String>, ruleContacts: Map<String, Long>) =
-    Caller(known = ids.isNotEmpty(), contacts = ruleContacts.filterValues { it in ids }.keys, labels = labels)
+/**
+ * Who calls from a number that the contacts with [ids] have, whose labels are [labels], for contact rules whose contacts
+ * have [ruleContacts] ids, null for those that are gone.
+ */
+fun caller(ids: Set<Long>, labels: Set<String>, ruleContacts: Map<String, Long?>) = Caller(
+    known = ids.isNotEmpty(),
+    contacts = ruleContacts.filterValues { it != null && it in ids }.keys,
+    labels = labels,
+    gone = ruleContacts.filterValues { it == null }.keys,
+)
+
+/** The numbers now of the contact with the lookup [key], or null if it is gone or they cannot be read, so that the last known ones stay. */
+fun Context.lastKnownNumbers(key: String): List<String>? = try {
+    contact(key)?.let { contact -> numbers(contact.id).map { it.number } }
+} catch (_: IllegalStateException) {
+    null
+}
+
+/** [callers] as a rule stores them: a contact with its numbers as they are now, or as last known while they cannot be read. */
+fun Context.stored(callers: Callers): Callers =
+    if (callers is Callers.Contact) lastKnownNumbers(callers.key)?.let { callers.copy(numbers = it) } ?: callers else callers

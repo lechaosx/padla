@@ -2,9 +2,14 @@ package io.github.lechaosx.padla
 
 import android.Manifest.permission.READ_PHONE_NUMBERS
 import android.Manifest.permission.READ_PHONE_STATE
+import android.app.backup.BackupAgent
+import android.app.backup.BackupDataInput
+import android.app.backup.BackupDataOutput
 import android.content.Context
 import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.os.ParcelFileDescriptor
 import android.telephony.SubscriptionManager
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 
 /** A SIM card in the phone: its [slot] from 0, the [carrier] name Android shows for it, and its [number] if Android knows it. */
@@ -88,3 +93,17 @@ fun Context.simName(sim: Sim?, card: SimCard?): String {
 }
 
 fun Context.slotName(sim: Sim): String = getString(R.string.sim_label, sim.slot + 1, sim.carrier)
+
+/**
+ * Drops the SIM roles of a restored backup or a device transfer, as they belong to the subscription IDs of the phone that
+ * made it, which may name other cards here. Without a Work or Mixed SIM, Padla rejects no call until the user chooses the
+ * roles again. Auto Backup stores the files, so the key-value callbacks get nothing.
+ */
+class RestoreAgent : BackupAgent() {
+    override fun onBackup(oldState: ParcelFileDescriptor?, data: BackupDataOutput?, newState: ParcelFileDescriptor?) = Unit
+    override fun onRestore(data: BackupDataInput?, appVersionCode: Int, newState: ParcelFileDescriptor?) = Unit
+
+    override fun onRestoreFinished() {
+        runBlocking { config.updateData { it.copy(sims = emptyList()) } }
+    }
+}

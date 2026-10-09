@@ -31,7 +31,7 @@ class JournalTest {
     private fun Journal.refreshes(vararg steps: Pair<LocalDateTime, Config>, seen: GlobalState? = null): Pair<Journal, GlobalState?> {
         var shown = seen
         val journal = steps.fold(this) { journal, (time, config) ->
-            journal.refreshed(config, shown, time.toInstant(zone), zone).also { shown = config.globalState(time) }
+            journal.refreshed(config, shown, time.toInstant(zone), zone, trusted = true).also { shown = config.globalState(time) }
         }
         return journal to shown
     }
@@ -166,9 +166,29 @@ class JournalTest {
             periods = listOf(period(day(0), Duty.OFF), period(day(10), Duty.OFF), period(day(40), Duty.INACTIVE)),
         )
 
-        val kept = journal.refreshed(Config(), GlobalState(Duty.INACTIVE, null), day(41).toInstant(zone), zone)
+        val kept = journal.refreshed(Config(), GlobalState(Duty.INACTIVE, null), day(41).toInstant(zone), zone, trusted = true)
 
         assertEquals(Journal(listOf(call(day(41)), call(day(12))), listOf(period(day(10), Duty.OFF), period(day(40), Duty.INACTIVE))), kept)
+    }
+
+    @Test
+    fun `a refresh under a clock that jumped removes nothing for its age`() {
+        val day = { n: Long -> at(MONDAY, "12:00").plusDays(n) }
+        val journal = Journal(
+            calls = listOf(call(day(41)), call(day(12)), call(day(5))),
+            periods = listOf(period(day(0), Duty.OFF), period(day(10), Duty.OFF), period(day(40), Duty.INACTIVE)),
+        )
+
+        assertEquals(journal, journal.refreshed(Config(), GlobalState(Duty.INACTIVE, null), day(41).toInstant(zone), zone, trusted = false))
+    }
+
+    @Test
+    fun `a refresh under a clock that jumped back keeps the periods after it`() {
+        val (worked, seen) = Journal().refreshes(at(MONDAY, "09:00") to config, at(MONDAY, "17:00") to config, at(TUESDAY, "09:00") to config)
+
+        val back = worked.refreshed(config, seen, at(MONDAY, "19:00").toInstant(zone), zone, trusted = false)
+
+        assertEquals(worked.periods, back.periods)
     }
 
     @Test
@@ -194,7 +214,7 @@ class JournalTest {
             periods = listOf(period(at(MONDAY, "17:00", week = -5), Duty.OFF), period(at(MONDAY, "09:00", week = 6), Duty.WORK)),
         )
 
-        val back = ahead.refreshed(config, config.globalState(at(MONDAY, "09:00", week = 6)), at(MONDAY, "19:00").toInstant(zone), zone)
+        val back = ahead.refreshed(config, config.globalState(at(MONDAY, "09:00", week = 6)), at(MONDAY, "19:00").toInstant(zone), zone, trusted = true)
 
         // The clock may still be wrong, so this refresh removes nothing for being old.
         assertEquals(Journal(calls, listOf(period(at(MONDAY, "17:00", week = -5), Duty.OFF))), back)

@@ -27,57 +27,53 @@ class ScreeningService : CallScreeningService() {
     )
 
     override fun onScreenCall(details: Call.Details) {
-        if (details.callDirection != Call.Details.DIRECTION_INCOMING) {
-            respondToCall(details, ALLOW)
-            return
-        }
-        val sims = activeSims(numbers = false)
-        val subId = ringingSim(accountSubId(details), callStates(sims))
         scope.launch {
             val at = System.currentTimeMillis()
-            val number = details.handle?.schemeSpecificPart.orEmpty()
-            // Telecom waits for a response, so a call that cannot be decided is allowed.
-            val (contact, verdict) = try {
-                val config = config.data.first()
-                val setup = Setup.of(this@ScreeningService, sims)
-                // Without the access, Padla is not ready and decides nothing, so it looks up no contacts.
-                val contacts = if (setup.access) contactsWith(number) else emptyList()
-                val ids = contacts.map { it.id }.toSet()
-                val labels = if (config.rules.any { it.callers is Callers.Label }) labels(ids) else emptySet()
-                val ruleContacts = if (ids.isEmpty()) emptyMap() else ruleContacts(config.rules, contacts)
-                val countryIso = countryIso(subId)
-                val verdict = decide(
-                    config = config,
-                    readiness = setup.readiness(config.sims),
-                    subId = subId,
-                    number = number,
-                    caller = caller(ids, labels, ruleContacts),
-                    now = LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault()),
-                ) { a, b -> PhoneNumberUtils.areSamePhoneNumber(a, b, countryIso) }
-                contacts.firstOrNull() to verdict
-            } catch (e: Exception) {
+            // Telecom waits for a response, so a call that anything keeps from being decided is allowed.
+            val call = try {
+                screened(details, at)
+            } catch (e: Throwable) {
                 respondToCall(details, ALLOW)
                 throw e
             }
-            respondToCall(details, if (verdict.decision.reject) REJECT else ALLOW)
+            respondToCall(details, if (call?.decision?.reject == true) REJECT else ALLOW)
+            if (call == null) return@launch
             // Telecom unbinds the service right after the response, and onDestroy cancels the scope.
             withContext(NonCancellable) {
-                if (verdict.decision.reject) {
-                    journal.record(
-                        ScreenedCall(
-                            at = at,
-                            number = number,
-                            name = contact?.name,
-                            subId = subId,
-                            decision = verdict.decision,
-                            rule = verdict.rule,
-                        ),
-                    )
-                }
+                if (call.decision.reject) journal.record(call)
                 // Re-arms a refresh alarm that was lost, such as to a force-stop.
                 refresh()
             }
         }
+    }
+
+    /** The incoming call of [details] at [at] as decided, or null for an outgoing one. */
+    private suspend fun screened(details: Call.Details, at: Long): ScreenedCall? {
+        if (details.callDirection != Call.Details.DIRECTION_INCOMING) return null
+        val sims = activeSims(numbers = false)
+        val subId = ringingSim(accountSubId(details), callStates(sims))
+        val number = details.handle?.schemeSpecificPart.orEmpty()
+        val config = config.data.first()
+        val setup = Setup.of(this, sims)
+        // Without the access, Padla is not ready and decides nothing, so it looks up no contacts.
+        val contacts = if (setup.access) contactsWith(number) else emptyList()
+        val ids = contacts.map { it.id }.toSet()
+        val labels = if (config.rules.any { it.callers is Callers.Label }) labels(ids) else emptySet()
+        val countryIso = countryIso(subId)
+        // A contact rule can match only a contact, or by its last known numbers a caller whose contact is gone.
+        val contactRules = config.rules.filter { rule ->
+            (rule.callers as? Callers.Contact)?.let { ids.isNotEmpty() || it.numbers.any { known -> PhoneNumberUtils.areSamePhoneNumber(known, number, countryIso) } } == true
+        }
+        val ruleContacts = ruleContacts(contactRules, contacts)
+        val verdict = decide(
+            config = config,
+            readiness = setup.readiness(config.sims),
+            subId = subId,
+            number = number,
+            caller = caller(ids, labels, ruleContacts),
+            now = LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault()),
+        ) { a, b -> PhoneNumberUtils.areSamePhoneNumber(a, b, countryIso) }
+        return ScreenedCall(at = at, number = number, name = contacts.firstOrNull()?.name, subId = subId, decision = verdict.decision, rule = verdict.rule)
     }
 
     override fun onDestroy() {

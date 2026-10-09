@@ -22,10 +22,10 @@ class RingingSimTest {
     }
 
     @Test
-    fun `a SIM in another call does not hide the ringing one`() {
+    fun `a ringing SIM beside one in another call leaves the SIM unknown`() {
         val sim = ringingSim(accountSubId = null, callStates = mapOf(1 to CALL_STATE_OFFHOOK, 2 to CALL_STATE_RINGING))
 
-        assertEquals(2, sim)
+        assertEquals(null, sim)
     }
 
     @Test
