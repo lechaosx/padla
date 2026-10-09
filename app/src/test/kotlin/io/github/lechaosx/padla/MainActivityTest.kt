@@ -16,9 +16,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -43,6 +40,9 @@ class MainActivityTest {
 
     private val compositions = mutableListOf<Recomposer>()
 
+    /** The line that introduces the caller rules on their screen. */
+    private val intro = "The first rule that matches a caller decides."
+
     private fun open(intent: Intent? = null): ActivityController<MainActivity> = buildActivity(MainActivity::class.java, intent).setup().also {
         compositions += it.get().findViewById<ViewGroup>(android.R.id.content).getChildAt(0).findViewTreeCompositionContext() as Recomposer
     }
@@ -57,19 +57,17 @@ class MainActivityTest {
 
     private fun shows(text: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
-    /** The intent of tapping the notification that needs attention for [causes]. */
-    private fun tapped(vararg causes: Cause): Intent {
+    /** The intent of tapping the notification that needs attention for [problems]. */
+    private fun tapped(vararg problems: Problem): Intent {
         val app = RuntimeEnvironment.getApplication()
         app.createChannels()
-        app.showAttention(causes.toList())
+        app.showAttention(problems.toList())
         return shadowOf(shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.single().contentIntent).savedIntent
     }
 
-    private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
-
     @Test
     fun `the notification about new SIM cards opens them`() {
-        open(tapped(Cause.NewSims(sims)))
+        open(tapped(Problem.NewSims(sims)))
 
         shows("SIM cards")
     }
@@ -79,21 +77,21 @@ class MainActivityTest {
         val padla = open()
         shows("Working hours")
 
-        padla.newIntent(tapped(Cause.NewSims(sims)))
+        padla.newIntent(tapped(Problem.NewSims(sims)))
 
         shows("SIM cards")
     }
 
     @Test
-    fun `opening Padla from the notification about calls it could not screen notes those calls as seen`() {
-        val app = RuntimeEnvironment.getApplication()
-        await { app.observed.updateData { it.copy(unscreened = listOf(100, 200)) } }
-        val intent = tapped(Cause.Unscreened(listOf(100)))
+    fun `the notification about problems on different screens opens the main screen in an open Padla`() {
+        val padla = open()
+        shows("Callers")
+        compose.onNodeWithText("Callers").performClick()
+        shows(intro)
 
-        open(intent)
+        padla.newIntent(tapped(Problem.NewSims(sims), Problem.LostCallers(listOf(Callers.Contact("jana", "Jana")))))
 
-        // A call after the notification was posted is still to be seen.
-        compose.waitUntil(10_000) { await { app.observed.data.first().unscreened } == listOf(200L) }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(intro).fetchSemanticsNodes().isEmpty() }
     }
 
     /** A phone where Padla holds the role and access to the phone and the contacts, with one SIM card. */

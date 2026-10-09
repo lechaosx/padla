@@ -243,9 +243,15 @@ to find implementation and verification details.
 - **[Implicit]** Padla notes the times of the calls that rang because it could
   not screen them with what the refresh observed. The journal keeps only
   rejected calls, and these calls need only a count.
-- **[Implicit]** The notification's intent and its delete intent carry the time
-  of the newest such call it reports. Opening Padla from it or dismissing it
-  drops the calls until then, so a later call stays reported.
+- **[Implicit]** A summary counts the noted calls after the time up to which
+  calls are summarized, as it lists rejected calls, and removes them. The
+  refresh does this within its write of what it observed, as the screening
+  service notes calls without the refresh lock.
+- **[Implicit]** For a call on an unidentified SIM, the screening service
+  decides again as on the strictest SIM card in the phone, Work before Mixed,
+  and notes the call if that rejects it. When screening fails before a
+  decision, it notes the call if Padla could screen calls and the stored
+  configuration rejected work calls at its time.
 - **[Implicit]** A refresh that trusts the clock drops the noted calls older
   than the journal keeps rejected calls.
 - **[Implicit]** A call that Telecom stopped waiting for, as it unbound the
@@ -288,8 +294,7 @@ to find implementation and verification details.
   the clock was ahead stay removed.
 - **[Implicit]** A summary is due when the refresh sees work calls ring, or
   Padla switched off, after it last saw them rejected. Padla stores that last
-  duty and the time up to which rejected calls of the journal are already
-  summarized.
+  duty and the time up to which calls are already summarized.
 
 ## Open questions
 

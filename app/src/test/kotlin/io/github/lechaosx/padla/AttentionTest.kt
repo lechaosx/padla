@@ -3,8 +3,6 @@ package io.github.lechaosx.padla
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.DayOfWeek.MONDAY
-import java.time.Duration
-import java.time.Instant
 
 class AttentionTest {
     private val newSim = Sim(2, slot = 1, carrier = "O2 CZ", number = null)
@@ -19,18 +17,18 @@ class AttentionTest {
     fun `nothing needs attention while the setup holds`() {
         val config = on.with(CallerRule(jana, CallerKind.PERSONAL), CallerRule(colleagues, CallerKind.WORK))
 
-        assertEquals(emptyList<Cause>(), config.causes(Readiness.READY, emptyList(), gone = emptySet(), labels = listOf("Colleagues"), unscreened = emptyList()))
+        assertEquals(emptyList<Problem>(), config.problems(Readiness.READY, emptyList(), gone = emptySet(), labels = listOf("Colleagues")))
     }
 
     @Test
-    fun `SIM cards without a role are one cause`() {
+    fun `SIM cards without a role are one problem`() {
         val other = Sim(3, slot = 0, carrier = "Vodafone CZ", number = null)
 
-        assertEquals(listOf(Cause.NewSims(listOf(other, newSim))), on.causes(Readiness.READY, listOf(other, newSim), emptySet(), emptyList(), emptyList()))
+        assertEquals(listOf(Problem.NewSims(listOf(other, newSim))), on.problems(Readiness.READY, listOf(other, newSim), emptySet(), emptyList()))
     }
 
     @Test
-    fun `rules that let calls ring and lost their contact or label are one cause`() {
+    fun `rules that let calls ring and lost their contact or label are one problem`() {
         val config = on.with(
             CallerRule(jana, CallerKind.PERSONAL),
             CallerRule(colleagues, CallerKind.WORK),
@@ -39,8 +37,8 @@ class AttentionTest {
         )
 
         assertEquals(
-            listOf(Cause.LostCallers(listOf(jana, colleagues, petr))),
-            config.causes(Readiness.READY, emptyList(), gone = setOf("jana", "petr"), labels = listOf("Family"), unscreened = emptyList()),
+            listOf(Problem.LostCallers(listOf(jana, colleagues, petr))),
+            config.problems(Readiness.READY, emptyList(), gone = setOf("jana", "petr"), labels = listOf("Family")),
         )
     }
 
@@ -48,61 +46,46 @@ class AttentionTest {
     fun `a gone contact whose numbers are known still rings, so it needs no attention`() {
         val config = on.with(CallerRule(jana.copy(numbers = listOf("+420777000111")), CallerKind.PERSONAL))
 
-        assertEquals(emptyList<Cause>(), config.causes(Readiness.READY, emptyList(), gone = setOf("jana"), labels = emptyList(), unscreened = emptyList()))
+        assertEquals(emptyList<Problem>(), config.problems(Readiness.READY, emptyList(), gone = setOf("jana"), labels = emptyList()))
     }
 
     @Test
     fun `a blocked caller that is gone lets calls ring, which needs no attention`() {
         val config = on.with(CallerRule(jana, CallerKind.BLOCKED), CallerRule(colleagues, CallerKind.BLOCKED))
 
-        assertEquals(emptyList<Cause>(), config.causes(Readiness.READY, emptyList(), gone = setOf("jana"), labels = emptyList(), unscreened = emptyList()))
+        assertEquals(emptyList<Problem>(), config.problems(Readiness.READY, emptyList(), gone = setOf("jana"), labels = emptyList()))
     }
 
     @Test
     fun `contacts that cannot be read tell of no lost callers`() {
         val config = on.with(CallerRule(jana, CallerKind.PERSONAL), CallerRule(colleagues, CallerKind.PERSONAL))
 
-        assertEquals(emptyList<Cause>(), config.causes(Readiness.READY, emptyList(), gone = null, labels = null, unscreened = emptyList()))
+        assertEquals(emptyList<Problem>(), config.problems(Readiness.READY, emptyList(), gone = null, labels = null))
     }
 
     @Test
     fun `nothing needs attention while Padla is switched off`() {
         val config = on.copy(enabled = false).with(CallerRule(jana, CallerKind.PERSONAL))
 
-        assertEquals(emptyList<Cause>(), config.causes(Readiness.READY, listOf(newSim), gone = setOf("jana"), labels = emptyList(), unscreened = listOf(100)))
+        assertEquals(emptyList<Problem>(), config.problems(Readiness.READY, listOf(newSim), gone = setOf("jana"), labels = emptyList()))
     }
 
     @Test
-    fun `a SIM card without a role needs no attention while Padla lacks a Work SIM, as Inactive asks for its role`() {
+    fun `nothing needs attention while Padla cannot screen calls, as Inactive says what it lacks`() {
+        val config = on.with(CallerRule(jana, CallerKind.PERSONAL))
+
+        for (readiness in Readiness.entries - Readiness.READY) {
+            assertEquals(readiness.name, emptyList<Problem>(), config.problems(readiness, listOf(newSim), gone = setOf("jana"), labels = emptyList()))
+        }
+    }
+
+    @Test
+    fun `each problem is named once, whatever else needs attention`() {
         val config = on.with(CallerRule(jana, CallerKind.PERSONAL))
 
         assertEquals(
-            listOf(Cause.LostCallers(listOf(jana)), Cause.Unscreened(listOf(100))),
-            config.causes(Readiness.NO_WORK_SIM, listOf(newSim), gone = setOf("jana"), labels = emptyList(), unscreened = listOf(100)),
-        )
-    }
-
-    @Test
-    fun `calls that rang because Padla could not screen them are one cause`() {
-        assertEquals(listOf(Cause.Unscreened(listOf(100, 200))), on.causes(Readiness.READY, emptyList(), emptySet(), emptyList(), unscreened = listOf(100, 200)))
-    }
-
-    @Test
-    fun `calls Padla could not screen are kept as long as the journal keeps calls`() {
-        val now = Instant.parse("2026-10-09T12:00:00Z")
-        val old = now.minus(Duration.ofDays(31)).toEpochMilli()
-        val recent = now.minus(Duration.ofDays(29)).toEpochMilli()
-
-        assertEquals(listOf(recent), Observed(unscreened = listOf(old, recent)).keptUnscreened(now).unscreened)
-    }
-
-    @Test
-    fun `each cause is named once, whatever else needs attention`() {
-        val config = on.with(CallerRule(jana, CallerKind.PERSONAL))
-
-        assertEquals(
-            listOf(Cause.NewSims(listOf(newSim)), Cause.LostCallers(listOf(jana)), Cause.Unscreened(listOf(100))),
-            config.causes(Readiness.READY, listOf(newSim), gone = setOf("jana"), labels = emptyList(), unscreened = listOf(100)),
+            listOf(Problem.NewSims(listOf(newSim)), Problem.LostCallers(listOf(jana))),
+            config.problems(Readiness.READY, listOf(newSim), gone = setOf("jana"), labels = emptyList()),
         )
     }
 }

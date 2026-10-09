@@ -202,9 +202,7 @@ data class Verdict(val decision: Decision, val rule: Callers? = null)
 
 /**
  * Decides a call from [number], empty if withheld, by [caller] that arrives on [subId], null if the SIM is unidentified,
- * while Padla has the [readiness] to screen calls. The first rule that matches the caller decides; everyone else is a
- * work caller on a Work SIM and a personal one on a Mixed SIM. A contact rule whose contact is gone matches its last
- * known numbers only where it lets the call ring.
+ * while Padla has the [readiness] to screen calls, by the role of its SIM card.
  */
 fun decide(
     config: Config,
@@ -218,6 +216,15 @@ fun decide(
     if (!config.enabled || readiness != Readiness.READY) return Verdict(Decision.PADLA_OFF)
     if (subId == null) return Verdict(Decision.SIM_UNKNOWN)
     val role = config.sims.find { it.subId == subId }?.role ?: return Verdict(Decision.NEW_SIM)
+    return decide(config, role, number, caller, now, sameNumber)
+}
+
+/**
+ * Decides a call from [number], empty if withheld, by [caller] that arrives on a SIM card of [role]. The first rule that
+ * matches the caller decides; everyone else is a work caller on a Work SIM and a personal one on a Mixed SIM. A contact
+ * rule whose contact is gone matches its last known numbers only where it lets the call ring.
+ */
+fun decide(config: Config, role: SimRole, number: String, caller: Caller, now: LocalDateTime, sameNumber: (String, String) -> Boolean): Verdict {
     if (role == SimRole.PERSONAL) return Verdict(Decision.PERSONAL_SIM)
     // A withheld number is no contact's.
     val who = if (number.isEmpty()) Caller(known = false) else caller

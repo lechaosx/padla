@@ -47,11 +47,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.lechaosx.padla.Config
+import io.github.lechaosx.padla.Problem
 import io.github.lechaosx.padla.R
+import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.Sim
 import io.github.lechaosx.padla.SimCard
 import io.github.lechaosx.padla.SimCards
 import io.github.lechaosx.padla.SimRole
+import io.github.lechaosx.padla.problems
 import io.github.lechaosx.padla.simCards
 import io.github.lechaosx.padla.simName
 import io.github.lechaosx.padla.unbroken
@@ -106,9 +109,12 @@ private fun roleName(role: SimRole?) = when (role) {
     SimRole.MIXED -> R.string.role_mixed
 }
 
-/** A SIM card with its slot and carrier, its number and whether it is out of the phone, and its role; [sim] is null while the card is out of the phone. */
+/**
+ * A SIM card with its slot and carrier, its number and whether it is out of the phone, and its role, as a warning while
+ * it is in the phone without one and [missingRoles] are a problem; [sim] is null while the card is out of the phone.
+ */
 @Composable
-private fun SimRow(sim: Sim?, card: SimCard?, onClick: () -> Unit) {
+private fun SimRow(sim: Sim?, card: SimCard?, missingRoles: Boolean, onClick: () -> Unit) {
     MarkRow(
         leading = { SimMark(card?.role) },
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
@@ -118,12 +124,16 @@ private fun SimRow(sim: Sim?, card: SimCard?, onClick: () -> Unit) {
         if (details.isNotEmpty()) {
             Text(details.joinToString(" · ") { it.unbroken() }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(
-            stringResource(roleName(card?.role)),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (card?.role == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 2.dp),
-        )
+        val warning = missingRoles && sim != null && card?.role == null
+        val color = when {
+            warning -> MaterialTheme.colorScheme.error
+            card?.role == null -> MaterialTheme.colorScheme.onSurface
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
+        Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (warning) Icon(painterResource(R.drawable.ic_warning), null, tint = color, modifier = Modifier.padding(end = 6.dp).size(16.dp))
+            Text(stringResource(roleName(card?.role)), style = MaterialTheme.typography.labelLarge, color = color)
+        }
     }
 }
 
@@ -139,10 +149,11 @@ fun Context.simLines(cards: SimCards): List<SimLine> = cards.present.map { (sim,
     SimLine(card?.role, simName(sim, card), sim.number ?: card?.number, getString(card?.role?.let(::roleName) ?: R.string.role_none))
 }
 
-/** The SIM cards in the phone, then those out of it, which [removedShown] expands; [onSim] opens one. */
+/** The SIM cards in the phone of the [setup], then those out of it, which [removedShown] expands; [onSim] opens one. */
 @Composable
-fun SimsScreen(config: Config, sims: List<Sim>, onSim: (Int) -> Unit, onBack: () -> Unit) {
-    val cards = simCards(config.sims, sims)
+fun SimsScreen(config: Config, setup: Setup, onSim: (Int) -> Unit, onBack: () -> Unit) {
+    val cards = simCards(config.sims, setup.sims)
+    val missingRoles = config.problems(setup.readiness(config.sims), cards.new, gone = null, labels = null).any { it is Problem.NewSims }
     var removedShown by rememberSaveable { mutableStateOf(false) }
     ScreenScaffold(stringResource(R.string.sims_title), onBack) {
         if (cards.present.isEmpty()) {
@@ -155,7 +166,7 @@ fun SimsScreen(config: Config, sims: List<Sim>, onSim: (Int) -> Unit, onBack: ()
                 )
             }
         }
-        items(cards.present, key = { (sim, _) -> sim.subId }) { (sim, card) -> SimRow(sim, card) { onSim(sim.subId) } }
+        items(cards.present, key = { (sim, _) -> sim.subId }) { (sim, card) -> SimRow(sim, card, missingRoles) { onSim(sim.subId) } }
         if (cards.absent.isNotEmpty()) {
             item {
                 Row(
@@ -182,7 +193,7 @@ fun SimsScreen(config: Config, sims: List<Sim>, onSim: (Int) -> Unit, onBack: ()
                     )
                 }
             }
-            if (removedShown) items(cards.absent, key = { it.subId }) { card -> SimRow(null, card) { onSim(card.subId) } }
+            if (removedShown) items(cards.absent, key = { it.subId }) { card -> SimRow(null, card, missingRoles) { onSim(card.subId) } }
         }
     }
 }

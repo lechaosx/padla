@@ -49,6 +49,7 @@ import io.github.lechaosx.padla.CallerKind
 import io.github.lechaosx.padla.CallerRule
 import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Config
+import io.github.lechaosx.padla.EXTRA_HOME
 import io.github.lechaosx.padla.EXTRA_RULES
 import io.github.lechaosx.padla.EXTRA_SIMS
 import io.github.lechaosx.padla.Journal
@@ -65,7 +66,6 @@ import io.github.lechaosx.padla.journal
 import io.github.lechaosx.padla.labels
 import io.github.lechaosx.padla.numbers
 import io.github.lechaosx.padla.observed
-import io.github.lechaosx.padla.seenUnscreened
 import io.github.lechaosx.padla.stored
 import io.github.lechaosx.padla.toggle
 import io.github.lechaosx.padla.unreachable
@@ -129,18 +129,17 @@ internal fun MutableList<NavKey>.back(key: NavKey) {
 /** Where the user chooses the roles of the SIM cards with [subIds]: the card itself, or all SIM cards when several need one. */
 fun chooseRoles(subIds: List<Int>): NavKey = subIds.singleOrNull()?.let(::SimDetail) ?: Sims
 
-/** The screen an intent that opens Padla leads to, or null for the main screen. */
-fun Intent.destination(): NavKey? = getIntArrayExtra(EXTRA_SIMS)?.let { chooseRoles(it.toList()) } ?: Rules.takeIf { getBooleanExtra(EXTRA_RULES, false) }
+/** The screen an intent that opens Padla leads to, or null to leave Padla where it is. */
+fun Intent.destination(): NavKey? = getIntArrayExtra(EXTRA_SIMS)?.let { chooseRoles(it.toList()) }
+    ?: Rules.takeIf { getBooleanExtra(EXTRA_RULES, false) }
+    ?: Home.takeIf { getBooleanExtra(EXTRA_HOME, false) }
 
 internal val DraftSaver = Saver<RuleDraft?, String>({ it?.let(Json::encodeToString) }, { Json.decodeFromString(it) })
 private val HourDraftSaver = Saver<HourDraft?, String>({ it?.let(Json::encodeToString) }, { Json.decodeFromString(it) })
 
-/**
- * Padla's screens, with [opened] added on top of them until [onOpened] says it is, and the calls Padla could not screen
- * until [seenUnscreened] noted as seen until [onSeen] says they are.
- */
+/** Padla's screens, with [opened] added on top of them until [onOpened] says it is. */
 @Composable
-fun PadlaApp(opened: NavKey? = null, seenUnscreened: Long? = null, onOpened: () -> Unit = {}, onSeen: () -> Unit = {}) {
+fun PadlaApp(opened: NavKey? = null, onOpened: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val config by context.config.data.collectAsStateWithLifecycle(null)
@@ -263,11 +262,6 @@ fun PadlaApp(opened: NavKey? = null, seenUnscreened: Long? = null, onOpened: () 
         if (opened == null) return@LaunchedEffect
         backStack.open(opened)
         onOpened()
-    }
-    LaunchedEffect(seenUnscreened) {
-        if (seenUnscreened == null) return@LaunchedEffect
-        context.seenUnscreened(seenUnscreened)
-        onSeen()
     }
     // The rule editor and the own-hours editor it opens share the draft. A closed editor leaves it behind, so that the
     // screen still has it while it animates away.
@@ -418,6 +412,7 @@ fun PadlaApp(opened: NavKey? = null, seenUnscreened: Long? = null, onOpened: () 
                     contactsRead = contactsRead,
                     checkOf = checkOf,
                     contactOf = contactOf,
+                    contactLabels = contactLabels,
                 )
             }
             entry<HourRuleEditor> { key ->
@@ -506,7 +501,7 @@ fun PadlaApp(opened: NavKey? = null, seenUnscreened: Long? = null, onOpened: () 
                 )
             }
             entry<Sims> { key ->
-                SimsScreen(loaded, setup.sims, onSim = { backStack.add(SimDetail(it)) }, onBack = { backStack.back(key) })
+                SimsScreen(loaded, setup, onSim = { backStack.add(SimDetail(it)) }, onBack = { backStack.back(key) })
             }
             entry<SimDetail> { key ->
                 SimScreen(loaded, setup.sims, key.subId, ::update, onBack = { backStack.back(key) })

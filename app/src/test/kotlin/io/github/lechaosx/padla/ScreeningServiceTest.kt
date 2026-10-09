@@ -2,6 +2,7 @@ package io.github.lechaosx.padla
 
 import android.Manifest.permission.READ_CONTACTS
 import android.Manifest.permission.READ_PHONE_STATE
+import android.app.Notification
 import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.ComponentName
@@ -19,9 +20,15 @@ import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.telephony.TelephonyManager.CALL_STATE_IDLE
 import android.telephony.TelephonyManager.CALL_STATE_RINGING
+import java.time.DayOfWeek
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -171,6 +178,24 @@ class ScreeningServiceTest {
         assertEquals(emptyList<Long>(), refreshed().unscreened)
     }
 
+    @Test
+    fun `a call whose screening fails while Padla could screen no call would have rung anyway, so Padla notes nothing`() {
+        await { context.config.updateData { it.copy(sims = listOf(SimCard(1, SimRole.PERSONAL))) } }
+        NoContacts.failure = AssertionError("The provider crashed")
+
+        assertEquals(false, screen())
+        assertEquals(emptyList<Long>(), refreshed().unscreened)
+    }
+
+    @Test
+    fun `a call whose screening fails while work calls ring would have rung anyway, so Padla notes nothing`() {
+        await { context.config.updateData { it.copy(hours = ALWAYS) } }
+        NoContacts.failure = AssertionError("The provider crashed")
+
+        assertEquals(false, screen())
+        assertEquals(emptyList<Long>(), refreshed().unscreened)
+    }
+
     /** What the refresh after a call observed, once it stored that, idling the main looper that the refresh needs meanwhile. */
     private fun refreshed(): Observed {
         val deadline = System.currentTimeMillis() + 10_000
@@ -185,6 +210,8 @@ class ScreeningServiceTest {
 
     @Test
     fun `a call Telecom stopped waiting for rang, so Padla notes that it could not screen it and journals no rejection`() {
+        // A rule whose label no contact has, so that the refresh after the call ends by saying what needs attention.
+        await { context.config.updateData { it.copy(rules = listOf(CallerRule(Callers.Label("Colleagues"), CallerKind.PERSONAL, id = 1))) } }
         NoContacts.reached = CountDownLatch(1)
         NoContacts.gate = CountDownLatch(1)
         val service = buildService(ScreeningService::class.java).create().get()
@@ -201,9 +228,10 @@ class ScreeningServiceTest {
 
         assertEquals(1, unscreened(1).size)
         assertEquals(emptyList<ScreenedCall>(), await { context.journal.data.first().calls })
-        // The refresh after the call ends by saying so, and must end before the next test refreshes.
+        // The refresh after the call must end before the next test refreshes.
         val notifications = shadowOf(context.getSystemService(NotificationManager::class.java))
-        await { while (notifications.allNotifications.none { it.deleteIntent != null }) delay(10) }
+        val lost = context.getString(R.string.lost_callers_title)
+        await { while (notifications.allNotifications.none { it.extras.getString(Notification.EXTRA_TITLE) == lost }) delay(10) }
     }
 
     @Test
@@ -215,9 +243,64 @@ class ScreeningServiceTest {
     }
 
     @Test
+    fun `a call whose SIM card cannot be identified while work calls ring would have rung anyway, so Padla notes nothing`() {
+        await { context.config.updateData { it.copy(hours = ALWAYS) } }
+        shadowOf(context.getSystemService(TelephonyManager::class.java)).setCallState(CALL_STATE_IDLE)
+
+        assertEquals(false, screen())
+        assertEquals(emptyList<Long>(), refreshed().unscreened)
+    }
+
+    @Test
+    fun `a call whose SIM card cannot be identified on a phone whose strictest SIM card is Mixed would have rung on it, so Padla notes nothing`() {
+        await { context.config.updateData { it.copy(sims = listOf(SimCard(1, SimRole.MIXED))) } }
+        shadowOf(context.getSystemService(TelephonyManager::class.java)).setCallState(CALL_STATE_IDLE)
+
+        assertEquals(false, screen())
+        assertEquals(emptyList<Long>(), refreshed().unscreened)
+    }
+
+    @Test
+    fun `calls noted while refreshes run stay noted`() {
+        val calls = (1..5).map { System.currentTimeMillis() + it }
+        val work = CoroutineScope(Dispatchers.Default).async {
+            coroutineScope {
+                calls.forEach { at ->
+                    launch { context.noteUnscreened(at) }
+                    launch { context.refresh() }
+                }
+            }
+        }
+        // The refreshes need the main looper meanwhile.
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!work.isCompleted) {
+            check(System.currentTimeMillis() < deadline) { "The refreshes did not end" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+
+        assertEquals(calls, await { context.observed.data.first().unscreened.sorted() })
+    }
+
+    @Test
+    fun `a call whose SIM card cannot be identified from a caller a rule lets ring would have rung on a Work SIM, so Padla notes nothing`() {
+        val boss = CallerRule(Callers.Number("+420777000111"), CallerKind.PERSONAL, id = 1)
+        await { context.config.updateData { it.copy(rules = listOf(boss)) } }
+        shadowOf(context.getSystemService(TelephonyManager::class.java)).setCallState(CALL_STATE_IDLE)
+
+        assertEquals(false, screen("+420 777 000 111"))
+        assertEquals(emptyList<Long>(), refreshed().unscreened)
+    }
+
+    @Test
     fun `a call whose SIM cards cannot be read rings`() {
         sim(SubscriptionInfoBuilder.newBuilder().setId(1).setSimSlotIndex(0).setCountryIso("cz"))
 
         assertEquals(false, screen())
+    }
+
+    private companion object {
+        /** Working hours around the clock, so that work calls always ring. */
+        val ALWAYS = hours(weekly(*DayOfWeek.entries.toTypedArray(), intervals = listOf(interval("00:00", "00:00"))))
     }
 }

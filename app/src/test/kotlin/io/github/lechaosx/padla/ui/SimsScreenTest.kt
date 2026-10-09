@@ -43,7 +43,7 @@ class SimsScreenTest {
     @Test
     fun `a SIM opens its screen, also one out of the phone`() {
         val opened = mutableListOf<Int>()
-        compose.setContent { PadlaTheme { SimsScreen(CONFIG.copy(sims = CONFIG.sims + REMOVED), SETUP.sims, opened::add, {}) } }
+        compose.setContent { PadlaTheme { SimsScreen(CONFIG.copy(sims = CONFIG.sims + REMOVED), SETUP, opened::add, {}) } }
 
         compose.onNodeWithText("SIM 2 · T-Mobile CZ").performClick()
         compose.onNodeWithText("1 removed SIM card").performClick()

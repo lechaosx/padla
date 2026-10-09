@@ -49,7 +49,7 @@ keytool -genkeypair -keystore padla.jks -storetype PKCS12 -alias padla -keyalg R
 
 | Find | Start at |
 | --- | --- |
-| Screening a call, and allowing it when anything fails | [ScreeningService](app/src/main/kotlin/io/github/lechaosx/padla/ScreeningService.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ScreeningServiceTest.kt) |
+| Screening a call, allowing it when anything fails, and noting the calls Padla could not screen | [ScreeningService](app/src/main/kotlin/io/github/lechaosx/padla/ScreeningService.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ScreeningServiceTest.kt) |
 | Screening decision, global state from the plan and all hour rules, toggling, where a new hour rule goes, warnings and overlaps, and a day's plan | [Policy](app/src/main/kotlin/io/github/lechaosx/padla/Policy.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/PolicyTest.kt) |
 | Caller rules, matching, their order, rules that never decide, and what they add up to per kind | [CallerRules](app/src/main/kotlin/io/github/lechaosx/padla/CallerRules.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/CallerRulesTest.kt) |
 | Editing a rule as a draft, and undoing a deletion | [Rules](app/src/main/kotlin/io/github/lechaosx/padla/ui/Rules.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/RuleDraftTest.kt) |
@@ -58,9 +58,9 @@ keytool -genkeypair -keystore padla.jks -storetype PKCS12 -alias padla -keyalg R
 | Identifying the SIM | [RingingSim](app/src/main/kotlin/io/github/lechaosx/padla/RingingSim.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/RingingSimTest.kt) |
 | SIM roles, remembered SIM cards, and dropping the roles of a restored backup | [Sims](app/src/main/kotlin/io/github/lechaosx/padla/Sims.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SimsTest.kt), [restore tests](app/src/test/kotlin/io/github/lechaosx/padla/RestoreAgentTest.kt) |
 | Refreshing the state surfaces and its triggers, including SIM card changes, and what it skips after a clock jump | [Refresh](app/src/main/kotlin/io/github/lechaosx/padla/Refresh.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/RefreshTest.kt) |
-| When a summary is due and what it lists | [Summary](app/src/main/kotlin/io/github/lechaosx/padla/Summary.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SummaryTest.kt) |
+| When a summary is due, what it lists, and the calls Padla could not screen | [Summary](app/src/main/kotlin/io/github/lechaosx/padla/Summary.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SummaryTest.kt) |
 | Status, summary, and attention notifications, their channels, where tapping one leads, and what the toggle is called | [Notifications](app/src/main/kotlin/io/github/lechaosx/padla/Notifications.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/NotificationsTest.kt), [posting tests](app/src/test/kotlin/io/github/lechaosx/padla/PostedNotificationsTest.kt) |
-| What needs attention, and the calls Padla could not screen | [Attention](app/src/main/kotlin/io/github/lechaosx/padla/Attention.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/AttentionTest.kt) |
+| What needs attention | [Attention](app/src/main/kotlin/io/github/lechaosx/padla/Attention.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/AttentionTest.kt) |
 | Quick Settings tile | [StateTile](app/src/main/kotlin/io/github/lechaosx/padla/StateTile.kt) |
 | Whether Padla can screen calls, what it lacks first, the step of first setup, and why it is inactive | [Setup](app/src/main/kotlin/io/github/lechaosx/padla/Setup.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/SetupTest.kt) |
 | The hero: the state, its lines, the switch, and the button that toggles or fixes what Padla lacks | [HomeScreen](app/src/main/kotlin/io/github/lechaosx/padla/ui/HomeScreen.kt), [tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/HomeScreenTest.kt), [line tests](app/src/test/kotlin/io/github/lechaosx/padla/ui/HeroTextTest.kt) |

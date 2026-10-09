@@ -31,13 +31,18 @@ class ScreeningService : CallScreeningService() {
         scope.launch {
             val at = System.currentTimeMillis()
             // Telecom waits for a response, so a call that anything keeps from being decided is allowed.
-            val call = try {
+            val screened = try {
                 screened(details, at)
             } catch (e: Throwable) {
                 respondToCall(details, ALLOW)
                 withContext(NonCancellable) {
-                    // Switched off, Padla would have let the call ring anyway.
-                    if (runCatching { config.data.first() }.getOrNull()?.enabled != false) noteUnscreened(at)
+                    // Without a decision, only the stored state tells whether Padla would have rejected the call.
+                    val rejecting = runCatching {
+                        val stored = config.data.first()
+                        Setup.of(this@ScreeningService).readiness(stored.sims) == Readiness.READY &&
+                            stored.globalState(LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault())).duty.rejecting
+                    }
+                    if (rejecting.getOrDefault(false)) noteUnscreened(at)
                     refresh()
                 }
                 throw e
@@ -45,20 +50,27 @@ class ScreeningService : CallScreeningService() {
             // Telecom unbinds the service when it stops waiting for the response, and onDestroy cancels the scope: such
             // a call rang whatever Padla decided.
             val answered = isActive
-            respondToCall(details, if (call?.decision?.reject == true) REJECT else ALLOW)
-            if (call == null) return@launch
+            if (screened == null) {
+                respondToCall(details, ALLOW)
+                return@launch
+            }
+            val (call, unidentified) = screened
+            respondToCall(details, if (call.decision.reject) REJECT else ALLOW)
             // Telecom unbinds the service right after the response, and onDestroy cancels the scope.
             withContext(NonCancellable) {
                 if (answered && call.decision.reject) journal.record(call)
-                if (call.decision == Decision.SIM_UNKNOWN || !answered && call.decision.reject) noteUnscreened(at)
+                if (unidentified || !answered && call.decision.reject) noteUnscreened(at)
                 // Re-arms a refresh alarm that was lost, such as to a force-stop.
                 refresh()
             }
         }
     }
 
-    /** The incoming call of [details] at [at] as decided, or null for an outgoing one. */
-    private suspend fun screened(details: Call.Details, at: Long): ScreenedCall? {
+    /**
+     * The incoming call of [details] at [at] as decided, and whether it rings only as its SIM is unidentified, as it would
+     * be rejected on the strictest SIM card in the phone; null for an outgoing one.
+     */
+    private suspend fun screened(details: Call.Details, at: Long): Pair<ScreenedCall, Boolean>? {
         if (details.callDirection != Call.Details.DIRECTION_INCOMING) return null
         val sims = activeSims(numbers = false)
         val subId = ringingSim(accountSubId(details), callStates(sims))
@@ -75,15 +87,14 @@ class ScreeningService : CallScreeningService() {
             (rule.callers as? Callers.Contact)?.let { ids.isNotEmpty() || it.numbers.any { known -> PhoneNumberUtils.areSamePhoneNumber(known, number, countryIso) } } == true
         }
         val ruleContacts = ruleContacts(contactRules, contacts)
-        val verdict = decide(
-            config = config,
-            readiness = setup.readiness(config.sims),
-            subId = subId,
-            number = number,
-            caller = caller(ids, labels, ruleContacts),
-            now = LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault()),
-        ) { a, b -> PhoneNumberUtils.areSamePhoneNumber(a, b, countryIso) }
-        return ScreenedCall(at = at, number = number, name = contacts.firstOrNull()?.name, subId = subId, decision = verdict.decision, rule = verdict.rule)
+        val who = caller(ids, labels, ruleContacts)
+        val now = LocalDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault())
+        val sameNumber = { a: String, b: String -> PhoneNumberUtils.areSamePhoneNumber(a, b, countryIso) }
+        val verdict = decide(config, setup.readiness(config.sims), subId, number, who, now, sameNumber)
+        val roles = simCards(config.sims, sims).present.mapNotNull { it.second?.role }
+        val strictest = listOf(SimRole.WORK, SimRole.MIXED).firstOrNull { it in roles }
+        val unidentified = verdict.decision == Decision.SIM_UNKNOWN && strictest != null && decide(config, strictest, number, who, now, sameNumber).decision.reject
+        return ScreenedCall(at = at, number = number, name = contacts.firstOrNull()?.name, subId = subId, decision = verdict.decision, rule = verdict.rule) to unidentified
     }
 
     override fun onDestroy() {

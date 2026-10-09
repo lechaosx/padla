@@ -127,8 +127,10 @@ class ScreenRenders(private val variant: String) {
         full: Boolean = false,
         setUp: Boolean = true,
         deniedForGood: Boolean = false,
+        check: suspend (List<CallerRule>) -> RulesCheck = CHECK,
+        labels: List<String> = LABELS,
     ) = render("home-$name", full) {
-        HomeScreen(config, journal, setup, setUp, now, deniedForGood, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, {}, 0, CHECK, CONTACT_OF)
+        HomeScreen(config, journal, setup, setUp, now, deniedForGood, {}, {}, {}, {}, {}, remember { SnackbarHostState() }, {}, 0, check, CONTACT_OF, labels)
     }
 
     @Test fun homeWork() = home("1-prace", CONFIG, TUESDAY_MORNING)
@@ -287,6 +289,14 @@ class ScreenRenders(private val variant: String) {
 
     @Test fun homeSimNoRole() = home("sims-no-role", CONFIG, TUESDAY_MORNING, SETUP.copy(sims = SETUP.sims + NEW_SIM), full = true)
 
+    @Test fun homeProblemSim() = home("18-problem-sim", CONFIG, TUESDAY_EVENING, SETUP.copy(sims = SETUP.sims + NEW_SIM), full = true)
+
+    @Test fun homeProblemCaller() = home("18-problem-caller", CONFIG, TUESDAY_EVENING, check = JANA_GONE, full = true)
+
+    @Test fun homeProblemCallers() = home("18-problem-callers", CONFIG, TUESDAY_EVENING, check = JANA_GONE, labels = listOf("Family"))
+
+    @Test fun homeProblemsBoth() = home("18-problems-both", CONFIG, TUESDAY_EVENING, SETUP.copy(sims = SETUP.sims + NEW_SIM), check = JANA_GONE, full = true)
+
     @Composable
     private fun Rules(config: Config = CONFIG, labels: List<String>? = LABELS, snackbar: SnackbarHostState = remember { SnackbarHostState() }) =
         RulesScreen(config, TUESDAY_EVENING, labels, 0, CHECK, {}, CONTACT_OF, snackbar, {}, {}, {}, {}, {})
@@ -377,9 +387,11 @@ class ScreenRenders(private val variant: String) {
     }
 
     @Composable
-    private fun Sims() = SimsScreen(CONFIG.copy(sims = CONFIG.sims + REMOVED), SETUP.sims + NEW_SIM, {}, {})
+    private fun Sims() = SimsScreen(CONFIG.copy(sims = CONFIG.sims + REMOVED), SETUP.copy(sims = SETUP.sims + NEW_SIM), {}, {})
 
     @Test fun sims() = render("sims") { Sims() }
+
+    @Test fun simsOff() = render("sims-off") { SimsScreen(CONFIG.copy(enabled = false, sims = CONFIG.sims + REMOVED), SETUP.copy(sims = SETUP.sims + NEW_SIM), {}, {}) }
 
     @Test fun simsRemoved() = render("sims-removed", act = {
         compose.onNodeWithText(resources.getQuantityString(R.plurals.sims_removed, 1, 1)).performClick()
@@ -585,6 +597,9 @@ class ScreenRenders(private val variant: String) {
             RulesCheck(CONTACTS, unreachable(rules, CALLER, { key -> CONTACTS[key]?.numbers.orEmpty().map { it.number } }, DIGITS_MATCH))
         }
         val LABELS = listOf("Clients", "Family", "Former clients", "Suppliers")
+
+        /** [CHECK] once Jana, whose rule lets her ring, is gone from the contacts. */
+        val JANA_GONE: suspend (List<CallerRule>) -> RulesCheck = { rules -> RulesCheck(CONTACTS - "jana", CHECK(rules).shadows) }
         val NEW_SIM = Sim(5, slot = 2, carrier = "O2 CZ", number = null)
         val REMOVED = SimCard(3, SimRole.WORK, number = "+420 605 000 333", carrier = "O2 CZ")
         val SETUP = Setup(

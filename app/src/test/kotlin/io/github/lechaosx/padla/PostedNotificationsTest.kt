@@ -5,16 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.NotificationManager.IMPORTANCE_DEFAULT
 import android.app.NotificationManager.IMPORTANCE_LOW
-import android.os.Looper
 import androidx.navigation3.runtime.NavKey
+import io.github.lechaosx.padla.ui.Home
 import io.github.lechaosx.padla.ui.Rules
 import io.github.lechaosx.padla.ui.SimDetail
 import io.github.lechaosx.padla.ui.Sims
 import io.github.lechaosx.padla.ui.destination
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -37,37 +33,26 @@ class PostedNotificationsTest {
 
     private val sim = Sim(1, slot = 0, carrier = "Vodafone CZ", number = null)
     private val other = Sim(2, slot = 1, carrier = "O2 CZ", number = null)
-    private val newSims = Cause.NewSims(listOf(sim))
-    private val lost = Cause.LostCallers(listOf(Callers.Contact("jana", "Jana")))
-    private val unscreened = Cause.Unscreened(listOf(100, 200))
+    private val newSims = Problem.NewSims(listOf(sim))
+    private val lost = Problem.LostCallers(listOf(Callers.Contact("jana", "Jana")))
 
     @Before
     fun channels() = context.createChannels()
-
-    @After
-    fun reset() {
-        await {
-            context.config.updateData { Config() }
-            context.observed.updateData { Observed() }
-        }
-    }
-
-    private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
 
     private fun posted(): List<Notification> = shadowOf(notifications).allNotifications
 
     private fun Notification.channel(): NotificationChannel = notifications.getNotificationChannel(channelId)
 
-    /** Where tapping the notification that needs attention for [causes] leads. */
-    private fun opens(vararg causes: Cause): NavKey? {
-        context.showAttention(causes.toList())
+    /** Where tapping the notification that needs attention for [problems] leads. */
+    private fun opens(vararg problems: Problem): NavKey? {
+        context.showAttention(problems.toList())
         return shadowOf(posted().single().contentIntent).savedIntent.destination()
     }
 
     @Test
     fun `the state and the summary notify at low importance`() {
         context.showStatus(GlobalState(Duty.WORK, null), null, false, null, at(WEDNESDAY, "10:00"), Readiness.READY, simCards(emptyList(), listOf(sim)), null)
-        context.showSummary(listOf(ScreenedCall(100, "+420 608 000 222", null, 1, Decision.OFF_DUTY)), at(WEDNESDAY, "10:00"))
+        context.showSummary(Summary(listOf(ScreenedCall(100, "+420 608 000 222", null, 1, Decision.OFF_DUTY)), emptyList()), at(WEDNESDAY, "10:00"))
 
         assertEquals(listOf(IMPORTANCE_LOW, IMPORTANCE_LOW), posted().map { it.channel().importance })
     }
@@ -98,9 +83,16 @@ class PostedNotificationsTest {
     }
 
     @Test
-    fun `all causes share one notification, updated in place`() {
+    fun `a summary of calls Padla could not screen posts also without a rejected call`() {
+        context.showSummary(Summary(emptyList(), listOf(100)), at(WEDNESDAY, "10:00"))
+
+        assertEquals(IMPORTANCE_LOW, posted().single().channel().importance)
+    }
+
+    @Test
+    fun `all problems share one notification, updated in place`() {
         context.showAttention(listOf(newSims))
-        context.showAttention(listOf(newSims, lost, unscreened))
+        context.showAttention(listOf(newSims, lost))
 
         assertEquals(1, posted().size)
     }
@@ -113,36 +105,15 @@ class PostedNotificationsTest {
     }
 
     @Test
-    fun `dismissing the notification counts its calls Padla could not screen as seen, not later ones`() {
-        await {
-            context.config.updateData { Config(enabled = true) }
-            context.observed.updateData { Observed(unscreened = listOf(100, 200)) }
-        }
-        context.showAttention(listOf(lost, Cause.Unscreened(listOf(100))))
-
-        posted().single().deleteIntent.send()
-
-        // The refresh that follows ends by posting the notification again, now for the later call alone. It needs the
-        // main looper meanwhile.
-        val deadline = System.currentTimeMillis() + 10_000
-        while (posted().firstNotNullOfOrNull { it.deleteIntent }?.let { shadowOf(it).savedIntent.getLongExtra(EXTRA_UNSCREENED, 0) } != 200L) {
-            check(System.currentTimeMillis() < deadline) { "The notification was not posted again" }
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(10)
-        }
-        assertEquals(listOf(200L), await { context.observed.data.first().unscreened })
-    }
-
-    @Test
-    fun `dismissing a notification without calls Padla could not screen counts nothing as seen`() {
-        context.showAttention(listOf(lost))
+    fun `dismissing the notification starts nothing, so it returns only at the next refresh`() {
+        context.showAttention(listOf(newSims, lost))
 
         assertNull(posted().single().deleteIntent)
     }
 
     @Test
-    fun `the notification disappears once no cause remains`() {
-        context.showAttention(listOf(lost, unscreened))
+    fun `the notification disappears once no problem remains`() {
+        context.showAttention(listOf(newSims, lost))
 
         context.showAttention(emptyList())
 
@@ -154,14 +125,11 @@ class PostedNotificationsTest {
     fun `tapping a new SIM card opens it`() = assertEquals(SimDetail(1), opens(newSims))
 
     @Test
-    fun `tapping several new SIM cards opens the SIM cards`() = assertEquals(Sims, opens(Cause.NewSims(listOf(sim, other))))
+    fun `tapping several new SIM cards opens the SIM cards`() = assertEquals(Sims, opens(Problem.NewSims(listOf(sim, other))))
 
     @Test
     fun `tapping lost callers opens the caller rules`() = assertEquals(Rules, opens(lost))
 
     @Test
-    fun `tapping calls Padla could not screen opens the main screen`() = assertNull(opens(unscreened))
-
-    @Test
-    fun `tapping several causes opens the main screen`() = assertNull(opens(newSims, lost))
+    fun `tapping problems on different screens opens the main screen`() = assertEquals(Home, opens(newSims, lost))
 }

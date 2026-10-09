@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -35,6 +36,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -67,6 +69,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -89,6 +92,7 @@ import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.Duty
 import io.github.lechaosx.padla.GlobalState
 import io.github.lechaosx.padla.Journal
+import io.github.lechaosx.padla.Problem
 import io.github.lechaosx.padla.R
 import io.github.lechaosx.padla.Readiness
 import io.github.lechaosx.padla.Recent
@@ -99,7 +103,9 @@ import io.github.lechaosx.padla.fateChange
 import io.github.lechaosx.padla.globalState
 import io.github.lechaosx.padla.inactiveConsequence
 import io.github.lechaosx.padla.inactiveText
+import io.github.lechaosx.padla.mention
 import io.github.lechaosx.padla.outcomes
+import io.github.lechaosx.padla.problems
 import io.github.lechaosx.padla.recent
 import io.github.lechaosx.padla.setupStep
 import io.github.lechaosx.padla.ringing
@@ -131,6 +137,7 @@ fun HomeScreen(
     contactsRead: Int = 0,
     checkOf: suspend (List<CallerRule>) -> RulesCheck? = { null },
     contactOf: suspend (Callers) -> RuleContact? = { null },
+    contactLabels: List<String>? = null,
     notificationsOff: Boolean = false,
     onNotificationSettings: () -> Unit = {},
 ) {
@@ -150,6 +157,10 @@ fun HomeScreen(
         onDispose { if (light != null) bars.isAppearanceLightStatusBars = light }
     }
     val recent = journal.recent(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+    val check = rememberCheck(config.rules, contactsRead, checkOf)
+    // Contacts that cannot be read tell of no gone contact.
+    val gone = check?.let { found -> config.rules.mapNotNull { (it.callers as? Callers.Contact)?.key }.filter { it !in found.contacts }.toSet() }
+    val problems = config.problems(readiness, cards.new, gone, contactLabels)
     // The one fix for what Padla lacks first; the SIM cards without a role need one before those that are Personal.
     val fix: Pair<Int, () -> Unit>? = when (readiness) {
         // Once Android no longer asks, only the settings can grant what Padla lacks.
@@ -190,14 +201,18 @@ fun HomeScreen(
                     }
                 }
                 item {
-                    Entry(stringResource(R.string.callers_title), { navigate(Rules) }) { CallersPreview(config.rules, now, contactsRead, checkOf, contactOf) }
+                    Entry(stringResource(R.string.callers_title), { navigate(Rules) }) {
+                        CallersPreview(config.rules, now, check, problems.filterIsInstance<Problem.LostCallers>().singleOrNull()?.callers, contactsRead, contactOf)
+                    }
                 }
                 item {
                     Entry(stringResource(R.string.journal_title), { navigate(Calls) }) { RecentCalls(journal, recent, now) }
                 }
                 if (setup.access) {
                     item {
-                        Entry(stringResource(R.string.sims_title), { navigate(Sims) }) { SimsPreview(LocalContext.current.simLines(cards)) }
+                        Entry(stringResource(R.string.sims_title), { navigate(Sims) }) {
+                            SimsPreview(LocalContext.current.simLines(cards), missingRoles = problems.any { it is Problem.NewSims })
+                        }
                     }
                 }
                 // Last and quiet, once Padla screens calls, so that a user who declined is offered notifications again without being pressed.
@@ -421,23 +436,35 @@ fun MarkRow(leading: @Composable () -> Unit, modifier: Modifier = Modifier, trai
 }
 
 /**
- * How many rules there are, and what they add up to as of [now]: for each kind of caller, the callers of the rules that
- * can decide, named as the list of rules names them, with the contacts as read [contactsRead].
+ * How many rules there are, or the [lost] callers, and what the rules add up to as of [now]: for each kind of caller, the
+ * callers of the rules that can decide, named as the list of rules names them, with the contacts of the [check] as read
+ * [contactsRead].
  */
 @Composable
 private fun CallersPreview(
     rules: List<CallerRule>,
     now: LocalDateTime,
+    check: RulesCheck?,
+    lost: List<Callers>?,
     contactsRead: Int,
-    checkOf: suspend (List<CallerRule>) -> RulesCheck?,
     contactOf: suspend (Callers) -> RuleContact?,
 ) {
-    Text(
-        if (rules.isEmpty()) stringResource(R.string.callers_none) else LocalResources.current.getQuantityString(R.plurals.rules_count, rules.size, rules.size),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    val check = rememberCheck(rules, contactsRead, checkOf)
+    val style = MaterialTheme.typography.bodyMedium
+    if (lost != null) {
+        val line = lost.singleOrNull()?.let { callers -> stringResource(R.string.lost_caller_line, LocalContext.current.mention(callers)).replaceFirstChar { it.titlecase() } }
+            ?: LocalResources.current.getQuantityString(R.plurals.lost_callers_line, lost.size, lost.size)
+        // In place of the count, so that the warning takes no room of its own.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_warning), null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.padding(end = 8.dp).size(16.dp))
+            Text(line, style = style, color = MaterialTheme.colorScheme.error, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    } else {
+        Text(
+            if (rules.isEmpty()) stringResource(R.string.callers_none) else LocalResources.current.getQuantityString(R.plurals.rules_count, rules.size, rules.size),
+            style = style,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     val numbers = rules.mapNotNull { (it.callers as? Callers.Number)?.number }.toSet()
     val owners by produceState(emptyMap<String, RuleContact>(), numbers, contactsRead) {
         value = numbers.mapNotNull { number -> contactOf(Callers.Number(number))?.let { number to it } }.toMap()
@@ -447,7 +474,6 @@ private fun CallersPreview(
     if (groups.isEmpty()) return
     val labels = groups.map { (kind, _) -> stringResource(outcomeName(kind)) }
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.bodyMedium
     val labelWidth = with(LocalDensity.current) { labels.maxOf { measurer.measure(it, style).size.width }.toDp() }
     Column(Modifier.padding(top = 6.dp)) {
         groups.zip(labels).forEach { (group, label) ->
@@ -549,10 +575,10 @@ private fun RecentCalls(journal: Journal, recent: Recent, now: LocalDateTime) {
 
 /**
  * One line for each SIM card in the phone: its mark, its slot and carrier, its number while it fits, and its role at the
- * end, where the roles line up.
+ * end, where the roles line up, as a warning for a card without one while [missingRoles] are a problem.
  */
 @Composable
-private fun SimsPreview(lines: List<SimLine>) {
+private fun SimsPreview(lines: List<SimLine>, missingRoles: Boolean) {
     val style = MaterialTheme.typography.bodyMedium
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     if (lines.isEmpty()) {
@@ -580,7 +606,13 @@ private fun SimsPreview(lines: List<SimLine>) {
                         )
                     }
                 }
-                Text(line.roleName, style = style, color = muted, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
+                if (missingRoles && line.role == null) {
+                    val warning = MaterialTheme.colorScheme.error
+                    Icon(painterResource(R.drawable.ic_warning), null, tint = warning, modifier = Modifier.padding(start = 12.dp, end = 6.dp).size(16.dp))
+                    Text(line.roleName, style = style, color = warning, maxLines = 1)
+                } else {
+                    Text(line.roleName, style = style, color = muted, maxLines = 1, modifier = Modifier.padding(start = 12.dp))
+                }
             }
         }
     }

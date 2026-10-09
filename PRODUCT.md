@@ -578,6 +578,12 @@ for technical contracts.
   with a span with its end, and as many as fit one line, then how many more.
 - **[Implicit]** The callers preview leaves out rules that never decide and
   rules whose span has not started, as neither decides now.
+- **[Implicit]** The callers preview's first line counts the rules. While
+  callers are lost from the contacts as a problem, a warning takes its place
+  that names the one caller or counts them, so the preview keeps its height.
+- **[Implicit]** A SIM card without a role that is a problem shows its role in
+  the warning style, with ⚠, in the SIM cards preview and on the screen of SIM
+  cards.
 - **[Explicit]** The current state is always visible.
 - **[Explicit]** The current state shows as a status-bar icon and in a Quick
   Settings tile.
@@ -707,11 +713,22 @@ for technical contracts.
 - **[Implicit]** When work calls start ringing again after being rejected, a
   notification lists the calls rejected since the last summary: when working
   hours start, a break ends, or overtime starts, also by an exception.
+- **[Implicit]** The summary also says how many calls rang because Padla could
+  not screen them, and it is posted also when only such calls came. They need
+  no fix, so they are no problem that needs attention.
+- **[Implicit]** A call counts as one Padla could not screen only when it rang
+  where Padla would have rejected it: on an unidentified SIM card from a caller
+  it would reject on the strictest SIM card in the phone, Work before Mixed;
+  when Telecom stopped waiting for a rejection; or when screening failed while
+  Padla could screen calls and work calls were being rejected.
+- **[Implicit]** A call Padla could not screen while work calls ring, such as a
+  blocked caller's on an unidentified SIM card, is reported only in the summary
+  of the next stretch of rejected calls, which can be much later.
 - **[Explicit]** Switching Padla off while work calls are rejected counts as
   work calls ringing again, from the app as from the tile, so it posts the
   summary of the calls rejected since the last one.
-- **[Implicit]** Each rejected call is in one summary, and there is none if no
-  call was rejected.
+- **[Implicit]** Each rejected call and each call Padla could not screen is in
+  one summary, and there is none if neither came.
 - **[Implicit]** A summary shows when it was posted, which dates its calls'
   times that name no day.
 - **[Implicit]** A call deleted from the rejected calls, also by clearing them,
@@ -734,6 +751,8 @@ for technical contracts.
 - **[Explicit]** While a cause remains, the notification returns when Padla
   refreshes, also after the user dismissed it. It disappears once no cause
   remains.
+- **[Implicit]** Dismissing the notification starts no refresh, so it returns
+  at the next refresh Padla makes anyway.
 - **[Explicit]** Tapping the notification opens the fix: the screen that fixes
   its one cause, or the main screen when there are several.
 - **[Explicit]** The notification reports only what something outside Padla
@@ -754,18 +773,12 @@ for technical contracts.
 - **[Explicit]** While Padla is switched on but no SIM card in the phone is Work
   or Mixed, a SIM card without a role is no cause, as the hero and the status
   notification already ask for its role.
+- **[Implicit]** Nothing is a cause while Padla cannot screen calls, as
+  Inactive then says what it lacks first.
 - **[Implicit]** Gone callers are one cause, which names them and opens the
   caller rules.
-- **[Explicit]** Calls that rang because Padla could not screen them, as their
-  SIM card was not identified or screening failed, are one cause with their
-  count.
-- **[Implicit]** A call counts also when Padla decided too late to reject it,
-  and not when screening fails while Padla is switched off, as it would have
-  rung anyway.
-- **[Implicit]** Those calls stay a cause until the user opens Padla from the
-  notification or dismisses it, as they need no fix. Opening it shows the main
-  screen when they are its only cause. Calls after the notification was posted
-  stay a cause.
+- **[Implicit]** Causes on different screens open the main screen, where each
+  section that shows one marks it with ⚠.
 - **[Implicit]** Tapping the notification while a rule's editor is open keeps
   the editor and its changes; closing it asks before discarding them.
 - **[Explicit]** The notification's title names the problem and its text the

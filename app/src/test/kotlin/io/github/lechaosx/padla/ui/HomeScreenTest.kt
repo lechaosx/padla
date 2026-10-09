@@ -8,10 +8,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.navigation3.runtime.NavKey
+import io.github.lechaosx.padla.CallerRule
 import io.github.lechaosx.padla.Config
 import io.github.lechaosx.padla.Duty
 import io.github.lechaosx.padla.Journal
@@ -20,6 +22,7 @@ import io.github.lechaosx.padla.SimCard
 import io.github.lechaosx.padla.SimRole
 import io.github.lechaosx.padla.toggle
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CONFIG
+import io.github.lechaosx.padla.ui.ScreenRenders.Companion.JANA_GONE
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.HOURS
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.NEW_SIM
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.SETUP
@@ -42,7 +45,14 @@ class HomeScreenTest {
 
     private val actions = mutableListOf<String>()
 
-    private fun home(config: Config, setup: Setup = SETUP, journal: Journal = journalAt(TUESDAY_EVENING), deniedForGood: Boolean = false) = compose.setContent {
+    private fun home(
+        config: Config,
+        setup: Setup = SETUP,
+        journal: Journal = journalAt(TUESDAY_EVENING),
+        deniedForGood: Boolean = false,
+        checkOf: suspend (List<CallerRule>) -> RulesCheck? = { null },
+        contactLabels: List<String>? = null,
+    ) = compose.setContent {
         PadlaTheme {
             HomeScreen(
                 config, journal, setup, true, TUESDAY_EVENING, deniedForGood, {}, {},
@@ -51,9 +61,13 @@ class HomeScreenTest {
                 onSettings = { actions += "settings" },
                 snackbar = remember { SnackbarHostState() },
                 navigate = navigated::add,
+                checkOf = checkOf,
+                contactLabels = contactLabels,
             )
         }
     }
+
+    private fun warns(text: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
     @Test
     fun `the working hours section is a preview that opens its screen, with a line on the exceptions`() {
@@ -103,6 +117,29 @@ class HomeScreenTest {
         compose.onNodeWithText("Callers").performClick()
 
         assertEquals(listOf<NavKey>(Rules), navigated)
+    }
+
+    @Test
+    fun `a caller whose rule lets them ring and who is gone from the contacts is a warning in the callers preview`() {
+        home(CONFIG, checkOf = JANA_GONE)
+
+        warns("Jana Nováková is missing from contacts")
+    }
+
+    @Test
+    fun `several lost callers are one warning`() {
+        home(CONFIG, checkOf = JANA_GONE, contactLabels = listOf("Family"))
+
+        warns("2 callers are missing from contacts")
+    }
+
+    @Test
+    fun `lost callers are no warning while Padla is switched off`() {
+        home(CONFIG.copy(enabled = false), checkOf = JANA_GONE)
+        compose.waitForIdle()
+
+        assertEquals(0, compose.onAllNodesWithText("missing from contacts", substring = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("9 rules, checked from the top").assertExists()
     }
 
     @Test

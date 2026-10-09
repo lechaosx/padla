@@ -272,6 +272,7 @@
     <string name="attention_title">Padla needs your attention</string>
     <string name="lost_callers_title">Missing from your contacts</string>
     <string name="lost_callers_text">Calls from %1$s may no longer ring.</string>
+    <string name="lost_caller_line">%1$s is missing from contacts</string>
     <string name="notification_ringing">Work calls ring</string>
     <string name="notification_ringing_until">Work calls ring until %1$s</string>
     <string name="notification_rejected">Work calls are rejected</string>
@@ -288,17 +289,17 @@
         <item quantity="one">New SIM card: choose its role</item>
         <item quantity="other">New SIM cards: choose their roles</item>
     </plurals>
-    <plurals name="unscreened_title">
-        <item quantity="one">Padla couldn\'t screen a call</item>
-        <item quantity="other">Padla couldn\'t screen %d calls</item>
-    </plurals>
-    <plurals name="unscreened_text">
-        <item quantity="one">It rang as usual.</item>
-        <item quantity="other">They rang as usual.</item>
+    <plurals name="lost_callers_line">
+        <item quantity="one">%d caller is missing from contacts</item>
+        <item quantity="other">%d callers are missing from contacts</item>
     </plurals>
     <plurals name="summary_title">
         <item quantity="one">%d work call was rejected</item>
         <item quantity="other">%d work calls were rejected</item>
+    </plurals>
+    <plurals name="summary_unscreened">
+        <item quantity="one">%d call rang because Padla couldn\'t screen it</item>
+        <item quantity="other">%d calls rang because Padla couldn\'t screen them</item>
     </plurals>
     <plurals name="calls_count">
         <item quantity="one">%d call</item>

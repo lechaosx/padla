@@ -82,8 +82,8 @@ const val EXTRA_SIMS = "io.github.lechaosx.padla.extra.SIMS"
 /** The extra of an intent that opens Padla on the caller rules. */
 const val EXTRA_RULES = "io.github.lechaosx.padla.extra.RULES"
 
-/** The extra of an intent that shows the user the calls Padla could not screen until these epoch milliseconds. */
-const val EXTRA_UNSCREENED = "io.github.lechaosx.padla.extra.UNSCREENED"
+/** The extra of an intent that opens Padla on the main screen. */
+const val EXTRA_HOME = "io.github.lechaosx.padla.extra.HOME"
 
 fun Context.openPadla(): PendingIntent =
     PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
@@ -136,9 +136,14 @@ fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, untilSwitc
     notifications.notify(STATUS_ID, notification.build())
 }
 
-/** Lists rejected [calls], newest first, with their times as of [now]. */
-fun Context.showSummary(calls: List<ScreenedCall>, now: LocalDateTime) {
+/**
+ * Lists the rejected calls of the [summary], newest first, with their times as of [now], and says how many rang as Padla
+ * could not screen them; without a rejected call, it says only that.
+ */
+fun Context.showSummary(summary: Summary, now: LocalDateTime) {
+    val (calls, unscreened) = summary
     val notifications = getSystemService(NotificationManager::class.java)
+    val rang = unscreened.size.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.summary_unscreened, it, it) }
     val lines = calls.map {
         val caller = it.name ?: it.number.ifEmpty { getString(R.string.number_withheld) }
         "$caller · ${moment(LocalDateTime.ofInstant(Instant.ofEpochMilli(it.at), ZoneId.systemDefault()), now)}"
@@ -148,33 +153,37 @@ fun Context.showSummary(calls: List<ScreenedCall>, now: LocalDateTime) {
         // The time it was posted dates the times of its calls, which name no day on that day.
         .setShowWhen(true)
         .setWhen(now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
-        .setContentTitle(resources.getQuantityString(R.plurals.summary_title, calls.size, calls.size))
-        .setContentText(lines.joinToString())
-        .setStyle(Notification.InboxStyle().also { style -> lines.forEach(style::addLine) })
         .setContentIntent(openPadla())
         .setAutoCancel(true)
-        .build()
+    if (calls.isEmpty()) {
+        notification.setContentTitle(rang)
+    } else {
+        notification
+            .setContentTitle(resources.getQuantityString(R.plurals.summary_title, calls.size, calls.size))
+            .setContentText(listOfNotNull(rang, lines.joinToString()).joinToString(" · "))
+            // Above the calls, as the expanded notification shows only its first few lines.
+            .setStyle(Notification.InboxStyle().also { style -> (listOfNotNull(rang) + lines).forEach(style::addLine) })
+    }
     // Each summary lists other calls, so a new one must not replace one still unread.
-    notifications.notify(calls.first().at.toString(), SUMMARY_ID, notification)
+    notifications.notify((calls.map { it.at } + unscreened).max().toString(), SUMMARY_ID, notification.build())
 }
 
-/** Opens Padla where the one of the [causes] is fixed, or on the main screen for several, showing the user the calls it could not screen. */
-private fun Context.attentionIntent(causes: List<Cause>): Intent {
+/** Opens Padla where the one of the [problems] is fixed, or on the main screen for several, where each section shows its own. */
+private fun Context.attentionIntent(problems: List<Problem>): Intent {
     val intent = Intent(this, MainActivity::class.java)
         // An open Padla receives the intent rather than only coming to the front as it was left; screens started above it,
         // such as the contact picker, close.
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-    when (val cause = causes.singleOrNull()) {
-        is Cause.NewSims -> intent.putExtra(EXTRA_SIMS, cause.sims.map { it.subId }.toIntArray())
-        is Cause.LostCallers -> intent.putExtra(EXTRA_RULES, true)
-        is Cause.Unscreened, null -> Unit
+    when (val problem = problems.singleOrNull()) {
+        is Problem.NewSims -> intent.putExtra(EXTRA_SIMS, problem.sims.map { it.subId }.toIntArray())
+        is Problem.LostCallers -> intent.putExtra(EXTRA_RULES, true)
+        null -> intent.putExtra(EXTRA_HOME, true)
     }
-    causes.filterIsInstance<Cause.Unscreened>().forEach { intent.putExtra(EXTRA_UNSCREENED, it.calls.max()) }
     return intent
 }
 
 /** Names the [callers] within a sentence. */
-private fun Context.mention(callers: Callers): String = when (callers) {
+internal fun Context.mention(callers: Callers): String = when (callers) {
     is Callers.Contact -> callers.name
     is Callers.Label -> getString(R.string.by_label, callers.title)
     is Callers.Number -> callers.number
@@ -182,48 +191,44 @@ private fun Context.mention(callers: Callers): String = when (callers) {
     Callers.Unknown -> getString(R.string.by_unknown)
 }
 
-/** What is wrong by the [cause]. */
-private fun Context.causeTitle(cause: Cause): String = when (cause) {
-    is Cause.NewSims -> resources.getQuantityString(R.plurals.new_sims_title, cause.sims.size)
-    is Cause.LostCallers -> getString(R.string.lost_callers_title)
-    is Cause.Unscreened -> resources.getQuantityString(R.plurals.unscreened_title, cause.calls.size, cause.calls.size)
+/** What is wrong by the [problem]. */
+private fun Context.problemTitle(problem: Problem): String = when (problem) {
+    is Problem.NewSims -> resources.getQuantityString(R.plurals.new_sims_title, problem.sims.size)
+    is Problem.LostCallers -> getString(R.string.lost_callers_title)
 }
 
-/** What the [cause] means for calls, or the cards it is about. */
-private fun Context.causeText(cause: Cause): String = when (cause) {
+/** What the [problem] means for calls, or the cards it is about. */
+private fun Context.problemText(problem: Problem): String = when (problem) {
     // The number last, so that it is what a short line cuts off.
-    is Cause.NewSims -> cause.sims.joinToString { sim -> sim.number?.let { getString(R.string.sim_name_number, simName(sim, null), it) } ?: simName(sim, null) }
-    is Cause.LostCallers -> getString(R.string.lost_callers_text, cause.callers.joinToString { mention(it) }).replaceFirstChar { it.titlecase() }
-    is Cause.Unscreened -> resources.getQuantityString(R.plurals.unscreened_text, cause.calls.size)
+    is Problem.NewSims -> problem.sims.joinToString { sim -> sim.number?.let { getString(R.string.sim_name_number, simName(sim, null), it) } ?: simName(sim, null) }
+    is Problem.LostCallers -> getString(R.string.lost_callers_text, problem.callers.joinToString { mention(it) }).replaceFirstChar { it.titlecase() }
 }
 
 /**
- * Says what needs attention in one notification, once for each of the [causes], and removes it once none remains. Each
- * refresh posts it again, so it returns after the user dismissed it while a cause remains.
+ * Says what needs attention in one notification, once for each of the [problems], and removes it once none remains.
+ * Each refresh posts it again, so it returns after the user dismissed it while a problem remains.
  */
-fun Context.showAttention(causes: List<Cause>) {
+fun Context.showAttention(problems: List<Problem>) {
     val notifications = getSystemService(NotificationManager::class.java)
-    if (causes.isEmpty()) {
+    if (problems.isEmpty()) {
         notifications.cancel(ATTENTION_ID)
         return
     }
-    val one = causes.singleOrNull()
+    val one = problems.singleOrNull()
     val notification = NotificationCompat.Builder(this, ATTENTION_CHANNEL)
         .setSmallIcon(R.drawable.ic_warning)
-        .setContentTitle(if (one != null) causeTitle(one) else getString(R.string.attention_title))
-        .setContentText(if (one != null) causeText(one) else causes.joinToString(" · ") { causeTitle(it) })
+        .setContentTitle(if (one != null) problemTitle(one) else getString(R.string.attention_title))
+        .setContentText(if (one != null) problemText(one) else problems.joinToString(" · ") { problemTitle(it) })
         .setStyle(
             if (one != null) {
-                NotificationCompat.BigTextStyle().bigText(causeText(one))
+                NotificationCompat.BigTextStyle().bigText(problemText(one))
             } else {
-                NotificationCompat.InboxStyle().also { style -> causes.forEach { style.addLine(causeTitle(it)) } }
+                NotificationCompat.InboxStyle().also { style -> problems.forEach { style.addLine(problemTitle(it)) } }
             },
         )
         // Each refresh posts it again, which must not alert again while it is shown.
         .setOnlyAlertOnce(true)
         // Its own request code and the current extras, as a pending intent that differs from another only in its extras is the same one.
-        .setContentIntent(PendingIntent.getActivity(this, ATTENTION_ID, attentionIntent(causes), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-    // The calls Padla could not screen need no fix, so dismissing the notification is seeing them.
-    causes.filterIsInstance<Cause.Unscreened>().forEach { notification.setDeleteIntent(RefreshReceiver.dismissed(this, ATTENTION_ID, it.calls.max())) }
+        .setContentIntent(PendingIntent.getActivity(this, ATTENTION_ID, attentionIntent(problems), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     notifications.notify(ATTENTION_ID, notification.build())
 }

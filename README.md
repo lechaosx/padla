@@ -54,10 +54,10 @@ lacks, and offers the one fix for it. The tile is lit while work calls are rejec
 rules are edited on a screen that shows the resulting week. Tapping the tile while Padla
 is off switches it on, and a long press opens the app. When work calls ring
 again, or Padla is switched off, a notification lists the calls rejected since
-the last one. When
-something outside Padla could make it decide wrongly, such as a contact a rule
-lets ring being deleted or calls Padla could not screen, one quiet notification
-says so and opens the fix. Padla keeps
+the last one and counts those that rang because Padla could not screen them.
+When something outside Padla breaks its setup, such as a contact a rule lets
+ring being deleted or a SIM card without a role, one quiet notification says so
+and opens the fix, and the main screen marks it with ⚠. Padla keeps
 the rejected calls of the last 30 days, grouped by the stretches of work, break,
 or time off they arrived in. The main screen shows the latest few, and on
 the screen of rejected calls a swipe deletes a call with a chance to undo.
