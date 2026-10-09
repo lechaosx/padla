@@ -768,6 +768,8 @@ for technical contracts.
 - **[Explicit]** The user can fine-tune when a work call gets through anyway,
   for example when the same caller tries again soon, so that urgent calls still
   reach them.
+- **[Explicit]** Padla handles a work profile deliberately, so that people whose
+  phone their company manages get the screening they expect.
 
 ## Open questions
 
