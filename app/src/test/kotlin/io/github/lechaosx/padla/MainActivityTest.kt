@@ -62,7 +62,7 @@ class MainActivityTest {
         val app = RuntimeEnvironment.getApplication()
         app.createChannels()
         app.showAttention(problems.toList())
-        return shadowOf(shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.single().contentIntent).savedIntent
+        return shadowOf(shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.single { it.channelId == "attention" }.contentIntent).savedIntent
     }
 
     @Test
