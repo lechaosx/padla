@@ -21,11 +21,11 @@ for technical contracts.
 - **[Explicit]** Padla remembers the role of each SIM card, so the role applies
   whenever that card is in the phone, whichever slot it is in.
 - **[Explicit]** Calls on a SIM card without a role are not screened. Padla asks
-  for its role on the main screen and with a notification, once per card, also
-  when it is the only SIM in the phone.
-- **[Implicit]** Padla counts a new SIM card as asked about only once the
-  notification is posted, so it asks with a notification once notifications
-  are allowed.
+  for its role on the main screen and with a notification, also when it is the
+  only SIM in the phone.
+- **[Implicit]** A SIM card without a role keeps showing in the notification
+  that needs attention until it has one. Personal is the role that leaves a
+  card's calls alone, so no role is never a finished setup.
 - **[Explicit]** A SIM card out of the phone keeps its role. The screen of SIM
   cards lists the remembered cards that are out of the phone below those in it,
   and the user can forget them.
@@ -38,9 +38,9 @@ for technical contracts.
   as the callers preview does per kind: its mark, its slot and carrier, its
   number while it fits, and at the end its role, or that it has no role yet,
   lined up with the other cards' roles.
-- **[Explicit]** The hero's button for SIM roles and the notification about new
-  SIM cards open the SIM card in question, or the screen of SIM cards when
-  several apply.
+- **[Explicit]** The hero's button for SIM roles and the notification that
+  needs attention, while new SIM cards are its only cause, open the SIM card in
+  question, or the screen of SIM cards when several apply.
 - **[Explicit]** While Padla is Inactive, the hero's button is the main
   screen's only prompt to choose SIM roles.
 - **[Explicit]** The SIM cards section stays the general way to choose SIM
@@ -650,7 +650,9 @@ for technical contracts.
   action is never repeated in the text.
 - **[Explicit]** Each of the hero's two lines fits one line at the default font
   size on a typical phone, in English and Czech.
-- **[Explicit]** While Padla is switched off, there is no status notification.
+- **[Explicit]** While Padla is switched off, it posts nothing new: no status
+  notification and no notification that needs attention. A summary already
+  posted stays until the user dismisses it.
 - **[Explicit]** The switch keeps working while Padla is Inactive, and the
   first line says whether screening will start by itself: switched on, work
   calls are not rejected yet; switched off, they are not rejected. So the user
@@ -704,14 +706,74 @@ for technical contracts.
   they are work callers.
 - **[Implicit]** When work calls start ringing again after being rejected, a
   notification lists the calls rejected since the last summary: when working
-  hours start, a break ends, or overtime starts, also by an exception and also if
-  Padla was switched off and on in between.
+  hours start, a break ends, or overtime starts, also by an exception.
+- **[Explicit]** Switching Padla off while work calls are rejected counts as
+  work calls ringing again, from the app as from the tile, so it posts the
+  summary of the calls rejected since the last one.
 - **[Implicit]** Each rejected call is in one summary, and there is none if no
   call was rejected.
 - **[Implicit]** A summary shows when it was posted, which dates its calls'
   times that name no day.
 - **[Implicit]** A call deleted from the rejected calls, also by clearing them,
   is in no summary after its deletion.
+
+## Notifications
+
+- **[Explicit]** Each notification channel has one meaning: State for the
+  status notification, Summary for the summaries of rejected calls, and Needs
+  attention for what something outside Padla breaks.
+- **[Explicit]** State and Summary are of low importance.
+- **[Explicit]** Needs attention is of default importance with its sound and
+  vibration off, so it sits among alerting notifications without making noise.
+- **[Explicit]** No channel bypasses Do Not Disturb or silent mode.
+- **[Explicit]** A channel Padla no longer uses is deleted from the phone, so
+  the system's list of Padla's channels stays clean.
+- **[Explicit]** One notification says what needs attention. It is updated in
+  place and says what is wrong once per root cause, never once per rule or per
+  call.
+- **[Explicit]** While a cause remains, the notification returns when Padla
+  refreshes, also after the user dismissed it. It disappears once no cause
+  remains.
+- **[Explicit]** Tapping the notification opens the fix: the screen that fixes
+  its one cause, or the main screen when there are several.
+- **[Explicit]** The notification reports only what something outside Padla
+  breaks in the setup so that Padla could decide wrongly. Rules that never
+  decide are the user's own setup, which the editors already warn about.
+- **[Explicit]** What Inactive says, such as incomplete setup, missing
+  permissions, or no Work SIM, is left to the hero and the status
+  notification.
+- **[Explicit]** A rule that lets calls ring and whose contact or label is gone
+  from the contacts is a cause, as it no longer protects those callers.
+- **[Implicit]** Every rule but a blocked caller's can let calls ring, as each
+  can let a call ring that a lower rule would reject.
+- **[Implicit]** A contact rule whose contact is gone is a cause only while it
+  knows none of the contact's numbers, as the last known numbers keep letting
+  the contact's calls ring.
+- **[Explicit]** Switching Padla off removes the notification that needs
+  attention, and switching it on shows it again while a cause remains.
+- **[Explicit]** While Padla is switched on but no SIM card in the phone is Work
+  or Mixed, a SIM card without a role is no cause, as the hero and the status
+  notification already ask for its role.
+- **[Implicit]** Gone callers are one cause, which names them and opens the
+  caller rules.
+- **[Explicit]** Calls that rang because Padla could not screen them, as their
+  SIM card was not identified or screening failed, are one cause with their
+  count.
+- **[Implicit]** A call counts also when Padla decided too late to reject it,
+  and not when screening fails while Padla is switched off, as it would have
+  rung anyway.
+- **[Implicit]** Those calls stay a cause until the user opens Padla from the
+  notification or dismisses it, as they need no fix. Opening it shows the main
+  screen when they are its only cause. Calls after the notification was posted
+  stay a cause.
+- **[Implicit]** Tapping the notification while a rule's editor is open keeps
+  the editor and its changes; closing it asks before discarding them.
+- **[Explicit]** The notification's title names the problem and its text the
+  consequence or the fix.
+- **[Implicit]** With several causes, the title says that Padla needs attention
+  and the text names each cause.
+- **[Explicit]** The notification follows the permission to notify: without
+  it, nothing shows, and the main screen's quiet line offers it.
 
 ## Layout and copy
 

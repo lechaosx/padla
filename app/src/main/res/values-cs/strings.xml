@@ -245,7 +245,10 @@
 
     <string name="channel_status">Aktuální stav</string>
     <string name="channel_summary">Odmítnuté hovory</string>
-    <string name="channel_sims">Nové SIM karty</string>
+    <string name="channel_attention">Vyžaduje pozornost</string>
+    <string name="attention_title">Padla potřebuje vaši pozornost</string>
+    <string name="lost_callers_title">Chybí ve vašich kontaktech</string>
+    <string name="lost_callers_text">%1$s: hovory už nemusí zvonit.</string>
     <string name="notification_ringing">Pracovní hovory zvoní</string>
     <string name="notification_ringing_until">Pracovní hovory zvoní do %1$s</string>
     <string name="notification_rejected">Pracovní hovory se odmítají</string>
@@ -267,6 +270,18 @@
         <item quantity="few">Nové SIM karty: vyberte jejich role</item>
         <item quantity="many">Nové SIM karty: vyberte jejich role</item>
         <item quantity="other">Nové SIM karty: vyberte jejich role</item>
+    </plurals>
+    <plurals name="unscreened_title">
+        <item quantity="one">Padla nemohla prověřit hovor</item>
+        <item quantity="few">Padla nemohla prověřit %d hovory</item>
+        <item quantity="many">Padla nemohla prověřit %d hovoru</item>
+        <item quantity="other">Padla nemohla prověřit %d hovorů</item>
+    </plurals>
+    <plurals name="unscreened_text">
+        <item quantity="one">Zazvonil jako obvykle.</item>
+        <item quantity="few">Zazvonily jako obvykle.</item>
+        <item quantity="many">Zazvonily jako obvykle.</item>
+        <item quantity="other">Zazvonily jako obvykle.</item>
     </plurals>
     <plurals name="summary_title">
         <item quantity="one">%d odmítnutý pracovní hovor</item>

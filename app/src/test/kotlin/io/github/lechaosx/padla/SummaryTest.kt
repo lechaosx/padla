@@ -37,6 +37,8 @@ class SummaryTest {
             Duty.WORK to Duty.BREAK,
             Duty.OVERTIME to Duty.WORK,
             Duty.OFF to Duty.OFF,
+            Duty.WORK to Duty.INACTIVE,
+            Duty.OVERTIME to Duty.INACTIVE,
         )
         for ((from, to) in transitions) {
             assertEquals(Observed(to, 100) to emptyList<ScreenedCall>(), Observed(from, 100).observe(to, 300, listOf(call(200))))
@@ -44,11 +46,16 @@ class SummaryTest {
     }
 
     @Test
-    fun `switching Padla off and on keeps the duty from before`() {
-        val off = Observed(Duty.OFF, 100).observe(Duty.INACTIVE, 200, listOf(call(150)))
+    fun `switching Padla off while work calls are rejected summarizes them, as they ring again`() {
+        assertEquals(Observed(Duty.INACTIVE, 150) to listOf(call(150)), Observed(Duty.OFF, 100).observe(Duty.INACTIVE, 200, listOf(call(150))))
+        assertEquals(listOf(call(150)), Observed(Duty.BREAK, 100).observe(Duty.INACTIVE, 200, listOf(call(150))).second)
+    }
 
-        assertEquals(Observed(Duty.OFF, 100) to emptyList<ScreenedCall>(), off)
-        assertEquals(listOf(call(150)), off.first.observe(Duty.WORK, 300, listOf(call(150))).second)
+    @Test
+    fun `switching Padla on after it summarized the calls summarizes them no more`() {
+        val off = Observed(Duty.OFF, 100).observe(Duty.INACTIVE, 200, listOf(call(150))).first
+
+        assertEquals(emptyList<ScreenedCall>(), off.observe(Duty.WORK, 300, listOf(call(150))).second)
     }
 
     @Test

@@ -62,6 +62,15 @@ fun Context.numbers(id: Long): List<ContactNumber> =
         }
         .distinctBy { PhoneNumberUtils.normalizeNumber(it.number) }
 
+/** The titles of the contact labels (groups) on the phone, or null without access to contacts or while they cannot be read. */
+fun Context.contactLabels(): List<String>? {
+    if (!canReadContacts()) return null
+    return contentResolver.query(Groups.CONTENT_URI, arrayOf(Groups.TITLE), "${Groups.DELETED} = 0 AND ${Groups.AUTO_ADD} = 0", null, null)
+        ?.use { buildList { while (it.moveToNext()) it.getString(0)?.let(::add) } }
+        ?.distinct()
+        ?.sorted()
+}
+
 /** The titles of the contact labels (groups) that the contacts with [ids] belong to in any of their accounts. Fails if they cannot be read. */
 fun Context.labels(ids: Set<Long>): Set<String> {
     if (ids.isEmpty()) return emptySet()

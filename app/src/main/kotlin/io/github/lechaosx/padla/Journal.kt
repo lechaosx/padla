@@ -6,7 +6,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-private val RETENTION = Duration.ofDays(30)
+internal val RETENTION = Duration.ofDays(30)
 
 /** How far back the main screen tops up the calls of the latest period off with calls of earlier periods. */
 private val TOP_UP = Duration.ofHours(24)

@@ -2,6 +2,7 @@ package io.github.lechaosx.padla
 
 import android.Manifest.permission.READ_CONTACTS
 import android.Manifest.permission.READ_PHONE_STATE
+import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.ContentProvider
@@ -9,14 +10,19 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Looper
 import android.os.Process
 import android.provider.ContactsContract
 import android.telecom.Call
 import android.telecom.PhoneAccountHandle
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
+import android.telephony.TelephonyManager.CALL_STATE_IDLE
 import android.telephony.TelephonyManager.CALL_STATE_RINGING
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -34,11 +40,13 @@ import org.robolectric.shadows.ShadowSubscriptionManager.SubscriptionInfoBuilder
 import org.robolectric.util.ReflectionHelpers
 import org.robolectric.annotation.Config as Robolectric
 
-/** A Contacts provider that knows no contact, or fails with [failure] if set. */
+/** A Contacts provider that knows no contact, or fails with [failure] if set, and that holds a query at [gate] once it [reached] it. */
 class NoContacts : ContentProvider() {
     override fun onCreate() = true
     override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor? {
         failure?.let { throw it }
+        reached?.countDown()
+        gate?.await()
         return MatrixCursor(projection ?: emptyArray())
     }
     override fun getType(uri: Uri): String? = null
@@ -48,6 +56,8 @@ class NoContacts : ContentProvider() {
 
     companion object {
         var failure: Throwable? = null
+        var reached: CountDownLatch? = null
+        var gate: CountDownLatch? = null
     }
 }
 
@@ -67,6 +77,8 @@ class ScreeningServiceTest {
         shadowOf(telephony).setTelephonyManagerForSubscriptionId(1, telephony)
         shadowOf(telephony).setCallState(CALL_STATE_RINGING)
         NoContacts.failure = null
+        NoContacts.reached = null
+        NoContacts.gate = null
         setupContentProvider(NoContacts::class.java, ContactsContract.AUTHORITY)
         await { context.config.updateData { Config(sims = listOf(SimCard(1, SimRole.WORK)), enabled = true, hours = emptyList()) } }
     }
@@ -85,8 +97,8 @@ class ScreeningServiceTest {
     private fun sim(vararg sims: SubscriptionInfoBuilder) =
         shadowOf(context.getSystemService(SubscriptionManager::class.java)).setActiveSubscriptionInfoList(sims.map { it.buildSubscriptionInfo() })
 
-    /** Screens an incoming call from [number], on the SIM with [subId] as Telecom says if given, and waits for the response: whether the call is rejected. */
-    private fun screen(number: String = "+420 777 000 111", subId: Int? = null): Boolean {
+    /** An incoming call from [number], on the SIM with [subId] as Telecom says if given. */
+    private fun incoming(number: String, subId: Int?): Call.Details {
         val details = ReflectionHelpers.callConstructor(Call.Details::class.java)
         ReflectionHelpers.setField(details, "mHandle", Uri.fromParts("tel", number, null))
         ReflectionHelpers.setField(details, "mCallDirection", Call.Details.DIRECTION_INCOMING)
@@ -95,8 +107,13 @@ class ScreeningServiceTest {
             ReflectionHelpers.setField(details, "mAccountHandle", account)
             shadowOf(context.getSystemService(TelephonyManager::class.java)).setPhoneAccountHandleSubscriptionId(account, subId)
         }
+        return details
+    }
+
+    /** Screens an incoming call from [number], on the SIM with [subId] as Telecom says if given, and waits for the response: whether the call is rejected. */
+    private fun screen(number: String = "+420 777 000 111", subId: Int? = null): Boolean {
         val service = buildService(ScreeningService::class.java).create().get()
-        service.onScreenCall(details)
+        service.onScreenCall(incoming(number, subId))
         return await {
             while (!shadowOf(service).lastRespondToCallInput.isPresent) delay(10)
             shadowOf(service).lastRespondToCallInput.get().callResponse.disallowCall
@@ -133,11 +150,68 @@ class ScreeningServiceTest {
         assertEquals(true, screen("+420608000222", subId = 2))
     }
 
+    /** The times of the calls noted as rung because Padla could not screen them, once there are [count]. */
+    private fun unscreened(count: Int) = await { context.observed.data.first { it.unscreened.size >= count }.unscreened }
+
     @Test
-    fun `a call whose contacts fail with an error rings`() {
+    fun `a call whose contacts fail with an error rings, and Padla notes that it could not screen it`() {
         NoContacts.failure = AssertionError("The provider crashed")
 
         assertEquals(false, screen())
+        assertEquals(1, unscreened(1).size)
+    }
+
+    @Test
+    fun `a call whose screening fails while Padla is switched off would have rung anyway, so Padla notes nothing`() {
+        await { context.config.updateData { it.copy(enabled = false) } }
+        NoContacts.failure = AssertionError("The provider crashed")
+
+        assertEquals(false, screen())
+        // The refresh after the call stores its state after the call would have been noted.
+        assertEquals(emptyList<Long>(), refreshed().unscreened)
+    }
+
+    /** What the refresh after a call observed, once it stored that, idling the main looper that the refresh needs meanwhile. */
+    private fun refreshed(): Observed {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (true) {
+            val observed = await { context.observed.data.first() }
+            if (observed.state != null) return observed
+            check(System.currentTimeMillis() < deadline) { "The refresh did not store what it observed" }
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+    }
+
+    @Test
+    fun `a call Telecom stopped waiting for rang, so Padla notes that it could not screen it and journals no rejection`() {
+        NoContacts.reached = CountDownLatch(1)
+        NoContacts.gate = CountDownLatch(1)
+        val service = buildService(ScreeningService::class.java).create().get()
+        service.onScreenCall(incoming("+420 777 000 111", null))
+        NoContacts.reached!!.await(10, TimeUnit.SECONDS)
+
+        // Telecom unbinds the service once it stops waiting for the response. Robolectric's shadow fails the service's
+        // call to its super, after the service cancelled its work.
+        try {
+            service.onDestroy()
+        } catch (_: ClassCastException) {
+        }
+        NoContacts.gate!!.countDown()
+
+        assertEquals(1, unscreened(1).size)
+        assertEquals(emptyList<ScreenedCall>(), await { context.journal.data.first().calls })
+        // The refresh after the call ends by saying so, and must end before the next test refreshes.
+        val notifications = shadowOf(context.getSystemService(NotificationManager::class.java))
+        await { while (notifications.allNotifications.none { it.deleteIntent != null }) delay(10) }
+    }
+
+    @Test
+    fun `a call whose SIM card cannot be identified rings, and Padla notes that it could not screen it`() {
+        shadowOf(context.getSystemService(TelephonyManager::class.java)).setCallState(CALL_STATE_IDLE)
+
+        assertEquals(false, screen())
+        assertEquals(1, unscreened(1).size)
     }
 
     @Test

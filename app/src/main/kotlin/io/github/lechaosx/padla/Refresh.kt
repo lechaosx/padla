@@ -37,9 +37,10 @@ private val refreshLock = Mutex()
 
 /**
  * Shows the current state, records its period in the journal, posts a summary that is due, removes the exceptions and
- * caller rules whose spans ended, notes the numbers of contact rules' contacts, and schedules the next refresh for when
- * the state changes or one of those ends, or for midnight while the status names another day. After the clock was [set],
- * or when it jumped since the last refresh, it removes nothing for its time, and the next refresh does.
+ * caller rules whose spans ended, notes the numbers of contact rules' contacts, says what needs attention, and schedules
+ * the next refresh for when the state changes or one of those ends, or for midnight while the status names another day.
+ * After the clock was [set], or when it jumped since the last refresh, it removes nothing for its time, and the next
+ * refresh does.
  */
 suspend fun Context.refresh(set: Boolean = false) = withContext(NonCancellable) {
     // Once the watermark moves, the summary must be posted.
@@ -58,21 +59,18 @@ suspend fun Context.refresh(set: Boolean = false) = withContext(NonCancellable) 
         if (trusted) config.updateData { it.withoutPast(local) }
         val (observing, summary) = previous.observe(state.duty, now.toEpochMilli(), calls)
         val cards = simCards(current.sims, setup.sims)
-        val newSims = cards.new
-        val newIds = newSims.map { it.subId }.toSet()
-        val asked = if (observing.unannounced(newIds).isNotEmpty() && showNewSims(newSims)) newIds else emptySet()
         val readiness = setup.readiness(current.sims)
         val setUp = previous.seenReady(readiness).setUp
-        // The app notes that it asked to notify without this lock, so that note is kept from the record as written.
-        observed.updateData { written ->
-            observing.announced(asked, current.sims.filter { it.role != null }.map { it.subId }.toSet())
-                .copy(state = state, setUp = setUp, askedToNotify = written.askedToNotify, clock = clock)
-        }
+        // The app and the screening service note what they see without this lock, so their notes are kept as written.
+        val unscreened = observed.updateData { written ->
+            observing.copy(state = state, setUp = setUp, askedToNotify = written.askedToNotify, clock = clock, unscreened = written.unscreened)
+                .let { if (trusted) it.keptUnscreened(now) else it }
+        }.unscreened
+        createChannels()
         val fateUntil = current.fateChange(local)
         showStatus(state, fateUntil, current.untilSwitchedBack(local, fateUntil), toggleAction(current, state.duty, local), local, readiness, cards, setupStep(readiness, setUp))
         TileService.requestListeningState(this@refresh, ComponentName(this@refresh, StateTile::class.java))
         if (summary.isNotEmpty()) showSummary(summary, local)
-        if (newSims.isEmpty()) cancelNewSims()
 
         val alarms = getSystemService(AlarmManager::class.java)
         val alarm = PendingIntent.getBroadcast(this@refresh, 0, Intent(this@refresh, RefreshReceiver::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -86,9 +84,16 @@ suspend fun Context.refresh(set: Boolean = false) = withContext(NonCancellable) 
             alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, alarmTime(next, now, zone).toEpochMilli(), alarm)
         }
         // Last, as the contacts can fail to read, which must keep nothing above from happening.
-        val numbers = current.rules.mapNotNull { (it.callers as? Callers.Contact)?.key }.distinct()
-            .mapNotNull { key -> lastKnownNumbers(key)?.let { key to it } }.toMap()
+        val keys = current.rules.mapNotNull { (it.callers as? Callers.Contact)?.key }.distinct()
+        val numbers = keys.mapNotNull { key -> lastKnownNumbers(key)?.let { key to it } }.toMap()
         config.updateData { it.withContactNumbers(numbers) }
+        // Without access to the contacts, every contact reads as gone.
+        val (gone, labels) = try {
+            if (setup.access) keys.filter { contact(it) == null }.toSet() to contactLabels() else null to null
+        } catch (_: IllegalStateException) {
+            null to null
+        }
+        showAttention(current.causes(readiness, cards.new, gone, labels, unscreened))
     }
 }
 
@@ -119,17 +124,22 @@ fun Clock.judged(previous: Clock?, set: Boolean): Pair<Clock, Boolean> = when {
     else -> this to true
 }
 
-/** Refreshes on the alarm and on the system events in the manifest, and toggles the state from the notification. */
+/**
+ * Refreshes on the alarm and on the system events in the manifest, toggles the state from the notification, and notes
+ * the calls Padla could not screen as seen when the user dismisses the notification that says so.
+ */
 class RefreshReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val result = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                if (intent.action == TOGGLE) {
-                    val seen = Duty.valueOf(intent.getStringExtra(SEEN)!!)
-                    context.updateConfig { it.toggle(LocalDateTime.now(), seen) }
-                } else {
-                    context.refresh(set = intent.action == Intent.ACTION_TIME_CHANGED)
+                when (intent.action) {
+                    TOGGLE -> {
+                        val seen = Duty.valueOf(intent.getStringExtra(SEEN)!!)
+                        context.updateConfig { it.toggle(LocalDateTime.now(), seen) }
+                    }
+                    DISMISSED -> context.seenUnscreened(intent.getLongExtra(EXTRA_UNSCREENED, 0))
+                    else -> context.refresh(set = intent.action == Intent.ACTION_TIME_CHANGED)
                 }
             } finally {
                 result.finish()
@@ -139,6 +149,7 @@ class RefreshReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TOGGLE = "io.github.lechaosx.padla.TOGGLE"
+        private const val DISMISSED = "io.github.lechaosx.padla.DISMISSED"
         private const val SEEN = "seen"
 
         /** Toggles the state for a user who saw the state [seen]. */
@@ -146,6 +157,14 @@ class RefreshReceiver : BroadcastReceiver() {
             context,
             0,
             Intent(context, RefreshReceiver::class.java).setAction(TOGGLE).putExtra(SEEN, seen.name),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        /** Notes the calls Padla could not screen [until] then as seen, by the [requestCode] of the notification that is dismissed. */
+        fun dismissed(context: Context, requestCode: Int, until: Long): PendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            Intent(context, RefreshReceiver::class.java).setAction(DISMISSED).putExtra(EXTRA_UNSCREENED, until),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
     }

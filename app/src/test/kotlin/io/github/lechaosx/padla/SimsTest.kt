@@ -82,26 +82,4 @@ class SimsTest {
             config.withSeen(listOf(work.copy(number = null))).sims,
         )
     }
-
-    @Test
-    fun `a new SIM is announced once`() {
-        val asked = Observed().announced(asked = setOf(2), withRole = setOf(1))
-
-        assertEquals(setOf(2), Observed().unannounced(setOf(2)))
-        assertEquals(emptySet<Int>(), asked.unannounced(setOf(2)))
-    }
-
-    @Test
-    fun `a new SIM counts as announced only once it was asked about`() {
-        val notAsked = Observed().announced(asked = emptySet(), withRole = setOf(1))
-
-        assertEquals(setOf(2), notAsked.unannounced(setOf(2)))
-    }
-
-    @Test
-    fun `a forgotten SIM is announced again`() {
-        val chosen = Observed().announced(asked = setOf(2), withRole = emptySet()).announced(asked = emptySet(), withRole = setOf(2))
-
-        assertEquals(setOf(2), chosen.unannounced(setOf(2)))
-    }
 }

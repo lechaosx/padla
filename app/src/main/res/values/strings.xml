@@ -268,7 +268,10 @@
 
     <string name="channel_status">Current state</string>
     <string name="channel_summary">Rejected calls</string>
-    <string name="channel_sims">New SIM cards</string>
+    <string name="channel_attention">Needs attention</string>
+    <string name="attention_title">Padla needs your attention</string>
+    <string name="lost_callers_title">Missing from your contacts</string>
+    <string name="lost_callers_text">Calls from %1$s may no longer ring.</string>
     <string name="notification_ringing">Work calls ring</string>
     <string name="notification_ringing_until">Work calls ring until %1$s</string>
     <string name="notification_rejected">Work calls are rejected</string>
@@ -284,6 +287,14 @@
     <plurals name="new_sims_title">
         <item quantity="one">New SIM card: choose its role</item>
         <item quantity="other">New SIM cards: choose their roles</item>
+    </plurals>
+    <plurals name="unscreened_title">
+        <item quantity="one">Padla couldn\'t screen a call</item>
+        <item quantity="other">Padla couldn\'t screen %d calls</item>
+    </plurals>
+    <plurals name="unscreened_text">
+        <item quantity="one">It rang as usual.</item>
+        <item quantity="other">They rang as usual.</item>
     </plurals>
     <plurals name="summary_title">
         <item quantity="one">%d work call was rejected</item>

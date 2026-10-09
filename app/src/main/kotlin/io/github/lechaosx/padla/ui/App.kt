@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.provider.ContactsContract.Contacts
-import android.provider.ContactsContract.Groups
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
@@ -50,6 +49,7 @@ import io.github.lechaosx.padla.CallerKind
 import io.github.lechaosx.padla.CallerRule
 import io.github.lechaosx.padla.Callers
 import io.github.lechaosx.padla.Config
+import io.github.lechaosx.padla.EXTRA_RULES
 import io.github.lechaosx.padla.EXTRA_SIMS
 import io.github.lechaosx.padla.Journal
 import io.github.lechaosx.padla.R
@@ -59,11 +59,13 @@ import io.github.lechaosx.padla.Setup
 import io.github.lechaosx.padla.config
 import io.github.lechaosx.padla.caller
 import io.github.lechaosx.padla.contact
+import io.github.lechaosx.padla.contactLabels
 import io.github.lechaosx.padla.contactsWith
 import io.github.lechaosx.padla.journal
 import io.github.lechaosx.padla.labels
 import io.github.lechaosx.padla.numbers
 import io.github.lechaosx.padla.observed
+import io.github.lechaosx.padla.seenUnscreened
 import io.github.lechaosx.padla.stored
 import io.github.lechaosx.padla.toggle
 import io.github.lechaosx.padla.unreachable
@@ -107,10 +109,16 @@ data object Calls : NavKey
 @Serializable
 data object Sims : NavKey
 
-/** Opens the screen [key]: back to it with the screens above it gone while it is on the back stack, else on top. */
+/**
+ * Opens the screen [key]: back to it with the screens above it gone while it is on the back stack, else on top. While a
+ * rule's editor lies above it, the back stack stays, as only closing the editor, which asks first, may discard its draft.
+ */
 internal fun MutableList<NavKey>.open(key: NavKey) {
     val at = lastIndexOf(key)
-    if (at < 0) add(key) else while (lastIndex > at) removeAt(lastIndex)
+    when {
+        at < 0 -> add(key)
+        drop(at + 1).none { it == RuleEditor || it == HourRuleEditor } -> while (lastIndex > at) removeAt(lastIndex)
+    }
 }
 
 /** Leaves the screen [key] while it is on top, so that a second tap during its exit leaves no other screen. */
@@ -122,23 +130,17 @@ internal fun MutableList<NavKey>.back(key: NavKey) {
 fun chooseRoles(subIds: List<Int>): NavKey = subIds.singleOrNull()?.let(::SimDetail) ?: Sims
 
 /** The screen an intent that opens Padla leads to, or null for the main screen. */
-fun Intent.destination(): NavKey? = getIntArrayExtra(EXTRA_SIMS)?.let { chooseRoles(it.toList()) }
-
-/** The titles of the contact labels (groups) on the phone, or null without access to contacts. */
-private fun Context.contactLabels(): List<String>? {
-    if (checkSelfPermission(READ_CONTACTS) != PERMISSION_GRANTED) return null
-    return contentResolver.query(Groups.CONTENT_URI, arrayOf(Groups.TITLE), "${Groups.DELETED} = 0 AND ${Groups.AUTO_ADD} = 0", null, null)
-        ?.use { buildList { while (it.moveToNext()) it.getString(0)?.let(::add) } }.orEmpty()
-        .distinct()
-        .sorted()
-}
+fun Intent.destination(): NavKey? = getIntArrayExtra(EXTRA_SIMS)?.let { chooseRoles(it.toList()) } ?: Rules.takeIf { getBooleanExtra(EXTRA_RULES, false) }
 
 internal val DraftSaver = Saver<RuleDraft?, String>({ it?.let(Json::encodeToString) }, { Json.decodeFromString(it) })
 private val HourDraftSaver = Saver<HourDraft?, String>({ it?.let(Json::encodeToString) }, { Json.decodeFromString(it) })
 
-/** Padla's screens, with [opened] added on top of them until [onOpened] says it is. */
+/**
+ * Padla's screens, with [opened] added on top of them until [onOpened] says it is, and the calls Padla could not screen
+ * until [seenUnscreened] noted as seen until [onSeen] says they are.
+ */
 @Composable
-fun PadlaApp(opened: NavKey? = null, onOpened: () -> Unit = {}) {
+fun PadlaApp(opened: NavKey? = null, seenUnscreened: Long? = null, onOpened: () -> Unit = {}, onSeen: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val config by context.config.data.collectAsStateWithLifecycle(null)
@@ -261,6 +263,11 @@ fun PadlaApp(opened: NavKey? = null, onOpened: () -> Unit = {}) {
         if (opened == null) return@LaunchedEffect
         backStack.open(opened)
         onOpened()
+    }
+    LaunchedEffect(seenUnscreened) {
+        if (seenUnscreened == null) return@LaunchedEffect
+        context.seenUnscreened(seenUnscreened)
+        onSeen()
     }
     // The rule editor and the own-hours editor it opens share the draft. A closed editor leaves it behind, so that the
     // screen still has it while it animates away.

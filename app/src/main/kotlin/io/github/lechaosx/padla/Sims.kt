@@ -78,12 +78,6 @@ fun Config.withRole(subId: Int, role: SimRole, present: Sim?): Config {
     return copy(sims = if (sims.any { it.subId == subId }) sims.map { if (it.subId == subId) seen else it } else sims + seen)
 }
 
-/** The [new] SIMs, which have no role, that Padla has not asked about yet. */
-fun Observed.unannounced(new: Set<Int>): Set<Int> = new - announced
-
-/** Notes the SIMs Padla [asked] about. One that has a role, one of [withRole], is asked about again if it is forgotten. */
-fun Observed.announced(asked: Set<Int>, withRole: Set<Int>): Observed = copy(announced = announced - withRole + asked)
-
 /** A SIM's slot and carrier, as last seen while [sim] is null because the card is out of the phone. */
 fun Context.simName(sim: Sim?, card: SimCard?): String {
     if (sim != null) return slotName(sim)

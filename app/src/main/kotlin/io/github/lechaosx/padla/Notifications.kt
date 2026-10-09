@@ -8,16 +8,37 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
 import android.graphics.drawable.Icon
+import androidx.core.app.NotificationCompat
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
 private const val STATUS_CHANNEL = "status"
 private const val SUMMARY_CHANNEL = "summary"
-private const val SIMS_CHANNEL = "sims"
+private const val ATTENTION_CHANNEL = "attention"
 private const val STATUS_ID = 1
 private const val SUMMARY_ID = 2
-private const val NEW_SIMS_ID = 3
+private const val ATTENTION_ID = 3
+
+/**
+ * Creates a channel for each meaning: the state, the summaries of rejected calls, and what needs attention, which alerts
+ * without a sound or vibration. None bypasses Do Not Disturb. Any other channel is one Padla no longer uses, so it is
+ * deleted to keep it out of the system settings.
+ */
+fun Context.createChannels() {
+    val notifications = getSystemService(NotificationManager::class.java)
+    val channels = listOf(
+        NotificationChannel(STATUS_CHANNEL, getString(R.string.channel_status), NotificationManager.IMPORTANCE_LOW),
+        NotificationChannel(SUMMARY_CHANNEL, getString(R.string.channel_summary), NotificationManager.IMPORTANCE_LOW),
+        NotificationChannel(ATTENTION_CHANNEL, getString(R.string.channel_attention), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            setSound(null, null)
+            enableVibration(false)
+        },
+    )
+    channels.forEach { it.setBypassDnd(false) }
+    notifications.createNotificationChannels(channels)
+    notifications.notificationChannels.filter { channel -> channels.none { it.id == channel.id } }.forEach { notifications.deleteNotificationChannel(it.id) }
+}
 
 fun dutyName(duty: Duty) = when (duty) {
     Duty.INACTIVE -> R.string.status_inactive
@@ -58,12 +79,11 @@ fun dutyIcon(duty: Duty) = when {
 /** The extra of an intent that opens Padla where the roles of the SIM cards with these subscription IDs are chosen. */
 const val EXTRA_SIMS = "io.github.lechaosx.padla.extra.SIMS"
 
-/** Opens Padla where the user chooses the roles of the [sims]. */
-fun Context.newSimsIntent(sims: List<Sim>): Intent = Intent(this, MainActivity::class.java)
-    .putExtra(EXTRA_SIMS, sims.map { it.subId }.toIntArray())
-    // An open Padla receives the intent rather than only coming to the front as it was left; screens started above it,
-    // such as the contact picker, close.
-    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+/** The extra of an intent that opens Padla on the caller rules. */
+const val EXTRA_RULES = "io.github.lechaosx.padla.extra.RULES"
+
+/** The extra of an intent that shows the user the calls Padla could not screen until these epoch milliseconds. */
+const val EXTRA_UNSCREENED = "io.github.lechaosx.padla.extra.UNSCREENED"
 
 fun Context.openPadla(): PendingIntent =
     PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
@@ -80,9 +100,6 @@ fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, untilSwitc
         notifications.cancel(STATUS_ID)
         return
     }
-    notifications.createNotificationChannel(
-        NotificationChannel(STATUS_CHANNEL, getString(R.string.channel_status), NotificationManager.IMPORTANCE_LOW),
-    )
     val notification = Notification.Builder(this, STATUS_CHANNEL)
         .setContentIntent(openPadla())
         .setOngoing(true)
@@ -122,9 +139,6 @@ fun Context.showStatus(state: GlobalState, fateUntil: LocalDateTime?, untilSwitc
 /** Lists rejected [calls], newest first, with their times as of [now]. */
 fun Context.showSummary(calls: List<ScreenedCall>, now: LocalDateTime) {
     val notifications = getSystemService(NotificationManager::class.java)
-    notifications.createNotificationChannel(
-        NotificationChannel(SUMMARY_CHANNEL, getString(R.string.channel_summary), NotificationManager.IMPORTANCE_DEFAULT),
-    )
     val lines = calls.map {
         val caller = it.name ?: it.number.ifEmpty { getString(R.string.number_withheld) }
         "$caller · ${moment(LocalDateTime.ofInstant(Instant.ofEpochMilli(it.at), ZoneId.systemDefault()), now)}"
@@ -144,26 +158,72 @@ fun Context.showSummary(calls: List<ScreenedCall>, now: LocalDateTime) {
     notifications.notify(calls.first().at.toString(), SUMMARY_ID, notification)
 }
 
-/** Asks for the role of the [sims] that have none; returns whether the user can see the notification. */
-fun Context.showNewSims(sims: List<Sim>): Boolean {
-    val notifications = getSystemService(NotificationManager::class.java)
-    notifications.createNotificationChannel(
-        NotificationChannel(SIMS_CHANNEL, getString(R.string.channel_sims), NotificationManager.IMPORTANCE_DEFAULT),
-    )
-    if (!notifications.areNotificationsEnabled() || notifications.getNotificationChannel(SIMS_CHANNEL).importance == NotificationManager.IMPORTANCE_NONE) {
-        return false
+/** Opens Padla where the one of the [causes] is fixed, or on the main screen for several, showing the user the calls it could not screen. */
+private fun Context.attentionIntent(causes: List<Cause>): Intent {
+    val intent = Intent(this, MainActivity::class.java)
+        // An open Padla receives the intent rather than only coming to the front as it was left; screens started above it,
+        // such as the contact picker, close.
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    when (val cause = causes.singleOrNull()) {
+        is Cause.NewSims -> intent.putExtra(EXTRA_SIMS, cause.sims.map { it.subId }.toIntArray())
+        is Cause.LostCallers -> intent.putExtra(EXTRA_RULES, true)
+        is Cause.Unscreened, null -> Unit
     }
-    val notification = Notification.Builder(this, SIMS_CHANNEL)
-        .setSmallIcon(R.drawable.ic_sim_new)
-        .setContentTitle(resources.getQuantityString(R.plurals.new_sims_title, sims.size))
-        // The number last, so that it is what a short line cuts off.
-        .setContentText(sims.joinToString { sim -> sim.number?.let { getString(R.string.sim_name_number, simName(sim, null), it) } ?: simName(sim, null) })
-        // Its own request code and the current extras, as a pending intent that differs from another only in its extras is the same one.
-        .setContentIntent(PendingIntent.getActivity(this, NEW_SIMS_ID, newSimsIntent(sims), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-        .setAutoCancel(true)
-        .build()
-    notifications.notify(NEW_SIMS_ID, notification)
-    return true
+    causes.filterIsInstance<Cause.Unscreened>().forEach { intent.putExtra(EXTRA_UNSCREENED, it.calls.max()) }
+    return intent
 }
 
-fun Context.cancelNewSims() = getSystemService(NotificationManager::class.java).cancel(NEW_SIMS_ID)
+/** Names the [callers] within a sentence. */
+private fun Context.mention(callers: Callers): String = when (callers) {
+    is Callers.Contact -> callers.name
+    is Callers.Label -> getString(R.string.by_label, callers.title)
+    is Callers.Number -> callers.number
+    Callers.Contacts -> getString(R.string.by_contacts)
+    Callers.Unknown -> getString(R.string.by_unknown)
+}
+
+/** What is wrong by the [cause]. */
+private fun Context.causeTitle(cause: Cause): String = when (cause) {
+    is Cause.NewSims -> resources.getQuantityString(R.plurals.new_sims_title, cause.sims.size)
+    is Cause.LostCallers -> getString(R.string.lost_callers_title)
+    is Cause.Unscreened -> resources.getQuantityString(R.plurals.unscreened_title, cause.calls.size, cause.calls.size)
+}
+
+/** What the [cause] means for calls, or the cards it is about. */
+private fun Context.causeText(cause: Cause): String = when (cause) {
+    // The number last, so that it is what a short line cuts off.
+    is Cause.NewSims -> cause.sims.joinToString { sim -> sim.number?.let { getString(R.string.sim_name_number, simName(sim, null), it) } ?: simName(sim, null) }
+    is Cause.LostCallers -> getString(R.string.lost_callers_text, cause.callers.joinToString { mention(it) }).replaceFirstChar { it.titlecase() }
+    is Cause.Unscreened -> resources.getQuantityString(R.plurals.unscreened_text, cause.calls.size)
+}
+
+/**
+ * Says what needs attention in one notification, once for each of the [causes], and removes it once none remains. Each
+ * refresh posts it again, so it returns after the user dismissed it while a cause remains.
+ */
+fun Context.showAttention(causes: List<Cause>) {
+    val notifications = getSystemService(NotificationManager::class.java)
+    if (causes.isEmpty()) {
+        notifications.cancel(ATTENTION_ID)
+        return
+    }
+    val one = causes.singleOrNull()
+    val notification = NotificationCompat.Builder(this, ATTENTION_CHANNEL)
+        .setSmallIcon(R.drawable.ic_warning)
+        .setContentTitle(if (one != null) causeTitle(one) else getString(R.string.attention_title))
+        .setContentText(if (one != null) causeText(one) else causes.joinToString(" · ") { causeTitle(it) })
+        .setStyle(
+            if (one != null) {
+                NotificationCompat.BigTextStyle().bigText(causeText(one))
+            } else {
+                NotificationCompat.InboxStyle().also { style -> causes.forEach { style.addLine(causeTitle(it)) } }
+            },
+        )
+        // Each refresh posts it again, which must not alert again while it is shown.
+        .setOnlyAlertOnce(true)
+        // Its own request code and the current extras, as a pending intent that differs from another only in its extras is the same one.
+        .setContentIntent(PendingIntent.getActivity(this, ATTENTION_ID, attentionIntent(causes), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+    // The calls Padla could not screen need no fix, so dismissing the notification is seeing them.
+    causes.filterIsInstance<Cause.Unscreened>().forEach { notification.setDeleteIntent(RefreshReceiver.dismissed(this, ATTENTION_ID, it.calls.max())) }
+    notifications.notify(ATTENTION_ID, notification.build())
+}

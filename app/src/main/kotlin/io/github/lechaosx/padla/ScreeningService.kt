@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,13 +35,22 @@ class ScreeningService : CallScreeningService() {
                 screened(details, at)
             } catch (e: Throwable) {
                 respondToCall(details, ALLOW)
+                withContext(NonCancellable) {
+                    // Switched off, Padla would have let the call ring anyway.
+                    if (runCatching { config.data.first() }.getOrNull()?.enabled != false) noteUnscreened(at)
+                    refresh()
+                }
                 throw e
             }
+            // Telecom unbinds the service when it stops waiting for the response, and onDestroy cancels the scope: such
+            // a call rang whatever Padla decided.
+            val answered = isActive
             respondToCall(details, if (call?.decision?.reject == true) REJECT else ALLOW)
             if (call == null) return@launch
             // Telecom unbinds the service right after the response, and onDestroy cancels the scope.
             withContext(NonCancellable) {
-                if (call.decision.reject) journal.record(call)
+                if (answered && call.decision.reject) journal.record(call)
+                if (call.decision == Decision.SIM_UNKNOWN || !answered && call.decision.reject) noteUnscreened(at)
                 // Re-arms a refresh alarm that was lost, such as to a force-stop.
                 refresh()
             }

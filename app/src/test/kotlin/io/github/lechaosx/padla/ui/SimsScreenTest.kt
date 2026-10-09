@@ -1,13 +1,9 @@
 package io.github.lechaosx.padla.ui
 
-import android.content.Intent
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import io.github.lechaosx.padla.MainActivity
-import io.github.lechaosx.padla.Sim
 import io.github.lechaosx.padla.SimRole
-import io.github.lechaosx.padla.newSimsIntent
 import io.github.lechaosx.padla.simCards
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.CONFIG
 import io.github.lechaosx.padla.ui.ScreenRenders.Companion.NEW_SIM
@@ -64,14 +60,5 @@ class SimsScreenTest {
         compose.waitForIdle()
 
         assertTrue(left)
-    }
-
-    @Test
-    fun `the notification about a new SIM opens it, and about several opens the SIM cards`() {
-        val other = Sim(6, slot = 0, carrier = "Vodafone CZ", number = null)
-
-        assertEquals(SimDetail(NEW_SIM.subId), context.newSimsIntent(listOf(NEW_SIM)).destination())
-        assertEquals(Sims, context.newSimsIntent(listOf(other, NEW_SIM)).destination())
-        assertEquals(null, Intent(context, MainActivity::class.java).destination())
     }
 }

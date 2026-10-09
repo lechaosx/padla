@@ -3,6 +3,7 @@ package io.github.lechaosx.padla
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.Manifest.permission.READ_CONTACTS
 import android.Manifest.permission.READ_PHONE_STATE
+import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.Intent
 import android.os.Process
@@ -15,6 +16,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -53,9 +57,19 @@ class MainActivityTest {
 
     private fun shows(text: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
+    /** The intent of tapping the notification that needs attention for [causes]. */
+    private fun tapped(vararg causes: Cause): Intent {
+        val app = RuntimeEnvironment.getApplication()
+        app.createChannels()
+        app.showAttention(causes.toList())
+        return shadowOf(shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.single().contentIntent).savedIntent
+    }
+
+    private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
+
     @Test
     fun `the notification about new SIM cards opens them`() {
-        open(RuntimeEnvironment.getApplication().newSimsIntent(sims))
+        open(tapped(Cause.NewSims(sims)))
 
         shows("SIM cards")
     }
@@ -65,9 +79,21 @@ class MainActivityTest {
         val padla = open()
         shows("Working hours")
 
-        padla.newIntent(RuntimeEnvironment.getApplication().newSimsIntent(sims))
+        padla.newIntent(tapped(Cause.NewSims(sims)))
 
         shows("SIM cards")
+    }
+
+    @Test
+    fun `opening Padla from the notification about calls it could not screen notes those calls as seen`() {
+        val app = RuntimeEnvironment.getApplication()
+        await { app.observed.updateData { it.copy(unscreened = listOf(100, 200)) } }
+        val intent = tapped(Cause.Unscreened(listOf(100)))
+
+        open(intent)
+
+        // A call after the notification was posted is still to be seen.
+        compose.waitUntil(10_000) { await { app.observed.data.first().unscreened } == listOf(200L) }
     }
 
     /** A phone where Padla holds the role and access to the phone and the contacts, with one SIM card. */

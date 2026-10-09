@@ -18,8 +18,10 @@ to find implementation and verification details.
   extras. Padla opens it from the intent that starts the activity and from one
   that reaches an open Padla, which closes the screens started above it, such
   as the contact picker, and goes back to the screen if it is already on the
-  back stack. A recreated activity restores its back stack and does not
-  apply its launching intent again.
+  back stack. While the editor of a rule lies above that screen, the back stack
+  stays, as only closing the editor, which asks first, may discard its draft. A
+  recreated activity restores its back stack and does not apply its launching
+  intent again.
 - **[Explicit]** One Gradle module using the Kotlin DSL and a version catalog,
   wired by hand without a DI framework.
 - **[Explicit]** DataStore with kotlinx.serialization stores the configuration
@@ -178,8 +180,8 @@ to find implementation and verification details.
 
 ## State surfaces
 
-- **[Implicit]** One refresh updates the status notification and the Quick
-  Settings tile, posts a due summary, removes the exceptions and caller rules
+- **[Implicit]** One refresh updates the status notification, the notification
+  that needs attention, and the Quick Settings tile, posts a due summary, removes the exceptions and caller rules
   whose span ended, clears the starts of caller rules that passed, notes the
   numbers of contact rules' contacts, and schedules
   the next refresh for when the global state changes or a span starts or ends,
@@ -231,9 +233,28 @@ to find implementation and verification details.
 - **[Implicit]** A backup agent drops them once a restore finishes, also onto
   the same phone. It keeps Auto Backup, which stores the configuration as a
   file.
-- **[Implicit]** Padla stores which SIM cards without a role it has asked about
-  with a posted notification, so it asks once per card, and again after the user
-  forgets a card.
+- **[Implicit]** Each refresh creates the notification channels and deletes any
+  other, so a channel Padla no longer uses leaves the system settings without a
+  migration.
+- **[Implicit]** The notification that needs attention has one id. Each refresh
+  posts it again or removes it, so it returns after a dismissal while a cause
+  remains. An update in place does not alert again, and one posted again after
+  a dismissal does.
+- **[Implicit]** Padla notes the times of the calls that rang because it could
+  not screen them with what the refresh observed. The journal keeps only
+  rejected calls, and these calls need only a count.
+- **[Implicit]** The notification's intent and its delete intent carry the time
+  of the newest such call it reports. Opening Padla from it or dismissing it
+  drops the calls until then, so a later call stays reported.
+- **[Implicit]** A refresh that trusts the clock drops the noted calls older
+  than the journal keeps rejected calls.
+- **[Implicit]** A call that Telecom stopped waiting for, as it unbound the
+  screening service, rang whatever Padla decided. The journal does not record
+  it as rejected, and if Padla would have rejected it, Padla notes it as one it
+  could not screen.
+- **[Implicit]** A contact rule's contact counts as gone when its lookup key
+  resolves to no contact. Without access to the contacts, or when they cannot be
+  read, no contact or label counts as gone.
 - **[Implicit]** The next refresh is an exact alarm allowed while idle, so the
   surfaces change on time in Doze. Padla holds `USE_EXACT_ALARM`, which Android
   grants without asking.
@@ -265,9 +286,9 @@ to find implementation and verification details.
   a clock set ahead, so a refresh that trusts the clock drops them, and removes
   nothing for its age while it finds them. Entries removed for their age while
   the clock was ahead stay removed.
-- **[Implicit]** A summary is due when the refresh sees work calls ring after
-  it last saw them rejected, ignoring the time Padla was off. Padla stores that
-  last duty and the time up to which rejected calls of the journal are already
+- **[Implicit]** A summary is due when the refresh sees work calls ring, or
+  Padla switched off, after it last saw them rejected. Padla stores that last
+  duty and the time up to which rejected calls of the journal are already
   summarized.
 
 ## Open questions

@@ -15,6 +15,17 @@ class BackStackTest {
     }
 
     @Test
+    fun `opening a screen below an open rule editor keeps the editor with its draft`() {
+        for (editing in listOf(mutableListOf(Home, Rules, RuleEditor, Hours("Jana")), mutableListOf(Home, Hours(), HourRuleEditor))) {
+            val before = editing.toList()
+
+            editing.open(editing[1])
+
+            assertEquals(before, editing)
+        }
+    }
+
+    @Test
     fun `opening a screen not on the back stack adds it on top`() {
         val stack = mutableListOf(Home, Rules)
 
